@@ -19,8 +19,8 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-Apache--2.0-blue" alt="Licencia Apache-2.0"></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab" alt="Python 3.11 o superior">
-  <img src="https://img.shields.io/badge/estado-Fase%200%20%C2%B7%20fundaci%C3%B3n%20segura-orange" alt="Estado: Fase 0, fundación segura">
-  <img src="https://img.shields.io/badge/pruebas-27%20OK-brightgreen" alt="Pruebas: 27 OK">
+  <img src="https://img.shields.io/badge/estado-Fase%201%20%C2%B7%20sandbox%20Kali-orange" alt="Estado: Fase 1, sandbox Kali">
+  <img src="https://img.shields.io/badge/pruebas-35%20OK-brightgreen" alt="Pruebas: 35 OK">
   <img src="https://img.shields.io/badge/idiomas-espa%C3%B1ol%20%C2%B7%20English-red" alt="Idiomas: español e inglés">
 </p>
 
@@ -52,15 +52,16 @@ Optimus Prime ejecuta un encargo de red team como lo haría un equipo profesiona
 
 Multilingüe desde el inicio: español latinoamericano por defecto e inglés disponible en la portada y en la CLI (`--lang en` o `OPTIMUS_LANG=en`). Descripciones traducidas; comandos y código en inglés. Ver [`docs/i18n.md`](docs/i18n.md).
 
-## Estado actual: Fase 0 (fundación segura)
+## Estado actual: Fase 1 (sandbox Kali)
 
-Sea honesto consigo mismo antes de seguir: **todavía no hay capacidad ofensiva real**. Esta primera fase construye la base que hace seguro todo lo demás:
+La Fase 0 construyó la base segura y la **Fase 1 añade el sandbox Kali** preparado localmente, listo para desplegar en Contabo. Todavía no hay agentes ofensivos autónomos (Fase 2):
 
 - ✅ Contrato de alcance en JSON con validación estricta (objetivos IP/CIDR/dominio, ventana temporal, acciones permitidas y prohibidas, límites de ritmo).
 - ✅ Puerta de seguridad que deniega cualquier objetivo o acción fuera del contrato, con parada global.
 - ✅ Registro de evidencia append-only con cadena de hashes SHA-256, redacción de secretos y verificación offline.
-- ✅ CLI para validar contratos y registrar/verificar evidencia, en español e inglés.
-- ✅ **27 pruebas automatizadas, todas pasando.**
+- ✅ CLI para validar contratos, registrar/verificar evidencia, sandbox y egress, en español e inglés.
+- ✅ Sandbox Kali mínimo (2 GB, sin root, sin puertos publicados) con egress solo al contrato y sesiones tmux persistentes. Ver [`docs/fase-1-sandbox.md`](docs/fase-1-sandbox.md).
+- ✅ **35 pruebas automatizadas, todas pasando.**
 
 Las fases siguientes están en el [`docs/roadmap.md`](docs/roadmap.md).
 
@@ -151,8 +152,8 @@ Cuando existan números medidos por nosotros, se publicarán aquí con su metodo
 
 | Fase | Qué entrega | Estado |
 |---|---|---|
-| 0 | Fundación segura: contrato, puerta, evidencia, CLI | ✅ Hecha (27 pruebas OK) |
-| 1 | Sandbox y laboratorio aislado en Contabo | Siguiente |
+| 0 | Fundación segura: contrato, puerta, evidencia, CLI | ✅ Hecha |
+| 1 | Sandbox Kali y laboratorio aislado en Contabo | ✅ Preparada localmente (35 pruebas OK); despliegue pendiente |
 | 2 | Orquestador y agentes por fase | Pendiente |
 | 3 | Grafo de conocimiento y reporte | Pendiente |
 | 4 | Modelos por niveles y modo local gratis | Pendiente |
@@ -162,7 +163,7 @@ Cuando existan números medidos por nosotros, se publicarán aquí con su metodo
 
 Detalle en [`docs/roadmap.md`](docs/roadmap.md).
 
-## Instalación y uso (Fase 0)
+## Instalación y uso (Fase 1)
 
 Requisitos: Python 3.11 o superior. Sin dependencias externas en esta fase.
 

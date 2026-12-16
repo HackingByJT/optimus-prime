@@ -19,8 +19,8 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache-2.0 license"></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab" alt="Python 3.11 or later">
-  <img src="https://img.shields.io/badge/status-Phase%200%20%C2%B7%20secure%20foundation-orange" alt="Status: Phase 0, secure foundation">
-  <img src="https://img.shields.io/badge/tests-27%20OK-brightgreen" alt="Tests: 27 OK">
+  <img src="https://img.shields.io/badge/status-Phase%201%20%C2%B7%20Kali%20sandbox-orange" alt="Status: Phase 1, Kali sandbox">
+  <img src="https://img.shields.io/badge/tests-35%20OK-brightgreen" alt="Tests: 35 OK">
   <img src="https://img.shields.io/badge/languages-Spanish%20%C2%B7%20English-red" alt="Languages: Spanish and English">
 </p>
 
@@ -52,7 +52,7 @@ Optimus Prime runs a red team engagement the way a professional team would, not 
 
 Multilingual by design: Spanish (Latin American) by default and English available in the README and the CLI (`--lang en` or `OPTIMUS_LANG=en`). Descriptions are translated; commands and code stay in English. See [`docs/i18n.md`](docs/i18n.md).
 
-## Current status: Phase 0 (secure foundation)
+## Current status: Phase 1 (Kali sandbox)
 
 Be honest with yourself before going further: **there is no real offensive capability yet**. This first phase builds the base that makes everything else safe:
 
@@ -151,8 +151,8 @@ When numbers measured by us exist, they will be published here with their method
 
 | Phase | What it delivers | Status |
 |---|---|---|
-| 0 | Secure foundation: contract, gate, evidence, CLI | ✅ Done (27 tests OK) |
-| 1 | Sandbox and isolated lab on Contabo | Next |
+| 0 | Secure foundation: contract, gate, evidence, CLI | ✅ Done (35 tests OK) |
+| 1 | Kali sandbox and isolated lab on Contabo | ✅ Prepared locally (35 tests OK); deployment pending |
 | 2 | Orchestrator and agents by phase | Pending |
 | 3 | Knowledge graph and reporting | Pending |
 | 4 | Tiered models and free local mode | Pending |
@@ -162,7 +162,7 @@ When numbers measured by us exist, they will be published here with their method
 
 Detail in [`docs/roadmap.md`](docs/roadmap.md) (currently in Spanish).
 
-## Installation and use (Phase 0)
+## Installation and use (Phase 1)
 
 Requirements: Python 3.11 or later. No external dependencies in this phase.
 

@@ -1,0 +1,44 @@
+# Optimus Prime — sandbox (Fase 1)
+# Pensado para el VPS de 8 GB: sandbox 2 GB, un blanco a la vez.
+# Nada se publica en 0.0.0.0; el acceso es por docker exec / túnel SSH.
+name: optimus-prime
+
+services:
+  sandbox:
+    build:
+      context: .
+      dockerfile: sandbox/Dockerfile.kali
+    image: optimus-prime-sandbox:local
+    container_name: optimus-sandbox
+    restart: "no"
+    mem_limit: 2g
+    cpus: 2.0
+    pids_limit: 512
+    security_opt:
+      - "no-new-privileges:true"
+    cap_drop:
+      - ALL
+    # NET_ADMIN solo si se aplican reglas de egress dentro del contenedor;
+    # por defecto apagado: las reglas se generan en seco (dry-run).
+    # cap_add: ["NET_ADMIN"]
+    networks:
+      - optimus-sandbox-net
+    volumes:
+      - trabajo:/trabajo
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  # Red operativa separada del plano de gestión y de ARTEX.
+  # El egress real lo limita la allowlist del contrato
+  # (optimus/egress.py + sandbox/aplicar-egress.sh).
+  optimus-sandbox-net:
+    name: optimus-sandbox-net
+    driver: bridge
+
+volumes:
+  trabajo:
+    name: optimus-trabajo
