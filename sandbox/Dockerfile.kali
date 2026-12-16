@@ -1,0 +1,24 @@
+# Optimus Prime — sandbox Kali (Fase 1)
+# Imagen base ligera: solo herramientas esenciales de red team.
+# Metasploit, BloodHound, Sliver y Ghidra NO van aquí por peso;
+# se añaden como perfiles opcionales bajo demanda (ver docs/fase-1-sandbox.md).
+FROM kalilinux/kali-rolling:latest
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      nmap curl dnsutils netcat-traditional tmux python3 git \
+      iproute2 iputils-ping ca-certificates iptables nftables \
+ && rm -rf /var/lib/apt/lists/*
+
+# Usuario sin privilegios: el sandbox nunca corre como root.
+RUN useradd --create-home --shell /bin/bash operador \
+ && mkdir -p /trabajo \
+ && chown operador:operador /trabajo
+
+USER operador
+WORKDIR /trabajo
+
+# Sin puertos expuestos: el sandbox solo sale hacia el contrato.
+CMD ["sleep", "infinity"]
