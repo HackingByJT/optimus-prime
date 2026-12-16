@@ -2,7 +2,7 @@
 
 Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano, potencia máxima dentro del alcance autorizado. Cada fase se cierra con pruebas y verificación en laboratorio antes de pasar a la siguiente.
 
-## Fase 0 — Fundación segura (actual)
+## Fase 0 — Fundación segura ✅
 
 - Contrato de alcance JSON con validación estricta.
 - Puerta de seguridad que deniega fuera de alcance, fuera de ventana o acción prohibida.
@@ -11,7 +11,7 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
 - Documentación: arquitectura, reglas de enfrentamiento y esta hoja de ruta.
 - Sin capacidad ofensiva todavía, dicho honestamente.
 
-## Fase 1 — Sandbox y laboratorio
+## Fase 1 — Sandbox y laboratorio (actual, preparada localmente)
 
 - Sandbox en contenedores con red separada y allowlist de egress derivada del contrato.
 - Blancos de laboratorio de uno en uno (Juice Shop, DVWA, WebGoat) en red interna sin internet.
