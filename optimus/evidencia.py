@@ -1,0 +1,84 @@
+"""Registro de evidencia append-only con cadena de hashes SHA-256.
+
+Cada evento incluye el hash del anterior; alterar, borrar o reordenar
+un registro rompe la verificación offline.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from datetime import datetime, timezone
+from pathlib import Path
+
+_HASH_GENESIS = "0" * 64
+_PATRONES_SECRETO = (
+    re.compile(r"(?i)(api[_-]?key|token|password|contrasena|secret)\s*[:=]\s*\S+"),
+    re.compile(r"Bearer\s+[A-Za-z0-9._\-]+"),
+)
+
+
+def redactar(texto: str) -> str:
+    """Oculta secretos evidentes antes de persistir evidencia."""
+    for patron in _PATRONES_SECRETO:
+        texto = patron.sub("[REDACTADO]", texto)
+    return texto
+
+
+def _hash_evento(previo: str, evento: dict) -> str:
+    canonico = json.dumps(evento, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256((previo + canonico).encode("utf-8")).hexdigest()
+
+
+def _ultimo_hash(ruta: Path) -> str:
+    if not ruta.exists():
+        return _HASH_GENESIS
+    ultimo = _HASH_GENESIS
+    for linea in ruta.read_text(encoding="utf-8").splitlines():
+        linea = linea.strip()
+        if linea:
+            ultimo = json.loads(linea).get("hash", ultimo)
+    return ultimo
+
+
+def registrar(ruta: str | Path, tipo: str, detalle: str, datos: dict | None = None) -> dict:
+    """Añade un evento encadenado al registro y devuelve el registro completo."""
+    ruta = Path(ruta)
+    evento = {
+        "fecha": datetime.now(timezone.utc).isoformat(),
+        "tipo": tipo,
+        "detalle": redactar(detalle),
+        "datos": datos or {},
+    }
+    previo = _ultimo_hash(ruta)
+    registro = {**evento, "previo": previo, "hash": _hash_evento(previo, evento)}
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    with ruta.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(registro, ensure_ascii=False) + "\n")
+    return registro
+
+
+def verificar(ruta: str | Path) -> tuple[bool, list[str]]:
+    """Verifica la cadena completa. Devuelve (ok, errores)."""
+    ruta = Path(ruta)
+    if not ruta.exists():
+        return False, [f"no existe el registro: {ruta}"]
+    errores: list[str] = []
+    previo = _HASH_GENESIS
+    for numero, linea in enumerate(ruta.read_text(encoding="utf-8").splitlines(), start=1):
+        linea = linea.strip()
+        if not linea:
+            continue
+        try:
+            registro = json.loads(linea)
+        except json.JSONDecodeError:
+            errores.append(f"línea {numero}: JSON no válido")
+            continue
+        if registro.get("previo") != previo:
+            errores.append(f"línea {numero}: el hash previo no encadena con el anterior")
+        evento = {k: registro.get(k) for k in ("fecha", "tipo", "detalle", "datos")}
+        if registro.get("hash") != _hash_evento(registro.get("previo", ""), evento):
+            errores.append(f"línea {numero}: hash no coincide (registro alterado)")
+        previo = registro.get("hash", previo)
+    return (not errores), errores
