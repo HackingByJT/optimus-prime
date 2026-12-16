@@ -1,4 +1,8 @@
 <p align="center">
+  <strong>Español</strong> · <a href="README.en.md">English</a>
+</p>
+
+<p align="center">
   <img src="assets/banner.svg" alt="Optimus Prime — Agente autónomo de red team profesional" width="100%">
 </p>
 
@@ -16,8 +20,8 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-Apache--2.0-blue" alt="Licencia Apache-2.0"></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab" alt="Python 3.11 o superior">
   <img src="https://img.shields.io/badge/estado-Fase%200%20%C2%B7%20fundaci%C3%B3n%20segura-orange" alt="Estado: Fase 0, fundación segura">
-  <img src="https://img.shields.io/badge/pruebas-21%20OK-brightgreen" alt="Pruebas: 21 OK">
-  <img src="https://img.shields.io/badge/idioma-espa%C3%B1ol%20latinoamericano-red" alt="Idioma: español latinoamericano">
+  <img src="https://img.shields.io/badge/pruebas-27%20OK-brightgreen" alt="Pruebas: 27 OK">
+  <img src="https://img.shields.io/badge/idiomas-espa%C3%B1ol%20%C2%B7%20English-red" alt="Idiomas: español e inglés">
 </p>
 
 ---
@@ -46,7 +50,7 @@ Optimus Prime ejecuta un encargo de red team como lo haría un equipo profesiona
 5. **Acumula conocimiento** en un grafo de activos, identidades, hallazgos y cadenas de ataque.
 6. **Entrega evidencia íntegra**: registro append-only con cadena SHA-256, verificable offline, que respalda cada afirmación del informe al cliente.
 
-Todo en español latinoamericano: interfaz, documentación e informes. Solo comandos y código en inglés.
+Multilingüe desde el inicio: español latinoamericano por defecto e inglés disponible en la portada y en la CLI (`--lang en` o `OPTIMUS_LANG=en`). Descripciones traducidas; comandos y código en inglés. Ver [`docs/i18n.md`](docs/i18n.md).
 
 ## Estado actual: Fase 0 (fundación segura)
 
@@ -55,8 +59,8 @@ Sea honesto consigo mismo antes de seguir: **todavía no hay capacidad ofensiva 
 - ✅ Contrato de alcance en JSON con validación estricta (objetivos IP/CIDR/dominio, ventana temporal, acciones permitidas y prohibidas, límites de ritmo).
 - ✅ Puerta de seguridad que deniega cualquier objetivo o acción fuera del contrato, con parada global.
 - ✅ Registro de evidencia append-only con cadena de hashes SHA-256, redacción de secretos y verificación offline.
-- ✅ CLI para validar contratos y registrar/verificar evidencia.
-- ✅ **21 pruebas automatizadas, todas pasando.**
+- ✅ CLI para validar contratos y registrar/verificar evidencia, en español e inglés.
+- ✅ **27 pruebas automatizadas, todas pasando.**
 
 Las fases siguientes están en el [`docs/roadmap.md`](docs/roadmap.md).
 
@@ -113,7 +117,7 @@ Detalle completo en [`docs/arquitectura.md`](docs/arquitectura.md).
 | Cadena | Recon web → explotación web → hallazgos | Recon → explotación → post-explotación → movimiento lateral |
 | Autorización | Contrato de alcance obligatorio | Contrato de alcance obligatorio |
 | Evidencia | Paquete con cadena SHA-256 | Registro con cadena SHA-256 |
-| Idioma | Español latinoamericano | Español latinoamericano |
+| Idiomas | Español latinoamericano | Español · English |
 
 En un encargo típico: ARTEX prueba la superficie web del cliente y Optimus Prime prueba hasta dónde llega un atacante que ya entró a la red interna. Mismo contrato, misma disciplina de evidencia, dos terrenos distintos.
 
@@ -147,7 +151,7 @@ Cuando existan números medidos por nosotros, se publicarán aquí con su metodo
 
 | Fase | Qué entrega | Estado |
 |---|---|---|
-| 0 | Fundación segura: contrato, puerta, evidencia, CLI | ✅ Hecha (21 pruebas OK) |
+| 0 | Fundación segura: contrato, puerta, evidencia, CLI | ✅ Hecha (27 pruebas OK) |
 | 1 | Sandbox y laboratorio aislado en Contabo | Siguiente |
 | 2 | Orquestador y agentes por fase | Pendiente |
 | 3 | Grafo de conocimiento y reporte | Pendiente |
@@ -173,12 +177,16 @@ python -m optimus validar-contrato examples/contrato-laboratorio.json
 python -m optimus registrar-evidencia evidencia.jsonl --tipo nota --detalle "inicio de laboratorio"
 python -m optimus verificar-evidencia evidencia.jsonl
 
+# Inglés en la CLI (también con OPTIMUS_LANG=en)
+python -m optimus --lang en validate-contract examples/contrato-laboratorio.json
+
 # Ejecutar las pruebas
 python -m unittest discover -s tests -v
 ```
 
 ## Documentación
 
+- [`docs/i18n.md`](docs/i18n.md) — idiomas, uso en la CLI y cómo añadir un idioma nuevo.
 - [`docs/arquitectura.md`](docs/arquitectura.md) — orquestador, agentes por fase, sandbox, grafo de conocimiento, modelos por niveles y MCP.
 - [`docs/reglas-de-enfrentamiento.md`](docs/reglas-de-enfrentamiento.md) — reglas de enfrentamiento (RoE) y formato obligatorio del contrato de alcance.
 - [`docs/flujo-cliente.md`](docs/flujo-cliente.md) — cómo se usa en un encargo real contratado, y cómo se complementa con ARTEX.
@@ -189,7 +197,7 @@ python -m unittest discover -s tests -v
 
 1. **Autorización verificable, no declarativa.** El alcance no es un texto que el modelo «promete» respetar: es un contrato validado por código que la puerta de seguridad impone en cada acción.
 2. **Evidencia íntegra.** Cada evento queda encadenado por SHA-256; alterar un registro rompe la verificación.
-3. **Español latinoamericano nativo.** Interfaz, documentación e informes en español; solo comandos y código en inglés.
+3. **Multilingüe, español primero.** Interfaz, documentación e informes en el idioma elegido; comandos y código en inglés.
 4. **Gratis y local cuando se pueda.** Modelos locales y APIs opcionales por niveles, sin obligar a pagar para operar el laboratorio.
 5. **Defensa como destino.** Cada hallazgo debe poder convertirse en detección y endurecimiento verificables.
 

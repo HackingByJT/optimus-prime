@@ -1,0 +1,216 @@
+<p align="center">
+  <a href="README.md">Español</a> · <strong>English</strong>
+</p>
+
+<p align="center">
+  <img src="assets/banner.svg" alt="Optimus Prime — Autonomous professional red team agent" width="100%">
+</p>
+
+<h1 align="center">Optimus Prime</h1>
+
+<p align="center"><strong>Autonomous professional red team agent</strong></p>
+
+<p align="center">
+  An orchestrator with specialist agents for each phase of the attack chain,<br>
+  an isolated sandbox, a hard security gate, and verifiable evidence integrity.<br>
+  Full power <strong>inside</strong> the contracted scope.
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache-2.0 license"></a>
+  <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab" alt="Python 3.11 or later">
+  <img src="https://img.shields.io/badge/status-Phase%200%20%C2%B7%20secure%20foundation-orange" alt="Status: Phase 0, secure foundation">
+  <img src="https://img.shields.io/badge/tests-27%20OK-brightgreen" alt="Tests: 27 OK">
+  <img src="https://img.shields.io/badge/languages-Spanish%20%C2%B7%20English-red" alt="Languages: Spanish and English">
+</p>
+
+---
+
+> ## ⚠️ Authorized-use warning — read this first
+>
+> **Optimus Prime is a professional offensive red team tool. It may only be used against systems you own or with the system owner's explicit written authorization.**
+>
+> - Professional use: a company hires the operator to test its cybersecurity, with a **signed contract and the client's written authorization** before any testing, plus an agreed scope and time window. Own isolated labs and bug bounty programs within their published scope are also valid uses.
+> - Inside the contracted scope there are no artificial capability brakes: full red team power. The contract is the only boundary.
+> - **Attacking, scanning, or exploiting third-party systems without authorization is prohibited.** Doing so may be a crime in your jurisdiction, in addition to causing real harm to people and companies.
+> - Before any operation there must be a valid **scope contract** (see [`docs/reglas-de-enfrentamiento.md`](docs/reglas-de-enfrentamiento.md), currently in Spanish): targets, time window, allowed and forbidden actions, and a reference to the written authorization. Without a valid contract, Optimus Prime does not operate.
+> - The operator is solely responsible for how this tool is used and for complying with the laws of their country and of the authorized target's country.
+> - This software is provided **without warranty** of any kind, under the Apache-2.0 license.
+>
+> If you do not accept these conditions, do not download or use this project.
+
+## What it does
+
+Optimus Prime runs a red team engagement the way a professional team would, not like a checklist scanner:
+
+1. **Plans** the operation from the scope contract signed with the client.
+2. **Assigns objectives** to specialist agents by phase: reconnaissance, exploitation, post-exploitation, lateral movement, lab-only C2, and reporting.
+3. **Runs real tools** in an isolated sandbox, with persistent interactive sessions.
+4. **Enforces the contract in code**: every action passes through the security gate; anything out of scope, outside the window, or forbidden is denied and recorded.
+5. **Accumulates knowledge** in a graph of assets, identities, findings, and attack chains.
+6. **Delivers evidence with integrity**: an append-only log with a SHA-256 chain, verifiable offline, backing every claim in the client report.
+
+Multilingual by design: Spanish (Latin American) by default and English available in the README and the CLI (`--lang en` or `OPTIMUS_LANG=en`). Descriptions are translated; commands and code stay in English. See [`docs/i18n.md`](docs/i18n.md).
+
+## Current status: Phase 0 (secure foundation)
+
+Be honest with yourself before going further: **there is no real offensive capability yet**. This first phase builds the base that makes everything else safe:
+
+- ✅ JSON scope contract with strict validation (IP/CIDR/domain targets, time window, allowed and forbidden actions, rate limits).
+- ✅ Security gate that denies any target or action outside the contract, with a global stop.
+- ✅ Append-only evidence log with a SHA-256 hash chain, secret redaction, and offline verification.
+- ✅ CLI to validate contracts and record/verify evidence, in Spanish and English.
+- ✅ **27 automated tests, all passing.**
+
+The following phases are in [`docs/roadmap.md`](docs/roadmap.md) (currently in Spanish).
+
+## Architecture
+
+A **two-network design**: the management plane never touches the target, and the sandbox can only reach what the contract authorizes.
+
+```mermaid
+flowchart LR
+    OP["Operator<br/>(CLI / MCP from Claude Code or Codex)"]
+
+    subgraph MANAGEMENT["Management network (always on)"]
+        ORCH["Orchestrator<br/>operation plan and state"]
+        GATE["Security gate<br/>validates against the contract"]
+        AGENTS["Specialist agents<br/>recon · exploitation · post-exploitation<br/>lateral movement · reporting"]
+        MODELS["Tiered models<br/>high / medium / low"]
+        GRAPH[("Knowledge graph<br/>assets · identities · findings")]
+        EVIDENCE[("Evidence integrity<br/>SHA-256 chain")]
+    end
+
+    subgraph SANDBOX["Sandbox network (isolated)"]
+        BOX["Tool sandbox<br/>persistent interactive sessions"]
+        C2["Lab C2<br/>(own environment only)"]
+        TARGET["Contract targets<br/>authorized client / lab"]
+    end
+
+    OP --> ORCH
+    ORCH --> GATE
+    GATE -- "allow / deny" --> ORCH
+    ORCH --> AGENTS
+    AGENTS --> MODELS
+    AGENTS -- "allowed actions only" --> BOX
+    BOX --> TARGET
+    C2 -. "lab only" .-> TARGET
+    AGENTS --> GRAPH
+    AGENTS --> EVIDENCE
+    GATE -- "denials recorded" --> EVIDENCE
+```
+
+Design rules:
+
+- **The gate rules.** No agent, prompt, or target content can widen the scope: only a new contract signed by the operator can.
+- **Egress allowlist.** The sandbox only reaches contract targets; the rest of the network is blocked by default.
+- **Fresh context per objective.** Each agent works its phase without dragging noise from the others.
+- **Global stop.** The operator halts the whole operation at any time and the gate stops authorizing instantly.
+
+Full detail in [`docs/arquitectura.md`](docs/arquitectura.md) (currently in Spanish).
+
+## ARTEX and Optimus Prime: two weapons, one engagement
+
+|  | ARTEX (Enmanuel's fork) | Optimus Prime |
+|---|---|---|
+| Terrain | Web applications | Internal network, Active Directory, C2 |
+| Chain | Web recon → web exploitation → findings | Recon → exploitation → post-exploitation → lateral movement |
+| Authorization | Mandatory scope contract | Mandatory scope contract |
+| Evidence | Package with SHA-256 chain | Log with SHA-256 chain |
+| Languages | Latin American Spanish | Spanish · English |
+
+In a typical engagement: ARTEX tests the client's web surface and Optimus Prime tests how far an attacker who already entered the internal network can go. Same contract, same evidence discipline, two different terrains.
+
+## Professional engagement flow
+
+1. **Commercial contract and written authorization** from the client, before touching anything.
+2. **JSON scope contract**: exact targets, window, allowed and forbidden actions, rate, and authorization reference.
+3. **Execution window** agreed in advance, with contact and emergency stop defined.
+4. **Full-power execution** inside the scope, with no artificial capability brakes.
+5. **Evidence with integrity** for every action and finding, verifiable offline.
+6. **Client report** in clear language: severity, impact, evidence, and hardening.
+7. **Cleanup and formal closure** of the engagement.
+
+Detail in [`docs/flujo-cliente.md`](docs/flujo-cliente.md) (currently in Spanish).
+
+## Benchmark
+
+**There are no figures yet, and none are invented.**
+
+The plan is an honest A/B/C benchmark in an owned lab, with the same target and the same model:
+
+| Tool | Target | Result |
+|---|---|---|
+| ARTEX (Enmanuel's fork) | Juice Shop / DVWA / WebGoat | Pending |
+| Optimus Prime | Juice Shop / DVWA / WebGoat | Pending (Phase 2 onward) |
+| Decepticon (reference fork) | Juice Shop / DVWA / WebGoat | Pending |
+
+When numbers measured by us exist, they will be published here with their methodology. Until then, any percentage would be advertising, not engineering.
+
+## Roadmap
+
+| Phase | What it delivers | Status |
+|---|---|---|
+| 0 | Secure foundation: contract, gate, evidence, CLI | ✅ Done (27 tests OK) |
+| 1 | Sandbox and isolated lab on Contabo | Next |
+| 2 | Orchestrator and agents by phase | Pending |
+| 3 | Knowledge graph and reporting | Pending |
+| 4 | Tiered models and free local mode | Pending |
+| 5 | MCP for Claude Code and Codex | Pending |
+| 6 | Measurable quality: lab benchmark | Pending |
+| 7 | Verifiable defense: attack → defend → verify | Pending |
+
+Detail in [`docs/roadmap.md`](docs/roadmap.md) (currently in Spanish).
+
+## Installation and use (Phase 0)
+
+Requirements: Python 3.11 or later. No external dependencies in this phase.
+
+```bash
+git clone https://github.com/HackingByJT/optimus-prime.git
+cd optimus-prime
+
+# Validate the example contract (local Juice Shop lab), in English
+python -m optimus --lang en validate-contract examples/contrato-laboratorio.json
+
+# Record an evidence event and verify the chain
+python -m optimus --lang en record-evidence evidence.jsonl --type note --detail "lab start"
+python -m optimus --lang en verify-evidence evidence.jsonl
+
+# Spanish remains the default; OPTIMUS_LANG also works
+OPTIMUS_LANG=en python -m optimus verify-evidence evidence.jsonl
+
+# Run the tests
+python -m unittest discover -s tests -v
+```
+
+## Documentation
+
+Most documents are currently in Spanish; translations follow the process in [`docs/i18n.md`](docs/i18n.md).
+
+- [`docs/i18n.md`](docs/i18n.md) — languages, CLI usage, and how to add a new language.
+- [`docs/arquitectura.md`](docs/arquitectura.md) — orchestrator, agents by phase, sandbox, knowledge graph, tiered models, and MCP.
+- [`docs/reglas-de-enfrentamiento.md`](docs/reglas-de-enfrentamiento.md) — rules of engagement (RoE) and the mandatory scope-contract format.
+- [`docs/flujo-cliente.md`](docs/flujo-cliente.md) — how it is used in a real contracted engagement, and how it complements ARTEX.
+- [`docs/roadmap.md`](docs/roadmap.md) — project phases.
+- [`docs/evaluacion-decepticon-y-plan.md`](docs/evaluacion-decepticon-y-plan.md) — reference evaluation and phased plan with costs.
+
+## Design principles
+
+1. **Verifiable authorization, not declarative.** The scope is not text the model "promises" to respect: it is a contract validated in code that the security gate enforces on every action.
+2. **Evidence integrity.** Every event is chained with SHA-256; altering one record breaks verification.
+3. **Multilingual, Spanish first.** Interface, documentation, and reports in the chosen language; commands and code in English.
+4. **Free and local when possible.** Local models and optional tiered APIs, without forcing payment to run the lab.
+5. **Defense as the destination.** Every finding should be convertible into verifiable detection and hardening.
+
+## License
+
+Apache-2.0. See [`LICENSE`](LICENSE).
+
+## Note on the name
+
+"Optimus Prime" is a Hasbro trademark. For internal and lab use there is no practical problem; if this project is ever commercialized, a name of its own will be advisable. This project is original —its own code, design, and texts— and is not affiliated with Hasbro or with any other red team project.
+
+<p align="center">
+  <img src="assets/logo.svg" alt="Optimus Prime emblem" width="220">
+</p>
