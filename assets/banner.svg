@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="360" viewBox="0 0 1280 360" role="img" aria-label="Optimus Prime — Agente autónomo de red team profesional">
+  <defs>
+    <linearGradient id="fondo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#071c42"/>
+      <stop offset="0.55" stop-color="#0d2c5c"/>
+      <stop offset="1" stop-color="#4d0710"/>
+    </linearGradient>
+    <linearGradient id="azul" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2f7bff"/>
+      <stop offset="1" stop-color="#0b2f6e"/>
+    </linearGradient>
+    <linearGradient id="rojo" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff4d4d"/>
+      <stop offset="1" stop-color="#8f0f1d"/>
+    </linearGradient>
+    <linearGradient id="acero" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f4f7fb"/>
+      <stop offset="1" stop-color="#9fb2c8"/>
+    </linearGradient>
+    <pattern id="rejilla" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0 H0 V40" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <rect width="1280" height="360" fill="url(#fondo)"/>
+  <rect width="1280" height="360" fill="url(#rejilla)"/>
+  <rect y="352" width="1280" height="8" fill="#ffd23f"/>
+
+  <!-- Emblema original: escudo geométrico azul y rojo -->
+  <g transform="translate(70,38) scale(0.66)" stroke-linejoin="round">
+    <path d="M320 28 L150 92 V238 C150 330 220 392 320 438 Z"
+          fill="url(#azul)" stroke="#04122c" stroke-width="12"/>
+    <path d="M320 28 L490 92 V238 C490 330 420 392 320 438 Z"
+          fill="url(#rojo)" stroke="#2c040a" stroke-width="12"/>
+    <path d="M320 62 L182 114 V236 C182 310 238 362 320 400 C402 362 458 310 458 236 V114 Z"
+          fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="6"/>
+    <path d="M320 128 L438 252 L382 252 L320 184 L258 252 L202 252 Z"
+          fill="url(#acero)" stroke="#16283f" stroke-width="7"/>
+    <path d="M232 300 H408 L382 340 H258 Z"
+          fill="url(#acero)" stroke="#16283f" stroke-width="7"/>
+    <path d="M320 252 l11 24 26 3 -19 18 5 26 -23 -13 -23 13 5 -26 -19 -18 26 -3 Z"
+          fill="#ffd23f" stroke="#7a5a00" stroke-width="5"/>
+  </g>
+
+  <text x="500" y="150" font-family="Arial, Helvetica, sans-serif"
+        font-size="76" font-weight="800" letter-spacing="4" fill="#ffffff">OPTIMUS PRIME</text>
+  <text x="504" y="212" font-family="Arial, Helvetica, sans-serif"
+        font-size="34" font-weight="600" fill="#cfe1ff">Agente autónomo de red team profesional</text>
+  <text x="504" y="268" font-family="Arial, Helvetica, sans-serif"
+        font-size="25" fill="#ffd23f">Potencia completa dentro del alcance contratado</text>
+  <text x="504" y="306" font-family="Arial, Helvetica, sans-serif"
+        font-size="22" fill="rgba(255,255,255,0.75)">Español latinoamericano · Evidencia íntegra · Solo uso autorizado</text>
+</svg>

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="520" viewBox="0 0 640 520" role="img" aria-label="Optimus Prime">
+  <defs>
+    <linearGradient id="azul" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2f7bff"/>
+      <stop offset="1" stop-color="#0b2f6e"/>
+    </linearGradient>
+    <linearGradient id="rojo" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff4d4d"/>
+      <stop offset="1" stop-color="#8f0f1d"/>
+    </linearGradient>
+    <linearGradient id="acero" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f4f7fb"/>
+      <stop offset="1" stop-color="#9fb2c8"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Emblema original: escudo geométrico dividido en azul y rojo,
+       con un cheurón ascendente y una estrella de cinco puntas. -->
+  <g stroke-linejoin="round">
+    <!-- Mitad izquierda del escudo -->
+    <path d="M320 28 L150 92 V238 C150 330 220 392 320 438 Z"
+          fill="url(#azul)" stroke="#071c42" stroke-width="10"/>
+    <!-- Mitad derecha del escudo -->
+    <path d="M320 28 L490 92 V238 C490 330 420 392 320 438 Z"
+          fill="url(#rojo)" stroke="#4d0710" stroke-width="10"/>
+    <!-- Contorno interior -->
+    <path d="M320 62 L182 114 V236 C182 310 238 362 320 400 C402 362 458 310 458 236 V114 Z"
+          fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="5"/>
+    <!-- Cheurón ascendente -->
+    <path d="M320 128 L438 252 L382 252 L320 184 L258 252 L202 252 Z"
+          fill="url(#acero)" stroke="#16283f" stroke-width="6"/>
+    <!-- Barra base -->
+    <path d="M232 300 H408 L382 340 H258 Z"
+          fill="url(#acero)" stroke="#16283f" stroke-width="6"/>
+    <!-- Estrella central -->
+    <path d="M320 252 l11 24 26 3 -19 18 5 26 -23 -13 -23 13 5 -26 -19 -18 26 -3 Z"
+          fill="#ffd23f" stroke="#7a5a00" stroke-width="4"/>
+  </g>
+
+  <text x="320" y="492" text-anchor="middle"
+        font-family="Arial, Helvetica, sans-serif" font-size="44" font-weight="800"
+        letter-spacing="6" fill="#12263f">OPTIMUS PRIME</text>
+</svg>
