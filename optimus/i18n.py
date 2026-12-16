@@ -18,7 +18,7 @@ _MESSAGES: dict[str, dict[str, str]] = {
     "es": {
         "cli_description": (
             "Optimus Prime — solo uso autorizado. "
-            "Fase 0: contrato de alcance, puerta de seguridad y evidencia."
+            "Fase 1: contrato, evidencia y sandbox Kali con egress solo al contrato."
         ),
         "language_help": "idioma de los mensajes: es (defecto) o en",
         "validate_help": "valida un contrato de alcance JSON",
@@ -48,11 +48,17 @@ _MESSAGES: dict[str, dict[str, str]] = {
             "verifica sin errores."
         ),
         "evidence_invalid": "Evidencia NO íntegra:",
+        "sandbox_help": "sandbox Kali: estado, encender o apagar (simulación salvo --ejecutar)",
+        "sandbox_action_help": "acción: estado | encender | apagar",
+        "execute_help": "ejecuta de verdad (sin esto solo imprime el comando)",
+        "sandbox_simulation": "[simulación] {comando}",
+        "egress_help": "genera la allowlist de egress desde el contrato",
+        "egress_format_help": "formato de reglas: iptables (defecto) o nftables",
     },
     "en": {
         "cli_description": (
             "Optimus Prime — authorized use only. "
-            "Phase 0: scope contract, security gate, and evidence."
+            "Phase 1: contract, evidence, and Kali sandbox with contract-only egress."
         ),
         "language_help": "message language: es (default) or en",
         "validate_help": "validate a JSON scope contract",
@@ -82,6 +88,12 @@ _MESSAGES: dict[str, dict[str, str]] = {
             "verifies without errors."
         ),
         "evidence_invalid": "Evidence is NOT intact:",
+        "sandbox_help": "Kali sandbox: status, start or stop (dry-run unless --ejecutar)",
+        "sandbox_action_help": "action: estado | encender | apagar",
+        "execute_help": "actually run it (otherwise only prints the command)",
+        "sandbox_simulation": "[dry-run] {comando}",
+        "egress_help": "generate the egress allowlist from the contract",
+        "egress_format_help": "rules format: iptables (default) or nftables",
     },
 }
 
