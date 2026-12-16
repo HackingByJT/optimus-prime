@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "optimus-prime"
+version = "0.1.0"
+description = "Agente autónomo de red team en español, solo para uso autorizado: contrato de alcance, puerta de seguridad y evidencia íntegra."
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.11"
+authors = [{ name = "Enmanuel Adames" }]
+keywords = ["red-team", "pentesting", "agentes-ia", "espanol", "uso-autorizado"]
+classifiers = [
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Security",
+]
+
+[project.scripts]
+optimus = "optimus.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/HackingByJT/optimus-prime"
+Repository = "https://github.com/HackingByJT/optimus-prime"
+
+[tool.setuptools]
+packages = ["optimus"]

@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+dist/
+build/
+
+# Evidencia y datos de operaciones (nunca subir)
+*.jsonl
+evidencia/
+datos/
+*.log
+
+# Secretos y entorno
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Editores y sistema
+.vscode/
+.idea/
+.DS_Store

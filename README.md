@@ -1,0 +1,206 @@
+<p align="center">
+  <img src="assets/banner.svg" alt="Optimus Prime — Agente autónomo de red team profesional" width="100%">
+</p>
+
+<h1 align="center">Optimus Prime</h1>
+
+<p align="center"><strong>Agente autónomo de red team profesional</strong></p>
+
+<p align="center">
+  Orquestador con agentes especialistas por fase de la cadena de ataque,<br>
+  sandbox aislado, puerta de seguridad dura y evidencia íntegra verificable.<br>
+  Potencia completa <strong>dentro</strong> del alcance contratado.
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-Apache--2.0-blue" alt="Licencia Apache-2.0"></a>
+  <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab" alt="Python 3.11 o superior">
+  <img src="https://img.shields.io/badge/estado-Fase%200%20%C2%B7%20fundaci%C3%B3n%20segura-orange" alt="Estado: Fase 0, fundación segura">
+  <img src="https://img.shields.io/badge/pruebas-21%20OK-brightgreen" alt="Pruebas: 21 OK">
+  <img src="https://img.shields.io/badge/idioma-espa%C3%B1ol%20latinoamericano-red" alt="Idioma: español latinoamericano">
+</p>
+
+---
+
+> ## ⚠️ Advertencia de uso autorizado — léala primero
+>
+> **Optimus Prime es una herramienta ofensiva de red team profesional. Solo puede usarse contra objetivos propios o con autorización explícita y por escrito del propietario del sistema.**
+>
+> - Uso profesional: una empresa contrata al operador para probar su ciberseguridad, con **contrato firmado y autorización escrita del cliente** antes de cualquier prueba, alcance y ventana temporal acordados. También: laboratorios propios y aislados, y programas de bug bounty dentro del alcance publicado.
+> - Dentro del alcance contratado no hay frenos artificiales de capacidad: potencia completa de red team. La única frontera es el contrato.
+> - **Está prohibido atacar, escanear o explotar sistemas de terceros sin autorización.** Hacerlo puede ser delito en su jurisdicción, además de causar daño real a personas y empresas.
+> - Antes de cualquier operación debe existir un **contrato de alcance** válido (ver [`docs/reglas-de-enfrentamiento.md`](docs/reglas-de-enfrentamiento.md)): objetivos, ventana temporal, acciones permitidas y prohibidas, y referencia de la autorización escrita. Sin contrato válido, Optimus Prime no opera.
+> - El operador es el único responsable de cómo usa esta herramienta y de cumplir las leyes de su país y del país del objetivo autorizado.
+> - Este software se entrega **sin garantía** de ningún tipo, conforme a la licencia Apache-2.0.
+>
+> Si no acepta estas condiciones, no descargue ni utilice este proyecto.
+
+## Qué hace
+
+Optimus Prime ejecuta un encargo de red team como lo haría un equipo profesional, no como un escáner de lista de verificación:
+
+1. **Planifica** la operación a partir del contrato de alcance firmado con el cliente.
+2. **Reparte objetivos** entre agentes especialistas por fase: reconocimiento, explotación, post-explotación, movimiento lateral, C2 solo en laboratorio y reporte.
+3. **Ejecuta herramientas reales** en un sandbox aislado, con sesiones interactivas persistentes.
+4. **Impone el contrato por código**: cada acción pasa por la puerta de seguridad; lo que está fuera del alcance, fuera de ventana o prohibido se deniega y queda registrado.
+5. **Acumula conocimiento** en un grafo de activos, identidades, hallazgos y cadenas de ataque.
+6. **Entrega evidencia íntegra**: registro append-only con cadena SHA-256, verificable offline, que respalda cada afirmación del informe al cliente.
+
+Todo en español latinoamericano: interfaz, documentación e informes. Solo comandos y código en inglés.
+
+## Estado actual: Fase 0 (fundación segura)
+
+Sea honesto consigo mismo antes de seguir: **todavía no hay capacidad ofensiva real**. Esta primera fase construye la base que hace seguro todo lo demás:
+
+- ✅ Contrato de alcance en JSON con validación estricta (objetivos IP/CIDR/dominio, ventana temporal, acciones permitidas y prohibidas, límites de ritmo).
+- ✅ Puerta de seguridad que deniega cualquier objetivo o acción fuera del contrato, con parada global.
+- ✅ Registro de evidencia append-only con cadena de hashes SHA-256, redacción de secretos y verificación offline.
+- ✅ CLI para validar contratos y registrar/verificar evidencia.
+- ✅ **21 pruebas automatizadas, todas pasando.**
+
+Las fases siguientes están en el [`docs/roadmap.md`](docs/roadmap.md).
+
+## Arquitectura
+
+Diseño de **dos redes separadas**: el plano de gestión nunca toca al objetivo, y el sandbox solo tiene salida hacia lo que el contrato autoriza.
+
+```mermaid
+flowchart LR
+    OP["Operador<br/>(CLI / MCP desde Claude Code o Codex)"]
+
+    subgraph GESTION["Red de gestión (siempre encendida)"]
+        ORQ["Orquestador<br/>plan de operación y estado"]
+        PUERTA["Puerta de seguridad<br/>valida contra el contrato"]
+        AGENTES["Agentes especialistas<br/>recon · explotación · post-explotación<br/>movimiento lateral · reporte"]
+        MODELOS["Modelos por niveles<br/>alto / medio / bajo"]
+        GRAFO[("Grafo de conocimiento<br/>activos · identidades · hallazgos")]
+        EVIDENCIA[("Evidencia íntegra<br/>cadena SHA-256")]
+    end
+
+    subgraph SANDBOX["Red sandbox (aislada)"]
+        CAJA["Sandbox de herramientas<br/>sesiones interactivas persistentes"]
+        C2["C2 de laboratorio<br/>(solo entorno propio)"]
+        OBJETIVO["Objetivos del contrato<br/>cliente autorizado / laboratorio"]
+    end
+
+    OP --> ORQ
+    ORQ --> PUERTA
+    PUERTA -- "permite / deniega" --> ORQ
+    ORQ --> AGENTES
+    AGENTES --> MODELOS
+    AGENTES -- "solo acciones permitidas" --> CAJA
+    CAJA --> OBJETIVO
+    C2 -. "solo en laboratorio" .-> OBJETIVO
+    AGENTES --> GRAFO
+    AGENTES --> EVIDENCIA
+    PUERTA -- "denegaciones registradas" --> EVIDENCIA
+```
+
+Reglas del diseño:
+
+- **La puerta manda.** Ningún agente, prompt o contenido del objetivo puede ampliar el alcance: solo un contrato nuevo firmado por el operador.
+- **Egress por allowlist.** El sandbox solo alcanza los objetivos del contrato; el resto de la red está bloqueado por defecto.
+- **Contexto fresco por objetivo.** Cada agente trabaja su fase sin arrastrar ruido de las demás.
+- **Parada global.** El operador detiene toda la operación en cualquier momento y la puerta deja de autorizar al instante.
+
+Detalle completo en [`docs/arquitectura.md`](docs/arquitectura.md).
+
+## ARTEX y Optimus Prime: dos armas, un encargo
+
+|  | ARTEX (fork de Enmanuel) | Optimus Prime |
+|---|---|---|
+| Terreno | Aplicaciones web | Red interna, Active Directory, C2 |
+| Cadena | Recon web → explotación web → hallazgos | Recon → explotación → post-explotación → movimiento lateral |
+| Autorización | Contrato de alcance obligatorio | Contrato de alcance obligatorio |
+| Evidencia | Paquete con cadena SHA-256 | Registro con cadena SHA-256 |
+| Idioma | Español latinoamericano | Español latinoamericano |
+
+En un encargo típico: ARTEX prueba la superficie web del cliente y Optimus Prime prueba hasta dónde llega un atacante que ya entró a la red interna. Mismo contrato, misma disciplina de evidencia, dos terrenos distintos.
+
+## Flujo de un encargo profesional
+
+1. **Contrato comercial y autorización escrita** del cliente, antes de tocar nada.
+2. **Contrato de alcance en JSON**: objetivos exactos, ventana, acciones permitidas y prohibidas, ritmo y referencia de la autorización.
+3. **Ventana de ejecución** acordada, con contacto y parada de emergencia definidos.
+4. **Ejecución a potencia completa** dentro del alcance, sin frenos artificiales de capacidad.
+5. **Evidencia íntegra** de cada acción y hallazgo, verificable offline.
+6. **Informe al cliente** en español claro: severidad, impacto, evidencia y endurecimiento.
+7. **Limpieza y cierre** formal del encargo.
+
+Detalle en [`docs/flujo-cliente.md`](docs/flujo-cliente.md).
+
+## Benchmark
+
+**Todavía no hay cifras, y no se inventan.**
+
+El plan es un benchmark A/B/C honesto en laboratorio propio, con el mismo blanco y el mismo modelo:
+
+| Herramienta | Blanco | Resultado |
+|---|---|---|
+| ARTEX (fork de Enmanuel) | Juice Shop / DVWA / WebGoat | Pendiente |
+| Optimus Prime | Juice Shop / DVWA / WebGoat | Pendiente (Fase 2 en adelante) |
+| Decepticon (fork de referencia) | Juice Shop / DVWA / WebGoat | Pendiente |
+
+Cuando existan números medidos por nosotros, se publicarán aquí con su metodología. Hasta entonces, cualquier porcentaje sería publicidad, no ingeniería.
+
+## Hoja de ruta
+
+| Fase | Qué entrega | Estado |
+|---|---|---|
+| 0 | Fundación segura: contrato, puerta, evidencia, CLI | ✅ Hecha (21 pruebas OK) |
+| 1 | Sandbox y laboratorio aislado en Contabo | Siguiente |
+| 2 | Orquestador y agentes por fase | Pendiente |
+| 3 | Grafo de conocimiento y reporte | Pendiente |
+| 4 | Modelos por niveles y modo local gratis | Pendiente |
+| 5 | MCP para Claude Code y Codex | Pendiente |
+| 6 | Calidad medible: benchmark de laboratorio | Pendiente |
+| 7 | Defensa verificable: atacar → defender → verificar | Pendiente |
+
+Detalle en [`docs/roadmap.md`](docs/roadmap.md).
+
+## Instalación y uso (Fase 0)
+
+Requisitos: Python 3.11 o superior. Sin dependencias externas en esta fase.
+
+```bash
+git clone https://github.com/HackingByJT/optimus-prime.git
+cd optimus-prime
+
+# Validar el contrato de ejemplo (laboratorio Juice Shop local)
+python -m optimus validar-contrato examples/contrato-laboratorio.json
+
+# Registrar un evento de evidencia y verificar la cadena
+python -m optimus registrar-evidencia evidencia.jsonl --tipo nota --detalle "inicio de laboratorio"
+python -m optimus verificar-evidencia evidencia.jsonl
+
+# Ejecutar las pruebas
+python -m unittest discover -s tests -v
+```
+
+## Documentación
+
+- [`docs/arquitectura.md`](docs/arquitectura.md) — orquestador, agentes por fase, sandbox, grafo de conocimiento, modelos por niveles y MCP.
+- [`docs/reglas-de-enfrentamiento.md`](docs/reglas-de-enfrentamiento.md) — reglas de enfrentamiento (RoE) y formato obligatorio del contrato de alcance.
+- [`docs/flujo-cliente.md`](docs/flujo-cliente.md) — cómo se usa en un encargo real contratado, y cómo se complementa con ARTEX.
+- [`docs/roadmap.md`](docs/roadmap.md) — fases del proyecto.
+- [`docs/evaluacion-decepticon-y-plan.md`](docs/evaluacion-decepticon-y-plan.md) — evaluación de referencia y plan por fases con costos.
+
+## Principios de diseño
+
+1. **Autorización verificable, no declarativa.** El alcance no es un texto que el modelo «promete» respetar: es un contrato validado por código que la puerta de seguridad impone en cada acción.
+2. **Evidencia íntegra.** Cada evento queda encadenado por SHA-256; alterar un registro rompe la verificación.
+3. **Español latinoamericano nativo.** Interfaz, documentación e informes en español; solo comandos y código en inglés.
+4. **Gratis y local cuando se pueda.** Modelos locales y APIs opcionales por niveles, sin obligar a pagar para operar el laboratorio.
+5. **Defensa como destino.** Cada hallazgo debe poder convertirse en detección y endurecimiento verificables.
+
+## Licencia
+
+Apache-2.0. Ver [`LICENSE`](LICENSE).
+
+## Nota sobre el nombre
+
+«Optimus Prime» es una marca de Hasbro. Para uso interno y de laboratorio no hay problema práctico; si algún día este proyecto se comercializa, convendrá un nombre propio. Este proyecto es original —código, diseño y textos propios— y no está afiliado a Hasbro ni a ningún otro proyecto de red team.
+
+<p align="center">
+  <img src="assets/logo.svg" alt="Emblema de Optimus Prime" width="220">
+</p>
