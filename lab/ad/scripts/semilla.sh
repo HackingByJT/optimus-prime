@@ -329,12 +329,28 @@ aplicar_uac admin_lab 65536
 aplicar_uac sin_preauth 4194304
 aplicar_uac pass_no_requerida 32
 
-# GPO real en SYSVOL, enlazada a la OU del laboratorio. SYSVOL/SMB
-# puede tardar mas que LDAP: espera acotada a que gpo listall
-# responda, creacion con reintentos y verificacion del enlace.
+# GPO real en SYSVOL, enlazada a la OU del laboratorio.
+#
+# AD-Lab.9: en el VPS, `gpo create` sin credenciales devolvía un
+# GUID pero `gpo setlink` respondía "GPO '{GUID}' does not exist"
+# en los 5 intentos: un GUID fantasma, sin objeto enlazable. Los
+# comandos gpo necesitan credenciales de administrador (crean el
+# objeto AD y copian la plantilla a SYSVOL por SMB); sin -U usan
+# acceso local/anónimo y el resultado no queda consistente. La
+# clave va por PASSWD_FILE (archivo temporal 600 ya creado para
+# LDAP), nunca en argv ni en los logs.
+#
+# Además ya no se enlaza un GUID sin verificar: tras crear se exige
+# que el GUID aparezca en `gpo listall` junto al nombre y que
+# `gpo show` responda. Si es fantasma, se diagnostica SYSVOL
+# (ntacl sysvolcheck + listado de Policies), se borra solo esa GPO
+# de laboratorio incompleta y se recrea con credenciales.
+SYSVOL_POLICIES=${OPTIMUS_AD_SYSVOL_POLICIES:-/var/lib/samba/sysvol/$REALM/Policies}
+
 paso "gpo-esperar-sysvol"
 intento=1
-until samba-tool gpo listall >/dev/null; do
+until PASSWD_FILE="$PWFILE" samba-tool gpo listall \
+    -U administrator >/dev/null; do
   if [ "$intento" -ge 10 ]; then
     echo "[semilla] ERROR paso=gpo-esperar-sysvol" >&2
     exit 1
@@ -348,7 +364,8 @@ done
 # asi una GPO ya creada en un intento anterior se reutiliza en vez
 # de crear otra.
 guid_gpo() {
-  samba-tool gpo listall 2>/dev/null | awk '
+  PASSWD_FILE="$PWFILE" samba-tool gpo listall -U administrator \
+    2>/dev/null | awk '
     /\{[0-9A-Fa-f-]+\}/ {
       guid = $0
       sub(/.*\{/, "{", guid)
@@ -357,32 +374,89 @@ guid_gpo() {
     /Laboratorio inseguro/ { print guid; exit }'
 }
 
+# GPO real y enlazable: el GUID de listall (con el nombre del
+# laboratorio) coincide y `gpo show` responde sin error.
+gpo_verificada() {
+  [ -n "$1" ] || return 1
+  [ "$(guid_gpo)" = "$1" ] || return 1
+  PASSWD_FILE="$PWFILE" samba-tool gpo show "$1" \
+    -U administrator >/dev/null 2>&1
+}
+
+# Espera acotada a que la GPO creada aparezca verificada; SYSVOL y
+# LDAP pueden tardar unos segundos en verse entre si.
+esperar_gpo_verificada() {
+  intento=1
+  until gpo_verificada "$1"; do
+    [ "$intento" -ge 10 ] && return 1
+    intento=$((intento + 1)); sleep 2
+  done
+}
+
+# Diagnostico y limpieza de una GPO fantasma/incompleta del
+# laboratorio: deja la causa en el log y borra solo ese GUID
+# (objeto AD con gpo del y carpeta SYSVOL si quedo huerfana), para
+# recrearla limpia. Nunca toca otras GPO.
+descartar_gpo_fantasma() {
+  fantasma=$1
+  paso "gpo-diagnostico $fantasma (no verificada en listall/show)"
+  samba-tool ntacl sysvolcheck >&2 || true
+  ls -la "$SYSVOL_POLICIES" >&2 || true
+  paso "gpo-descartar $fantasma"
+  PASSWD_FILE="$PWFILE" samba-tool gpo del "$fantasma" \
+    -U administrator >&2 || true
+  case "$fantasma" in
+    \{[0-9A-Fa-f-]*\})
+      if [ -d "$SYSVOL_POLICIES/$fantasma" ] \
+          && [ "$(guid_gpo)" != "$fantasma" ]; then
+        rm -rf "$SYSVOL_POLICIES/$fantasma"
+      fi
+      ;;
+  esac
+}
+
 guid=$(guid_gpo)
-if [ -n "$guid" ]; then
+if [ -n "$guid" ] && esperar_gpo_verificada "$guid"; then
   paso "gpo-crear (ya existe) $guid"
-fi
-if [ -z "$guid" ]; then
+else
+  if [ -n "$guid" ]; then
+    descartar_gpo_fantasma "$guid"
+    guid=""
+  fi
   intento=1
   while [ -z "$guid" ]; do
     paso "gpo-crear intento=$intento"
-    salida=$(samba-tool gpo create 'Laboratorio inseguro' 2>&1) || true
-    guid=$(printf '%s\n' "$salida" \
+    salida=$(PASSWD_FILE="$PWFILE" samba-tool gpo create \
+      'Laboratorio inseguro' -U administrator 2>&1) || true
+    echo "[semilla] gpo-crear salida: $salida" >&2
+    candidato=$(printf '%s\n' "$salida" \
       | sed -n 's/.*\({[0-9A-Fa-f-]*}\).*/\1/p' | head -1)
-    if [ -z "$guid" ]; then
-      echo "[semilla] gpo-crear sin GUID; salida: $salida" >&2
-      if [ "$intento" -ge 5 ]; then
-        echo "[semilla] ERROR paso=gpo-crear" >&2
+    if [ -n "$candidato" ] \
+        && esperar_gpo_verificada "$candidato"; then
+      guid=$candidato
+      paso "gpo-crear verificada $guid"
+    else
+      # Sin GUID o GUID fantasma: no se enlaza nada sin verificar.
+      # Puede haberse creado con otro GUID pese al error: releer.
+      existente=$(guid_gpo)
+      if [ -n "$existente" ] \
+          && esperar_gpo_verificada "$existente"; then
+        guid=$existente
+        paso "gpo-crear verificada $guid (releida de listall)"
+      elif [ "$intento" -ge 3 ]; then
+        echo "[semilla] ERROR paso=gpo-crear sin GPO verificada" >&2
         exit 1
+      else
+        [ -n "$candidato" ] && descartar_gpo_fantasma "$candidato"
+        intento=$((intento + 1)); sleep 3
       fi
-      intento=$((intento + 1)); sleep 3
-      # Puede haberse creado pese al error: releer antes de repetir.
-      guid=$(guid_gpo)
     fi
   done
 fi
 
 gpo_enlazada() {
-  samba-tool gpo getlink "OU=Laboratorio,$BASE_DN" 2>/dev/null \
+  PASSWD_FILE="$PWFILE" samba-tool gpo getlink \
+    "OU=Laboratorio,$BASE_DN" -U administrator 2>/dev/null \
     | grep -qiF "$guid"
 }
 
@@ -391,7 +465,8 @@ if gpo_enlazada; then
   paso "gpo-enlazar $guid (ya enlazada)"
 else
   intento=1
-  until samba-tool gpo setlink "OU=Laboratorio,$BASE_DN" "$guid"; do
+  until PASSWD_FILE="$PWFILE" samba-tool gpo setlink \
+      "OU=Laboratorio,$BASE_DN" "$guid" -U administrator; do
     if gpo_enlazada; then
       break
     fi

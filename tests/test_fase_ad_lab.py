@@ -153,6 +153,34 @@ class TestADLab(unittest.TestCase):
         self.assertLess(semilla.index("if gpo_enlazada; then"),
                         semilla.index("samba-tool gpo setlink"))
 
+    def test_gpo_con_credenciales_admin_sin_argv(self):
+        # Regresión AD-Lab.9: en el VPS, gpo create sin credenciales
+        # devolvía un GUID pero setlink respondía "does not exist"
+        # (GUID fantasma). Los comandos gpo van con -U administrator
+        # y la clave por PASSWD_FILE (archivo 600), nunca en argv.
+        semilla = leer("lab/ad/scripts/semilla.sh")
+        for texto in ('PASSWD_FILE="$PWFILE" samba-tool gpo create',
+                      'PASSWD_FILE="$PWFILE" samba-tool gpo setlink',
+                      'PASSWD_FILE="$PWFILE" samba-tool gpo listall',
+                      'PASSWD_FILE="$PWFILE" samba-tool gpo show',
+                      "-U administrator"):
+            self.assertIn(texto, semilla)
+        self.assertNotIn("--password", semilla)
+        self.assertNotIn('administrator%', semilla)
+        self.assertNotIn('-U "$OPTIMUS_AD_ADMIN_PASSWORD"', semilla)
+
+    def test_gpo_verificada_antes_de_enlazar(self):
+        # AD-Lab.9: no se enlaza un GUID sin verificar en listall
+        # (GUID+nombre) y show; el fantasma se diagnostica con
+        # sysvolcheck, se descarta solo esa GPO y se recrea.
+        semilla = leer("lab/ad/scripts/semilla.sh")
+        for texto in ("gpo_verificada", "esperar_gpo_verificada",
+                      "descartar_gpo_fantasma", "ntacl sysvolcheck",
+                      "gpo-diagnostico", "gpo-crear verificada"):
+            self.assertIn(texto, semilla)
+        self.assertLess(semilla.index("esperar_gpo_verificada"),
+                        semilla.index('paso "gpo-enlazar'))
+
     def test_dockerfile_paquetes_provision_gpo_sysvol(self):
         # Regresión AD-Lab.4: con --no-install-recommends faltaba
         # samba-ad-provision (esquema AD_DS_*.ldf) y el provision del
@@ -272,7 +300,7 @@ class TestADLab(unittest.TestCase):
             validar_argv(argv)
 
     def test_version_y_readme_w5_ad_lab(self):
-        self.assertEqual(__version__, "0.17.8")
+        self.assertEqual(__version__, "0.17.9")
         self.assertIn("Fase AD-Lab", leer("README.md"))
         self.assertIn("AD-Lab", leer("README.en.md"))
         self.assertIn("ocho", leer("README.md").lower())

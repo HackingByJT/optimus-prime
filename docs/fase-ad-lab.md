@@ -230,3 +230,23 @@ semilla de AD-Lab.7 avanzó (OU, usuarios y grupos «ya existe») pero
   de `gpo listall` y lo devuelve al llegar a «Laboratorio inseguro»
   (GUID y nombre van en líneas distintas), y el enlace ya hecho se
   detecta con `gpo getlink` antes de `gpo setlink`.
+
+## AD-Lab.9 — GPO con credenciales y GUID verificado
+
+La semilla ya completaba hasta UAC, pero `gpo create` devolvía un
+GUID y `gpo setlink` respondía `GPO '{GUID}' does not exist` en los
+5 intentos: un GUID fantasma. Los comandos `gpo` necesitan
+credenciales de administrador (crean el objeto AD y copian la
+plantilla a SYSVOL por SMB); sin `-U` el resultado no queda
+consistente ni enlazable.
+
+- Todos los comandos `gpo` (listall/create/show/getlink/setlink/del)
+  van con `-U administrator` y la clave por `PASSWD_FILE` (el
+  archivo temporal 600 ya usado para LDAP), nunca en argv ni logs.
+- Tras crear, la GPO se verifica antes de enlazar: el GUID debe
+  aparecer en `gpo listall` junto a «Laboratorio inseguro» y
+  `gpo show` debe responder, con espera acotada.
+- Si el GUID es fantasma o la GPO existente no verifica, se deja
+  diagnóstico en el log (`ntacl sysvolcheck` + listado de
+  `Policies`), se descarta solo esa GPO de laboratorio incompleta
+  (objeto AD y carpeta SYSVOL huérfana de ese GUID) y se recrea.

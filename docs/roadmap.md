@@ -368,7 +368,12 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   (`WS01$` en `computer list`, búsqueda LDAP por `sAMAccountName`)
   son éxito verificado, y SPN/delegaciones/GPO comprueban el estado
   antes de crear (GUID de GPO reutilizado, enlace no repetido).
-- 413 pruebas automatizadas en verde. Detalle en
+- AD-Lab.9: GPO con credenciales de administrador (PASSWD_FILE,
+  nunca en argv) y verificación GUID+nombre en listall/show
+  antes de enlazar; un GUID fantasma se diagnostica
+  (sysvolcheck + Policies), se descarta solo esa GPO de
+  laboratorio y se recrea.
+- 415 pruebas automatizadas en verde. Detalle en
   [`fase-ad-lab.md`](fase-ad-lab.md).
 
 ## Fase W6 — Diseño S+ del panel ✅
