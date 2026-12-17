@@ -55,7 +55,7 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
 - Iteraciones múltiples por tarea (`--iteraciones`, defecto 3) con contexto acumulado entre fases, deduplicación global y topes duros de gasto y de acciones totales (`--max-acciones`, defecto 120).
 - 125 pruebas automatizadas en verde. Detalle en [`fase-6-especialistas.md`](fase-6-especialistas.md).
 
-## Fase 6.1 — Distribuidor, plantillas, API, WiFi y forma de ataque ✅ (actual)
+## Fase 6.1 — Distribuidor, plantillas, API, WiFi y forma de ataque ✅
 
 - Distribuidor de agentes por función/clase y sub-agentes por técnica: cola, concurrencia acotada (`--concurrencia`), deduplicación global, contexto compartido acotado y parada global; cada acción pasa por la puerta.
 - 12 plantillas propias (CORS, JWT alg-none/confusión, IDOR, mass assignment, open redirect, SSRF al contrato, subida, rutas sensibles, GraphQL, cabeceras, métodos API) que generan argv curl validados.
@@ -65,6 +65,14 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
 - Informe y JSON con «Cómo se ataca» reproducible y «Cómo se corrige» por hallazgo.
 - Aplicaciones: web y API ahora; móvil APK/IPA y escritorio/AD fases futuras con requisitos documentados.
 - 146 pruebas automatizadas en verde. Detalle en [`fase-6-1-arsenal-y-distribuidor.md`](fase-6-1-arsenal-y-distribuidor.md).
+
+## Fase 6.2 — Detectores deterministas ✅ (actual)
+
+- Corrida 6.1 medida: índice 43.0 (4 hallazgos, US$0.0358, cobertura 25%); el cuello de botella era el análisis del modelo, no la ejecución.
+- `optimus/detectores.py`: parsers deterministas de salidas curl/nikto/whatweb/nmap/gobuster/ffuf/sqlmap/hydra/testssl y plantillas (cabeceras, CORS, rutas sensibles, JWT, SQLi/NoSQL, XSS, open redirect, métodos, TLS, credenciales por defecto, CVE), con evidencia acotada, severidad, CWE, clase de benchmark y forma de ataque/corrección. Solo dispara con patrón en la salida.
+- Integración tras cada lote (ruta normal y distribuidor, incluido el lote encadenado), deduplicado por título+objetivo; el modelo sigue proponiendo acciones y hallazgos extra.
+- Estudio aplicado de Decepticon (fork HackingByJT/Decepticon, Apache-2.0): patrones tomados como diseño propio sin copiar código — salida acotada cabeza/cola, parseo JSON defensivo, estado fuera de la memoria del agente, registro serializado con merge por deduplicación, control positivo/negativo por detector y clasificación de errores reintentable/fatal. Detalle y atribución en [`fase-6-2-detectores.md`](fase-6-2-detectores.md).
+- 170 pruebas automatizadas en verde.
 
 ## Fase 7 — Interfaz web en localhost
 
