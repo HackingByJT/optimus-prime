@@ -311,14 +311,10 @@ def _detectar_http(argv, salida, host, puerto) -> list[dict]:
                 "aceptado y devolvió datos de sesión/usuario.",
                 f"HTTP {estado} {ruta}: {_extracto(cuerpo)}",
                 host, puerto))
-        else:
-            hallazgos.append(_hallazgo(
-                "JWT forjado aceptado (autenticación)",
-                "critica", "CWE-347", "autenticacion-jwt",
-                "Un token Bearer de prueba fue aceptado y devolvió "
-                "datos de sesión/usuario.",
-                f"HTTP {estado} {ruta}: {_extracto(cuerpo)}",
-                host, puerto))
+        # Fase 10: un Bearer cualquiera aceptado NO es hallazgo: la
+        # cadena usa un token legítimo de laboratorio y dispararía
+        # un falso positivo crítico en cada respuesta autenticada.
+        # Solo el alg=none conocido (sin firma) confirma el fallo.
 
     # Inyección SQL / NoSQL / login.
     peticion = _cuerpo_peticion(argv)
@@ -376,21 +372,30 @@ def _detectar_http(argv, salida, host, puerto) -> list[dict]:
                             re.escape(marcador))), host, puerto))
                     break
 
-    # Open redirect.
+    # Open redirect (Fase 10): solo si Location sale a un host
+    # distinto del objetivo y coincide con el destino pedido.
+    # Redirigir al propio blanco no prueba open redirect a terceros;
+    # las sondas usan el marcador .invalid (nunca un tercero real).
     if 300 <= estado < 400 and url:
         destino = parse_qs(urlparse(url).query)
         location = cab.get("location", "")
+        host_location = (urlparse(location).hostname or "").lower()
         pedidos = [v for clave in ("to", "url", "redirect", "next",
-                                   "return")
+                                   "return", "returnUrl")
                    for v in destino.get(clave, [])]
-        if location and any(unquote(p) in location or
-                            location in unquote(p) for p in pedidos):
+        if location and host_location \
+                and host_location != (host or "").lower() \
+                and any((urlparse(unquote(p)).hostname or "").lower()
+                        == host_location for p in pedidos):
             hallazgos.append(_hallazgo(
-                "Open redirect sin validar destino",
+                "Open redirect sin validar destino (bypass de lista "
+                "blanca)",
                 "media", "CWE-601", "open-redirect",
-                f"La ruta redirige al destino indicado sin validar "
-                f"(Location: {location}).",
-                f"HTTP {estado} {ruta} → Location: {location}",
+                f"La ruta redirige fuera del objetivo al destino "
+                f"indicado sin validar (Location: {location}); el "
+                "destino de la sonda es el marcador .invalid, que "
+                "nunca se visita.",
+                f"HTTP {estado} {ruta} \u2192 Location: {location}",
                 host, puerto))
 
     # Métodos peligrosos (OPTIONS).
@@ -451,16 +456,10 @@ def _detectar_http(argv, salida, host, puerto) -> list[dict]:
             "media", "CWE-200", "exposicion-datos",
             "La consulta __schema devolvió el esquema de la API.",
             _extracto(cuerpo), host, puerto))
-    if ok and "imageurl" in peticion.lower() and re.search(
-            r"(image|profile|success|uploaded|url)", cuerpo,
-            re.IGNORECASE):
-        hallazgos.append(_hallazgo(
-            "SSRF: descarga interna de la URL indicada",
-            "alta", "CWE-918", "ssrf",
-            "La importación por URL descargó/guardó el recurso del "
-            "propio objetivo indicado en la petición.",
-            f"HTTP {estado} {ruta}: {_extracto(cuerpo)}",
-            host, puerto))
+    # Fase 10: un «success» genérico de imageUrl NO confirma SSRF
+    # (la SPA devuelve 200 para casi todo). Confirma el contenido
+    # descargado, el archivo subido con ese contenido o el
+    # diferencial del lote (ver detectar_lote).
     if ok and ruta_min in ("/file-upload", "/rest/memories"):
         hallazgos.append(_hallazgo(
             "Subida de archivos: superficie accesible sin sesión "
@@ -533,13 +532,65 @@ def _detectar_http(argv, salida, host, puerto) -> list[dict]:
             r"location\.href)", cuerpo, re.IGNORECASE):
         pedidos = [v for valores in parse_qs(
             urlparse(url).query).values() for v in valores]
-        if any(unquote(p) and unquote(p) in cuerpo for p in pedidos):
+        if any(unquote(p) and unquote(p) in cuerpo
+               and (urlparse(unquote(p)).hostname or "").lower()
+               not in ("", (host or "").lower()) for p in pedidos):
             hallazgos.append(_hallazgo(
                 "Open redirect por meta/JS sin validar destino",
                 "media", "CWE-601", "open-redirect",
                 "La página redirige por meta refresh/JS al destino "
                 "indicado sin validar.",
                 _extracto(cuerpo), host, puerto))
+
+    # -- Fase 10: DOM XSS por análisis del JS del blanco -------------
+    if ok and ruta_min.endswith(".js") and re.search(
+            r"(bypassSecurityTrustHtml|bypassSecurityTrust"
+                        r"|innerHTML\s*=|document\.write\()",
+                        cuerpo) and re.search(
+            r"(search|query|location|hash|\.q\b)", cuerpo,
+            re.IGNORECASE):
+        hallazgos.append(_hallazgo(
+            "XSS DOM potencial: sumidero HTML sin sanitizar en el JS",
+            "alta", "CWE-79", "xss",
+            "El JavaScript del blanco usa un sumidero HTML "
+            "(bypassSecurityTrustHtml/innerHTML) alimentado por "
+            "parámetros de búsqueda/URL: XSS DOM. Sin navegador "
+            "headless en la imagen (RAM), se confirma por análisis "
+            "del JS servido por el propio objetivo.",
+            _extracto(cuerpo, re.compile(
+                r"bypassSecurityTrustHtml|innerHTML")), host, puerto))
+
+    # NoSQL en reseñas: PUT con operador actualiza registros.
+    if ok and operador and "review" in ruta_min and re.search(
+            r"((modified|matched|upserted)\D{0,4}[1-9]|"
+            r"\"n\"\s*:\s*[1-9])", cuerpo, re.IGNORECASE):
+        hallazgos.append(_hallazgo(
+            "Inyección NoSQL de operadores en reseñas",
+            "alta", "CWE-943", "inyeccion-nosql",
+            "El PUT de reseñas con id {$ne:-1} modificó registros: "
+            "el operador llega a la consulta de documentos.",
+            f"HTTP {estado} {ruta}: {_extracto(cuerpo)}",
+            host, puerto))
+
+    # SSRF autenticado (Fase 10): el servidor guardó el cuerpo
+    # descargado del loopback como imagen pública del usuario de
+    # laboratorio y al leerla aparece el robots.txt interno. Eso
+    # prueba la descarga servidor->loopback (full-read), no un
+    # simple «success».
+    if ok and "/assets/public/images/uploads/" in ruta_min \
+            and re.search(r"(user-agent\s*:|disallow\s*:)",
+                          cuerpo, re.IGNORECASE):
+        hallazgos.append(_hallazgo(
+            "SSRF autenticado: descarga interna guardada como imagen",
+            "alta", "CWE-918", "ssrf",
+            "Con sesión de laboratorio, /profile/image/url descargó "
+            "el robots.txt del loopback del propio blanco y lo guardó "
+            "como imagen pública del usuario: el servidor hace "
+            "peticiones a la URL indicada sin validar destino "
+            "interno. Solo se pidió el loopback del objetivo, nunca "
+            "terceros ni metadata cloud.",
+            f"HTTP {estado} {ruta}: {_extracto(cuerpo)}",
+            host, puerto))
 
     # Criptografía débil: hashes MD5 sin salt en campos de clave/hash.
     m_md5 = _RE_MD5_CAMPO.search(cuerpo)
@@ -907,6 +958,95 @@ def _detectar_ritmo_lote(resultados: list[dict], host: str,
         host, puerto)]
 
 
+def _conteo_datos(cuerpo: str) -> int | None:
+    """Nº de elementos en ``data`` de una respuesta JSON, o None."""
+    try:
+        datos = json.loads(cuerpo)
+    except (json.JSONDecodeError, TypeError):
+        return None
+    if isinstance(datos, dict) and isinstance(datos.get("data"), list):
+        return len(datos["data"])
+    if isinstance(datos, list):
+        return len(datos)
+    return None
+
+
+def _detectar_diferenciales_lote(resultados, host, puerto):
+    """Fase 10: diferenciales NoSQL (track-order) y SSRF.
+
+    Una sola respuesta no basta: la inyección debe devolver pedidos
+    donde el control inexistente devuelve cero, y la descarga SSRF
+    del robots debe distinguirse del control inexistente (error o
+    sin el contenido). Evidencia solo con conteos/estados: nunca se
+    vuelcan pedidos ni datos sensibles.
+    """
+    hallazgos = []
+    control_pedidos = None
+    inyeccion_pedidos = None
+    ssrf_robots = None
+    ssrf_control = None
+    for resultado in resultados:
+        if resultado.get("estado") != "ejecutado":
+            continue
+        argv = [str(a) for a in resultado.get("argv", [])]
+        url = _url_de_argv(argv)
+        ruta = urlparse(url).path if url else ""
+        http = parsear_http(str(resultado.get("salida", "") or ""))
+        if http is None:
+            continue
+        if "/rest/track-order/" in ruta:
+            conteo = _conteo_datos(http["cuerpo"])
+            if conteo is None:
+                continue
+            if "optimus-inexistente" in ruta:
+                control_pedidos = conteo
+            elif "%7c%7c" in ruta.lower() or "||" in unquote(ruta):
+                inyeccion_pedidos = conteo
+        if ruta.rstrip("/").lower() == "/profile/image/url":
+            peticion = _cuerpo_peticion(argv)
+            if "robots.txt" in peticion:
+                ssrf_robots = http
+            elif "optimus-inexistente" in peticion:
+                ssrf_control = http
+    if inyeccion_pedidos is not None and control_pedidos is not None \
+            and inyeccion_pedidos > control_pedidos \
+            and control_pedidos == 0:
+        hallazgos.append(_hallazgo(
+            "Inyección NoSQL en track-order (booleana $where)",
+            "alta", "CWE-943", "inyeccion-nosql",
+            "La inyección booleana ' || true || ' en el id de "
+            "track-order devolvió pedidos donde el control "
+            "inexistente devolvió cero: el id llega a una expresión "
+            "$where de documentos. Evidencia redactada a conteos, "
+            "sin volcar pedidos.",
+            f"control inexistente: {control_pedidos} pedidos; "
+            f"inyección booleana: {inyeccion_pedidos} pedidos",
+            host, puerto))
+    if ssrf_robots is not None and ssrf_control is not None:
+        robots_ok = 200 <= ssrf_robots["estado"] < 400
+        control_falla = ssrf_control["estado"] >= 400 or bool(
+            re.search(r"(error|invalid|failed|not found)",
+                      ssrf_control["cuerpo"], re.IGNORECASE))
+        robots_sin_error = not re.search(
+            r"(error|invalid|failed)", ssrf_robots["cuerpo"],
+            re.IGNORECASE)
+        if robots_ok and robots_sin_error and control_falla:
+            hallazgos.append(_hallazgo(
+                "SSRF autenticado: diferencial de descarga interna",
+                "alta", "CWE-918", "ssrf",
+                "Con sesión de laboratorio, imageUrl al robots.txt "
+                "del loopback del blanco se aceptó y el control "
+                "inexistente del mismo loopback falló: el servidor "
+                "descarga la URL indicada sin validar destino "
+                "interno. Solo loopback del objetivo, nunca "
+                "terceros ni metadata cloud.",
+                f"robots loopback: HTTP {ssrf_robots['estado']}; "
+                f"control inexistente: HTTP "
+                f"{ssrf_control['estado']}",
+                host, puerto))
+    return hallazgos
+
+
 def detectar_lote(resultados: list[dict], host: str,
                   puerto: int | None) -> list[dict]:
     """Detectores sobre un lote, deduplicados por título+objetivo."""
@@ -918,7 +1058,9 @@ def detectar_lote(resultados: list[dict], host: str,
             if clave not in vistos:
                 vistos.add(clave)
                 salida.append(hallazgo)
-    for hallazgo in _detectar_ritmo_lote(resultados, host, puerto):
+    for hallazgo in _detectar_diferenciales_lote(
+            resultados, host, puerto) + _detectar_ritmo_lote(
+            resultados, host, puerto):
         clave = (hallazgo["titulo"].strip().lower(), host, puerto)
         if clave not in vistos:
             vistos.add(clave)

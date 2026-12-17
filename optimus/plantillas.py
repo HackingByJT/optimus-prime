@@ -107,14 +107,17 @@ def _mass_assignment(host, puerto, **_):
 
 def _open_redirect(host, puerto, **_):
     base = _base_url(host, puerto)
-    # Destino de la propia base: confirma el redirect sin salir del
-    # alcance; un destino externo nunca se sigue (curl sin -L).
-    return [_curl(f"{base}/redirect?to={base}/robots.txt")]
+    # Fase 10: destino marcador .invalid con la URL de la lista
+    # blanca como subcadena (bypass); curl sin -L nunca lo visita.
+    return [_curl(f"{base}/redirect?to=https://optimus.invalid/"
+                  "optimus-lab?pwned=https://github.com/juice-shop/"
+                  "juice-shop")]
 
 
 def _ssrf(host, puerto, **_):
     base = _base_url(host, puerto)
-    cuerpo = json.dumps({"imageUrl": f"{base}/robots.txt"})
+    cuerpo = json.dumps(
+        {"imageUrl": f"http://localhost:{puerto or 80}/robots.txt"})
     return [_curl(f"{base}/profile/image/url", "-X", "POST", "-H",
                   "Content-Type: application/json", "-d", cuerpo)]
 

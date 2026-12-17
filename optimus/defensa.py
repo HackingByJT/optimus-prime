@@ -38,7 +38,8 @@ _PATRONES: dict[str, tuple[str, str, list[str]]] = {
             ["alg=none", "eyJhbGciOiJub25l", "alg:none"]),
     "inyeccion": ("proxy/waf", "query/body",
                   ["' OR 1=1", "UNION SELECT", "$ne", "$gt",
-                   "sql syntax", "no such column"]),
+                   "sql syntax", "no such column", "|| true ||",
+                   "track-order/%27"]),
     "xss": ("proxy/waf", "query/body",
             ["<script", "onerror=", "onload=", "javascript:",
              "<svg", "<iframe"]),
@@ -51,7 +52,8 @@ _PATRONES: dict[str, tuple[str, str, list[str]]] = {
     "subida": ("proxy/waf", "ruta",
                ["/file-upload", ".php", ".jsp", ".aspx", ".exe"]),
     "redirect": ("proxy/waf", "query:to|url|next|return",
-                 ["redirect?to=http", "next=http", "return=http"]),
+                 ["redirect?to=http", "next=http", "return=http",
+                  "pwned=http", "to=http://", "to=https://"]),
     "cors": ("proxy/waf", "Origin+ACAO",
              ["Access-Control-Allow-Origin reflejado",
               "allow-credentials: true con origen ajeno"]),
@@ -131,7 +133,8 @@ def paquete_defensa(hallazgo: dict) -> dict:
     elif clase == "nosql":
         fuente, campo, patrones = (
             "proxy/waf", "query/body",
-            ["$ne", "$gt", "$regex", "[$ne]"])
+            ["$ne", "$gt", "$regex", "[$ne]", "|| true ||",
+             "track-order/%27"])
     patrones_yaml = "\n".join(f"        - '{p}'" for p in patrones)
     regla = (
         f"title: Optimus detecta {clase} ({_slug(titulo)})\n"

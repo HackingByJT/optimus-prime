@@ -21,6 +21,12 @@ import time
 from pathlib import Path
 
 from .ataque import forma_de_ataque
+from .cadena import (accion_captcha, accion_login, accion_registro,
+                     acciones_autenticadas, acciones_sin_sesion,
+                     extraer_captcha, extraer_id_usuario,
+                     extraer_token)
+from .especialistas import _base_url
+from .evidencia import redactar, redactar_argv
 from .defensa import paquete_defensa
 from .detectores import detectar_lote
 from .grafo import sincronizar_grafo
@@ -176,8 +182,10 @@ class Corrida:
                 {"role": "user", "content": json.dumps(
                     {"objetivo": tarea.host, "puerto": tarea.puerto,
                      "salidas": [
-                         {"argv": r["argv"], "codigo": r["codigo"],
-                          "salida": _resumen_salida(r["salida"], 4000)}
+                         {"argv": redactar_argv(r["argv"]),
+                          "codigo": r["codigo"],
+                          "salida": redactar(_resumen_salida(
+                              r["salida"], 4000))}
                          for r in ejecutadas]},
                     ensure_ascii=False)},
             ])
@@ -254,6 +262,71 @@ class Corrida:
                 f"desde salidas de la tarea {tarea.id}",
                 {"tarea": tarea.id, "hallazgos": registrados})
         return registrados
+
+
+    def _cadena_fase10(self, encargo_id: int, tarea, simulacion: bool,
+                       presupuesto_acciones: list[int],
+                       ejecutadas: set) -> tuple[list[dict], int]:
+        """Fase 10: cadena de las 4 clases que faltaban.
+
+        Registro de usuario de laboratorio propio -> login -> captcha
+        de la propia API -> XSS almacenado (reseña/feedback) y SSRF
+        autenticado al loopback; sin sesión, NoSQL en track-order
+        con control, open redirect a marcador .invalid y JS para
+        DOM XSS. El token vive solo en memoria de este método
+        (argv/salida se redactan antes de persistir o ir al modelo).
+        Solo contra el objetivo del contrato, por la misma puerta y
+        lista blanca; detectores deterministas, sin análisis del
+        modelo sobre estas salidas (no se le envía el token).
+        """
+        if tarea.fase != "web":
+            return [], 0
+        base = _base_url(tarea.host, tarea.puerto)
+        resultados: list[dict] = []
+
+        def _correr(argv: list[str]) -> dict | None:
+            clave = tuple(argv)
+            if clave in ejecutadas or presupuesto_acciones[0] <= 0:
+                return None
+            ejecutadas.add(clave)
+            presupuesto_acciones[0] -= 1
+            resultado = self.ejecutor.ejecutar(
+                encargo_id, argv, accion=tarea.accion,
+                tarea_id=tarea.id, simulacion=simulacion)
+            resultado["especialista"] = "cadena-fase10"
+            resultado["iteracion"] = 1
+            resultados.append(resultado)
+            return resultado
+
+        registro = _correr(accion_registro(base))
+        login = _correr(accion_login(base))
+        captcha_res = _correr(accion_captcha(base))
+        for argv in acciones_sin_sesion(base):
+            _correr(argv)
+        token = None
+        usuario_id = None
+        captcha = None
+        if not simulacion:
+            if login is not None:
+                token = extraer_token(login.get("salida", ""))
+            if registro is not None:
+                usuario_id = extraer_id_usuario(
+                    registro.get("salida", ""), token)
+            elif token:
+                usuario_id = extraer_id_usuario("", token)
+            if captcha_res is not None:
+                captcha = extraer_captcha(
+                    captcha_res.get("salida", ""))
+        if token:
+            for argv in acciones_autenticadas(
+                    base, token, usuario_id=usuario_id,
+                    captcha=captcha):
+                _correr(argv)
+        hallazgos = 0
+        if not simulacion and resultados:
+            hallazgos = self._registrar_detectores(
+                encargo_id, tarea, resultados)
+        return resultados, hallazgos
 
     def _unidades(self, tarea) -> list[tuple[str, str, list[list[str]]]]:
         """Unidades de trabajo: recon, o una por clase OWASP en web."""
@@ -346,9 +419,10 @@ class Corrida:
                     if resultado["estado"] == "ejecutado":
                         contexto_acumulado.append({
                             "especialista": clave,
-                            "argv": argv,
+                            "argv": redactar_argv(argv),
                             "codigo": resultado.get("codigo"),
-                            "salida": _resumen_salida(resultado.get("salida", "")),
+                            "salida": redactar(_resumen_salida(
+                                resultado.get("salida", ""))),
                         })
                 if not simulacion:
                     de_unidad = [r for r in resultados
@@ -360,6 +434,13 @@ class Corrida:
                         encargo_id, tarea, de_unidad)
                 if presupuesto_acciones[0] <= 0:
                     break
+            if iteracion == 1:
+                cadena, hall_cadena = self._cadena_fase10(
+                    encargo_id, tarea, simulacion,
+                    presupuesto_acciones, ejecutadas)
+                resultados += cadena
+                hallazgos += hall_cadena
+                nuevas += len(cadena)
             iteraciones_hechas = iteracion
             self.orquestador.registrar_evento(
                 encargo_id, "iteracion_completada",
@@ -373,7 +454,8 @@ class Corrida:
             "simulacion": simulacion,
             "iteraciones": iteraciones_hechas,
             "acciones": [
-                {"argv": r["argv"], "estado": r["estado"],
+                {"argv": redactar_argv(r["argv"]),
+                 "estado": r["estado"],
                  "codigo": r.get("codigo"),
                  "motivo": r.get("motivo"),
                  "especialista": r.get("especialista"),
@@ -463,9 +545,10 @@ class Corrida:
                 if resultado["estado"] == "ejecutado":
                     contexto_acumulado.append({
                         "especialista": resultado.get("funcion"),
-                        "argv": resultado["argv"],
+                        "argv": redactar_argv(resultado["argv"]),
                         "codigo": resultado.get("codigo"),
-                        "salida": _resumen_salida(resultado.get("salida", ""))})
+                        "salida": redactar(_resumen_salida(
+                            resultado.get("salida", "")))})
             resultados += lote
             iteraciones_hechas = iteracion
             if not simulacion:
@@ -503,6 +586,12 @@ class Corrida:
                         encargo_id, tarea, lote2)
                     hallazgos += self._analizar_hallazgos(
                         encargo_id, tarea, lote2)
+            if iteracion == 1:
+                cadena, hall_cadena = self._cadena_fase10(
+                    encargo_id, tarea, simulacion,
+                    presupuesto_acciones, ejecutadas)
+                resultados += cadena
+                hallazgos += hall_cadena
             if presupuesto_acciones[0] <= 0:
                 break
         resumen = {
@@ -510,7 +599,8 @@ class Corrida:
             "concurrencia": concurrencia,
             "iteraciones": iteraciones_hechas,
             "acciones": [
-                {"argv": r["argv"], "estado": r["estado"],
+                {"argv": redactar_argv(r["argv"]),
+                 "estado": r["estado"],
                  "codigo": r.get("codigo"), "motivo": r.get("motivo"),
                  "especialista": r.get("especialista"),
                  "tecnica": r.get("tecnica"),
