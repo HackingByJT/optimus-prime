@@ -23,7 +23,7 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
 - Orquestador con plan por fases (recon → web → reporte), estado SQLite, parada global y reanudación desde el estado.
 - Especialistas recon (parser nmap XML, inventario solo en alcance), web (comprobaciones y hallazgos con severidad/CWE) y reporte (`informe.md` en español), con contexto acotado por tarea y ejecutores inyectables.
 - Toda acción pasa por la puerta; las denegaciones quedan en el estado y en la evidencia SHA-256.
-- 63 pruebas automatizadas en verde. Detalle en [`fase-2-orquestador.md`](fase-2-orquestador.md).
+- 67 pruebas automatizadas en verde. Detalle en [`fase-2-orquestador.md`](fase-2-orquestador.md).
 - Post-explotación, movimiento lateral y C2 de laboratorio quedan para fases posteriores.
 
 ## Fase 3 — Grafo de conocimiento y reporte

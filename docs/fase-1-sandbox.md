@@ -22,8 +22,16 @@
   iptables/nftables. Todo lo que no está en el contrato: DROP.
   Los dominios se resuelven al generar; sin resolver, el script avisa
   y permite DNS para resolverlos.
-- `sandbox/aplicar-egress.sh`: simulación por defecto; aplicar exige
-  root y `--aplicar` explícito.
+- `sandbox/aplicar-egress-sandbox.sh`: aplica la allowlist **solo
+  dentro del namespace de red del contenedor** `optimus-sandbox`
+  (genera reglas desde el contrato, `docker cp` + `docker exec -u
+  root`). Simulación por defecto; aplicar exige `--aplicar` explícito.
+  El contenedor lleva `cap_add: NET_ADMIN` (con `cap_drop: ALL` y
+  `no-new-privileges`) solo para poder crear su cadena iptables.
+- `sandbox/aplicar-egress.sh`: **no usar en el host**. Aplicar ahí
+  engancharía la cadena a `OUTPUT` del servidor y limitaría la salida
+  de todo el VPS (SSH, ARTEX, DNS). Queda como simulación y, si se
+  insiste en aplicar, exige confirmación explícita de ámbito.
 - `optimus/sesiones.py`: sesiones tmux persistentes (crear, enviar,
   leer, esperar prompt) para herramientas interactivas.
 
@@ -32,22 +40,44 @@
 ```bash
 python -m optimus sandbox encender            # simulación: imprime el comando
 python -m optimus sandbox encender --ejecutar # de verdad (en el VPS)
-python -m optimus egress examples/contrato-laboratorio.json > reglas.sh
-bash sandbox/aplicar-egress.sh reglas.sh      # simulación
+python3 -m optimus egress examples/contrato-laboratorio.json > reglas.sh
+bash sandbox/aplicar-egress-sandbox.sh        # simulación, no toca Docker
+bash sandbox/aplicar-egress-sandbox.sh examples/contrato-laboratorio.json --aplicar --verificar
 ```
 
-## Despliegue en Contabo (cuando Juice Shop responda)
+## Despliegue en Contabo (verificado en el VPS real, 2026-12-16)
 
-1. Confirmar ARTEX sano y Juice Shop en `127.0.0.1:3000` y
-   `10.77.0.1:3000` (arreglo de la red interna del laboratorio).
-2. Clonar este repo en el VPS y construir el sandbox:
-   `docker compose -f docker-compose.sandbox.yml up -d --build`
-   (primera construcción de Kali: varios minutos y ~1-2 GB de imagen).
-3. Generar reglas desde el contrato del encargo y aplicarlas en el
-   host o en el contenedor con `NET_ADMIN` (descomentado en compose
-   solo para ese momento).
-4. Verificar: desde el sandbox, el blanco del contrato responde y
-   cualquier otro destino no. Registrar la verificación en evidencia.
+Flujo real ya comprobado en el Contabo de Enmanuel: ARTEX sano
+(`{"ok":true}`), repo clonado en `/opt/optimus-prime`, construcción
+del sandbox con `build rc=0`, contenedor `optimus-sandbox` arriba
+junto a ARTEX y Juice Shop, y desde dentro del sandbox el blanco
+respondió `juice-shop 200`. También respondió `internet 200`, porque
+las reglas de egress todavía no se habían aplicado: ese es el paso
+que cierra esta fase, y se hace **dentro del contenedor**, nunca en
+el host.
+
+Comandos exactos en el VPS (`root@artex-lab`):
+
+```bash
+cd /opt/optimus-prime
+git pull
+# Recrear el contenedor para que tome cap_add NET_ADMIN:
+docker compose -f docker-compose.sandbox.yml up -d --force-recreate
+docker ps --format '{{.Names}} {{.Status}}'
+# Aplicar egress solo dentro del sandbox y verificar:
+bash sandbox/aplicar-egress-sandbox.sh examples/contrato-laboratorio.json --aplicar --verificar
+```
+
+Verificación manual equivalente, desde dentro del sandbox:
+
+```bash
+docker exec optimus-sandbox sh -c 'curl -s -o /dev/null -w "juice-shop %{http_code}\n" --max-time 5 http://10.77.0.1:3000/ ; curl -s -o /dev/null -w "internet %{http_code}\n" --max-time 5 https://example.com || echo "internet bloqueado"'
+```
+
+Esperado tras aplicar: `juice-shop 200` e `internet bloqueado`. El
+host y ARTEX no se tocan: la cadena `OPTIMUS-EGRESS` vive en el
+`OUTPUT` del namespace del contenedor y muere con él; al recrear el
+contenedor hay que reaplicar (el script es idempotente).
 
 ## Seguridad
 
