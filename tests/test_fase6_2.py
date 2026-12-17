@@ -151,8 +151,12 @@ class TestDetectoresHTTP(unittest.TestCase):
             "HTTP/1.1 200 OK\r\n\r\n&lt;optimus-xss-7f3a&gt;")
         self.assertFalse(any("XSS" in t for t in codificado))
         redir = _titulos(
-            ["curl", "-s", "-i", f"{BASE}/redirect?to={BASE}/robots.txt"],
-            f"HTTP/1.1 302 Found\r\nLocation: {BASE}/robots.txt\r\n\r\n")
+            ["curl", "-s", "-i",
+             f"{BASE}/redirect?to=https://optimus.invalid/optimus-lab"
+             "?pwned=https://github.com/juice-shop/juice-shop"],
+            "HTTP/1.1 302 Found\r\nLocation: https://optimus.invalid/"
+            "optimus-lab?pwned=https://github.com/juice-shop/"
+            "juice-shop\r\n\r\n")
         self.assertTrue(any("Open redirect" in t for t in redir))
         metodos = _titulos(
             ["curl", "-s", "-i", "-X", "OPTIONS", f"{BASE}/api/Users"],
@@ -180,9 +184,9 @@ class TestDetectoresHTTP(unittest.TestCase):
         self.assertTrue(any("GraphQL" in t for t in gql))
         ssrf = _titulos(
             ["curl", "-s", "-i", "-X", "POST", "-d",
-             f'{{"imageUrl":"{BASE}/robots.txt"}}',
+             '{"imageUrl":"http://localhost:3000/robots.txt"}',
              f"{BASE}/profile/image/url"],
-            'HTTP/1.1 200 OK\r\n\r\n{"success":true,"image":"x"}')
+            "HTTP/1.1 200 OK\r\n\r\nUser-agent: *\nDisallow: /ftp")
         self.assertTrue(any("SSRF" in t for t in ssrf))
         subida = _titulos(["curl", "-s", "-i", f"{BASE}/file-upload"],
                           "HTTP/1.1 200 OK\r\n\r\nupload form")
