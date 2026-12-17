@@ -91,8 +91,9 @@ class TestEjecutorSandbox(unittest.TestCase):
         resultado = ejecutor.ejecutar(
             encargo_id, ["curl", "-s", "-i", "http://10.77.0.1:3000/"])
         self.assertEqual(resultado["estado"], "ejecutado")
-        self.assertEqual(vistos[0][0][:3],
-                         ["docker", "exec", "optimus-sandbox"])
+        self.assertEqual(vistos[0][0][:5],
+                         ["docker", "exec", "--user", "operador",
+                          "optimus-sandbox"])
         eventos = estado.listar_eventos(encargo_id, "accion_sandbox")
         self.assertEqual(len(eventos), 1)
         self.assertIn("200 OK", eventos[0].datos["salida"])

@@ -301,7 +301,7 @@ class TestADLab(unittest.TestCase):
             validar_argv(argv)
 
     def test_version_y_readme_w5_ad_lab(self):
-        self.assertEqual(__version__, "0.18.3")
+        self.assertEqual(__version__, "0.18.4")
         self.assertIn("Fase AD-Lab", leer("README.md"))
         self.assertIn("AD-Lab", leer("README.en.md"))
         self.assertIn("ocho", leer("README.md").lower())
@@ -644,6 +644,26 @@ class TestADLab11SecretoSandbox(unittest.TestCase):
         self.assertIn("-A /run/optimus-secrets/optimus-smb-credentials", corrida)
         self.assertNotIn("docker exec optimus-sandbox", corrida)
         self.assertIn("docker exec --user operador optimus-sandbox", corrida)
+
+
+class TestADLab14EjecutorComoOperador(unittest.TestCase):
+    def test_ejecutor_no_hereda_root_del_compose_ad(self):
+        # El compose AD fija user 0:0 solo para el entrypoint; el
+        # ejecutor del agente debe correr como operador o no lee los
+        # secretos 0400 (root sin DAC_OVERRIDE) y correría como root.
+        from optimus.ejecutor_sandbox import EjecutorSandbox
+        from tests.test_fase5 import _entorno
+        _, orq, encargo_id = _entorno()
+        vistos = []
+        ejecutor = EjecutorSandbox(
+            orq, proceso=lambda argv, t: vistos.append(argv) or (0, ""))
+        ejecutor.ejecutar(encargo_id, [
+            "nmap", "--unprivileged", "-sT", "-Pn", "-n",
+            "-p", "3000", "10.77.0.1"])
+        self.assertTrue(vistos)
+        self.assertEqual(vistos[0][:5], [
+            "docker", "exec", "--user", "operador", "optimus-sandbox"])
+        self.assertIn("user: \"0:0\"", leer("lab/ad/docker-compose.ad-lab.yml"))
 
 
 class TestADLab12TmpfsSinChmod(unittest.TestCase):

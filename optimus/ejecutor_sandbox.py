@@ -1124,15 +1124,20 @@ def _proceso_docker(argv: list[str], timeout: float) -> tuple[int, str]:
     return hecho.returncode, (hecho.stdout or "") + (hecho.stderr or "")
 
 
+USUARIO_SANDBOX = "operador"
+
+
 class EjecutorSandbox:
     """Ejecuta acciones autorizadas dentro del contenedor sandbox."""
 
     def __init__(self, orquestador, contenedor: str = CONTENEDOR_DEFECTO,
                  proceso: Proceso | None = None,
                  timeout_s: float = TIMEOUT_DEFECTO,
-                 max_salida: int = MAX_SALIDA_DEFECTO) -> None:
+                 max_salida: int = MAX_SALIDA_DEFECTO,
+                 usuario: str = USUARIO_SANDBOX) -> None:
         self.orquestador = orquestador
         self.contenedor = contenedor
+        self.usuario = usuario
         self.proceso = proceso or _proceso_docker
         self.timeout_s = timeout_s
         self.max_salida = max_salida
@@ -1190,7 +1195,12 @@ class EjecutorSandbox:
             return {"estado": "denegado", "motivo": decision.motivo,
                     "argv": list(argv), "host": objetivo.host,
                     "puerto": objetivo.puerto}
-        comando = ["docker", "exec", self.contenedor, *argv]
+        # AD-Lab.13: el laboratorio AD arranca el sandbox como root
+        # (user 0:0) solo para su entrypoint; sin --user, docker exec
+        # heredaría root y, sin DAC_OVERRIDE, no leería los secretos
+        # 0400 de operador. Toda herramienta corre como operador.
+        comando = ["docker", "exec", "--user", self.usuario,
+                   self.contenedor, *argv]
         if simulacion:
             self.orquestador.registrar_evento(
                 encargo_id, "accion_simulada",

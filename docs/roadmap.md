@@ -469,3 +469,10 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   de operador (`install: Permission denied`); el secreto pasa por
   pipe a un proceso setpriv operador que crea el destino 0400, sin
   capabilities nuevas y sin CHOWN. Versión 0.18.3, 432 pruebas.
+
+- **AD-Lab.14** ✅: el ejecutor del agente (panel, CLI y
+  diagnóstico) hacía `docker exec` sin `--user` y heredaba el
+  `user: "0:0"` del compose AD: corría como root y, sin
+  DAC_OVERRIDE, no leía los secretos 0400 de `operador`. Ahora
+  ejecuta siempre con `--user operador`. Versión 0.18.4, 433
+  pruebas.

@@ -302,3 +302,15 @@ suya) y pasa el contenido por un pipe a un proceso ya bajado a
 (temporal + `mv` atómico en el mismo directorio). `CHOWN` ya no
 hace falta y se retira; quedan solo `SETUID`/`SETGID` para bajar
 privilegios. Sin secretos en argv y sin abrir permisos.
+
+## AD-Lab.14 — el ejecutor del agente corre como operador
+
+Auditoría tras AD-Lab.13: `corrida.sh` ya usaba `docker exec --user
+operador`, pero `EjecutorSandbox` (agente desde el panel, la CLI y el
+diagnóstico) ejecutaba `docker exec optimus-sandbox …` sin `--user`.
+Como el compose AD fija `user: "0:0"` para el entrypoint, esas
+herramientas corrían como root con SETUID/SETGID y, sin
+`DAC_OVERRIDE`, `ldapsearch -y` y `smbclient -A` no podían leer los
+secretos 0400 de `operador` (simulado: `Permission denied`). Ahora el
+ejecutor pasa siempre `--user operador`; el egress sigue aplicándose
+con `docker exec -u root` aparte.
