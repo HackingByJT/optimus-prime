@@ -22,15 +22,19 @@ def _detalle(html: str) -> dict:
 
 
 class TestSelectorDisenos(unittest.TestCase):
-    def test_cinco_disenos_con_selector_visible(self):
+    def test_ocho_disenos_con_selector_visible(self):
         html = _grafo_svg(grafo_sintetico(), "es")
         self.assertEqual(_DISENOS_GRAFO, ("flujo", "radial", "viva",
-                                          "arbol", "constelacion"))
+                                          "arbol", "constelacion",
+                                          "terminal", "nucleo", "ataque"))
         self.assertIn('class="grafo-disenos" role="group" '
                       'aria-label="Diseño del grafo"', html)
         for clave, nombre in (("flujo", "Flujo"), ("radial", "Radial"),
                               ("viva", "Red viva"), ("arbol", "Árbol"),
-                              ("constelacion", "Constelación")):
+                              ("constelacion", "Constelación"),
+                              ("terminal", "Terminal hacker"),
+                              ("nucleo", "Núcleo Prime"),
+                              ("ataque", "Mapa de ataque")):
             self.assertIn(f'data-diseno="{clave}"', html)
             self.assertIn(f"<span>{nombre}</span>", html)
         # El servidor siempre entrega «flujo» como diseño activo.
@@ -63,6 +67,34 @@ class TestSelectorDisenos(unittest.TestCase):
                         html.index('class="nodo'))
         self.assertGreater(html.index("grafo-particulas"),
                            html.index('class="arista'))
+
+
+class TestDisenosW5(unittest.TestCase):
+    def test_hexagono_por_nodo_y_etapas_del_mapa(self):
+        html = _grafo_svg(grafo_sintetico(), "es")
+        # Un solo molde: los hexágonos se crean en el navegador al elegir
+        # «Terminal hacker», así el HTML de Activos no crece.
+        self.assertEqual(html.count('<polygon class="hex'), 1)
+        self.assertIn('<polygon class="hex molde"/>', html)
+        self.assertIn('<g class="grafo-etapas" aria-hidden="true">', html)
+        for titulo in ("1 · Objetivo", "2 · Servicio", "3 · Endpoint",
+                       "4 · Hallazgo", "5 · Credencial"):
+            self.assertIn(titulo, html)
+        # Las bandas quedan detrás de aristas y nodos.
+        self.assertLess(html.index("grafo-etapas"),
+                        html.index('class="arista'))
+        ingles = _grafo_svg(grafo_sintetico(), "en")
+        for esperado in ("Hacker terminal", "Prime core", "Attack map",
+                         "4 · Finding"):
+            self.assertIn(esperado, ingles)
+
+    def test_motor_calcula_los_disenos_nuevos(self):
+        for esperado in ("function disenoTerminal(", "function disenoNucleo(",
+                         "function disenoAtaque(", "function marcarRutas(",
+                         "function dibujarEtapas(", "IntersectionObserver",
+                         "function asegurarHex(",
+                         "document.hidden", "ruta-ataque"):
+            self.assertIn(esperado, _JS_GRAFO)
 
 
 class TestMotorJs(unittest.TestCase):

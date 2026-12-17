@@ -1,7 +1,7 @@
 # Grafo de activos: diseños intercambiables
 
 En **Activos / Grafo** (y en el detalle de cada encargo) el grafo tiene un
-selector arriba del lienzo con cinco diseños. El cambio es inmediato, sin
+selector arriba del lienzo con ocho diseños. El cambio es inmediato, sin
 recargar la página, y los nodos se desplazan con una transición suave a
 su nueva posición.
 
@@ -12,6 +12,9 @@ su nueva posición.
 | **Red viva** | Nodos que flotan con física suave, líneas curvas y pulsos de flujo. |
 | **Árbol** | Jerarquía vertical. Doble clic en un nodo pliega o despliega su rama; doble clic en un grupo de endpoints lo expande. |
 | **Constelación** | Fondo estelar, nodos que brillan según su severidad y conexiones luminosas. |
+| **Terminal hacker** | Consola oscura con rejilla y un barrido de escaneo; nodos hexagonales con borde neón, trazas tipo circuito (horizontal–vertical–horizontal) y paquetes que viajan por ellas. Los críticos pulsan en rojo. |
+| **Núcleo Prime** | El objetivo es un núcleo de energía con halo; servicios, endpoints y hallazgos se reparten de forma pareja en órbitas punteadas que giran en sentidos alternos. |
+| **Mapa de ataque** | Una banda por etapa (1 · Objetivo → 5 · Credencial). Las rutas que llevan a hallazgos críticos o altos se destacan con partículas direccionales; el resto queda atenuado. |
 
 El diseño elegido se recuerda durante la sesión del panel (`sessionStorage`
 del navegador, clave `op-grafo-diseno`).
@@ -48,3 +51,12 @@ seleccionado sigue animado.
 Todo es JavaScript y SVG propios dentro de `optimus/web.py`: sin
 dependencias ni recursos externos, con la misma CSP, token, cookie
 HttpOnly SameSite=Strict, CSRF y escucha solo en 127.0.0.1.
+
+## Diseños W5
+
+- Los hexágonos de **Terminal hacker** no viajan en el HTML: el navegador
+  los crea una sola vez, al elegir ese diseño, a partir de un molde.
+- El bucle de animación se detiene cuando el grafo sale de la vista
+  (`IntersectionObserver`) o la pestaña queda oculta, y se reanuda al volver.
+- Con unos 124 nodos y 211 aristas visibles, los ocho diseños se
+  mantienen a 60 fps en Chromium.

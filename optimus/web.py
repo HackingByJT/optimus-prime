@@ -91,6 +91,10 @@ _TEXTOS = {
         "acceso": "Acceso",
         "token_ayuda": "Pega el token mostrado en la consola al arrancar el servidor.",
         "entrar": "Entrar",
+        "saltar_animacion": "Saltar animación",
+        "ver_animacion": "Ver animación",
+        "acceso_estado": "Núcleo en línea · solo 127.0.0.1",
+        "acceso_titulo": "Panel de operación autorizado",
         "token_invalido": "Token no válido.",
         "resumen": "Resumen",
         "encargos": "Encargos",
@@ -245,6 +249,17 @@ _TEXTOS = {
         "diseno_arbol_ayuda": "Jerarquía vertical; doble clic en un nodo pliega o despliega su rama",
         "diseno_constelacion": "Constelación",
         "diseno_constelacion_ayuda": "Fondo estelar con nodos que brillan según su severidad",
+        "diseno_terminal": "Terminal hacker",
+        "diseno_terminal_ayuda": "Consola oscura con rejilla, nodos hexagonales de borde neón y paquetes viajando por las conexiones",
+        "diseno_nucleo": "Núcleo Prime",
+        "diseno_nucleo_ayuda": "El objetivo es un núcleo de energía; servicios, endpoints y hallazgos giran en órbitas",
+        "diseno_ataque": "Mapa de ataque",
+        "diseno_ataque_ayuda": "Etapas de izquierda a derecha con las rutas hacia hallazgos críticos y altos destacadas",
+        "etapa_objetivo": "Objetivo",
+        "etapa_servicio": "Servicio",
+        "etapa_endpoint": "Endpoint",
+        "etapa_hallazgo": "Hallazgo",
+        "etapa_credencial": "Credencial",
         "grafo_pausar": "Pausar animaciones",
         "grafo_reanudar": "Reanudar animaciones",
         "grafo_relacion": "Relación",
@@ -370,6 +385,10 @@ _TEXTOS = {
         "acceso": "Sign in",
         "token_ayuda": "Paste the token printed in the console when the server started.",
         "entrar": "Enter",
+        "saltar_animacion": "Skip animation",
+        "ver_animacion": "Play animation",
+        "acceso_estado": "Core online · 127.0.0.1 only",
+        "acceso_titulo": "Authorized operations panel",
         "token_invalido": "Invalid token.",
         "resumen": "Overview",
         "encargos": "Engagements",
@@ -523,6 +542,17 @@ _TEXTOS = {
         "diseno_arbol_ayuda": "Vertical hierarchy; double-click a node to fold or unfold its branch",
         "diseno_constelacion": "Constellation",
         "diseno_constelacion_ayuda": "Starfield background with nodes glowing by severity",
+        "diseno_terminal": "Hacker terminal",
+        "diseno_terminal_ayuda": "Dark console with a grid, neon-edged hexagonal nodes and packets travelling along links",
+        "diseno_nucleo": "Prime core",
+        "diseno_nucleo_ayuda": "The target is an energy core; services, endpoints and findings move in orbits",
+        "diseno_ataque": "Attack map",
+        "diseno_ataque_ayuda": "Stages left to right with the routes to critical and high findings highlighted",
+        "etapa_objetivo": "Target",
+        "etapa_servicio": "Service",
+        "etapa_endpoint": "Endpoint",
+        "etapa_hallazgo": "Finding",
+        "etapa_credencial": "Credential",
         "grafo_pausar": "Pause animations",
         "grafo_reanudar": "Resume animations",
         "grafo_relacion": "Relation",
@@ -669,6 +699,9 @@ _ICONOS = {
     "diseno_radial": '<circle cx="12" cy="12" r="2"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="10"/>',
     "diseno_viva": '<circle cx="6" cy="7" r="2"/><circle cx="17" cy="5" r="2"/><circle cx="18" cy="17" r="2"/><circle cx="7" cy="18" r="2"/><path d="M8 7.5c3 0 5-1.5 7-2M17 7c1 3 1 6 1 8M16 17.5c-3 .5-5 .5-7 .5M6.5 16c-.5-3-.5-5-.5-7"/>',
     "diseno_arbol": '<circle cx="12" cy="4" r="2"/><circle cx="5" cy="20" r="2"/><circle cx="12" cy="20" r="2"/><circle cx="19" cy="20" r="2"/><path d="M12 6v12M5 18v-4h14v4"/>',
+    "diseno_terminal": '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/>',
+    "diseno_nucleo": '<circle cx="12" cy="12" r="2.5"/><ellipse cx="12" cy="12" rx="10" ry="4"/><ellipse cx="12" cy="12" rx="4" ry="10"/>',
+    "diseno_ataque": '<path d="M3 6h4M3 12h4M3 18h4M10 4v16M14 4v16"/><path d="M17 8l4 4-4 4"/>',
     "diseno_constelacion": '<path d="M12 3l1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4z"/><circle cx="19" cy="18" r="1"/><circle cx="5" cy="19" r="1"/><circle cx="20" cy="4" r="1"/>',
     "pausar": '<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>',
     "reanudar": '<path d="M7 4l13 8-13 8z"/>',
@@ -1091,6 +1124,60 @@ background-size:263px 229px;animation:titilar 3.6s ease-in-out infinite alternat
 .grafo-red.diseno-constelacion .grafo-svg .nodo:hover .etiqueta-nodo,.grafo-red.diseno-constelacion .grafo-svg .nodo.en-camino .etiqueta-nodo{fill:#fff}
 .grafo-red.diseno-constelacion .grafo-svg .conteo-arista{fill:#a5b4fc;stroke:#060918}
 .grafo-red.diseno-constelacion .grafo-svg .particula{r:2px}
+/* ---- W5: Terminal hacker, Núcleo Prime y Mapa de ataque ---- */
+.grafo-svg .nodo .hex{display:none}
+.grafo-etapas{display:none}
+.grafo-red.diseno-terminal .grafo-svg{border-color:#12352a;background:
+linear-gradient(rgba(52,211,153,.07) 1px,transparent 1px) 0 0/26px 26px,
+linear-gradient(90deg,rgba(52,211,153,.07) 1px,transparent 1px) 0 0/26px 26px,
+radial-gradient(ellipse at 50% -10%,rgba(16,185,129,.18),transparent 60%),
+radial-gradient(ellipse at 100% 110%,rgba(14,165,233,.12),transparent 55%),#03080a}
+.grafo-red.diseno-terminal .grafo-escenario{border-radius:10px;overflow:hidden}
+.grafo-red.diseno-terminal .grafo-escenario::after{content:"";position:absolute;left:0;right:0;top:0;height:22%;z-index:1;pointer-events:none;
+background:linear-gradient(to bottom,transparent,rgba(52,211,153,.035) 85%,rgba(110,231,183,.08));
+border-bottom:1px solid rgba(110,231,183,.14);animation:barrido 6s linear infinite;will-change:transform}
+@keyframes barrido{from{transform:translateY(-100%)}to{transform:translateY(560%)}}
+.grafo-red.diseno-terminal .grafo-svg .nodo>.forma,.grafo-red.diseno-terminal .grafo-svg .nodo>circle:not(.forma),
+.grafo-red.diseno-terminal .grafo-svg .nodo>path,.grafo-red.diseno-terminal .grafo-svg .nodo>text:not(.etiqueta-nodo):not(.conteo-grupo){display:none}
+.grafo-red.diseno-terminal .grafo-svg .nodo .hex{display:inline;fill:color-mix(in srgb,var(--nc) 18%,#04110d);stroke:var(--nc);stroke-width:1.7;
+filter:drop-shadow(0 0 3px var(--nc));transition:stroke-width .15s}
+.grafo-red.diseno-terminal .grafo-svg .nodo:hover .hex,.grafo-red.diseno-terminal .grafo-svg .nodo:focus-visible .hex,
+.grafo-red.diseno-terminal .grafo-svg .nodo.en-camino .hex{stroke-width:2.6;filter:drop-shadow(0 0 7px var(--nc)) drop-shadow(0 0 2px var(--nc))}
+.grafo-red.diseno-terminal .grafo-svg .nodo.seleccionado .hex{stroke:#ecfdf5;stroke-width:2.8}
+.grafo-red.diseno-terminal .grafo-svg .nodo[data-severidad="critica"] .hex{animation:pulso-neon 1.6s ease-in-out infinite}
+@keyframes pulso-neon{50%{filter:drop-shadow(0 0 10px #ef4444) drop-shadow(0 0 3px #ef4444);stroke-width:2.8}}
+.grafo-red.diseno-terminal .grafo-svg .etiqueta-nodo{font-family:var(--mono);fill:#a7f3d0;stroke:#03080a;font-weight:500;letter-spacing:.01em}
+.grafo-red.diseno-terminal .grafo-svg .nodo:hover .etiqueta-nodo,.grafo-red.diseno-terminal .grafo-svg .nodo.en-camino .etiqueta-nodo{fill:#f0fdf4}
+.grafo-red.diseno-terminal .grafo-svg .arista .base{stroke:color-mix(in srgb,var(--c) 55%,#34d399);stroke-opacity:.42;stroke-width:1.2;stroke-linejoin:round}
+.grafo-red.diseno-terminal .grafo-svg .arista.resaltada .base{stroke-opacity:1;stroke-width:2.2;filter:drop-shadow(0 0 3px var(--c))}
+.grafo-red.diseno-terminal .grafo-svg .conteo-arista{font-family:var(--mono);fill:#6ee7b7;stroke:#03080a}
+.grafo-red.diseno-terminal .grafo-svg .particula{r:2.2px;filter:drop-shadow(0 0 3px currentColor)}
+.grafo-red.diseno-terminal .grafo-controles,.grafo-red.diseno-nucleo .grafo-controles{z-index:3}
+.grafo-red.diseno-nucleo .grafo-svg{border-color:color-mix(in srgb,var(--azul) 30%,var(--borde));background:
+radial-gradient(circle at 50% 50%,rgba(220,38,38,.16),transparent 16%),
+radial-gradient(circle at 50% 50%,rgba(59,130,246,.2),transparent 42%),
+radial-gradient(circle,var(--grafo-punto) 1px,transparent 1.2px) 0 0/22px 22px,var(--grafo-fondo)}
+.grafo-red.diseno-nucleo .grafo-svg .anillo-guia{stroke:color-mix(in srgb,var(--azul) 55%,transparent);stroke-width:1.3;stroke-dasharray:2 12;stroke-linecap:round}
+.grafo-red.diseno-nucleo .grafo-svg .anillo-guia.orbita{animation:orbita 40s linear infinite}
+.grafo-red.diseno-nucleo .grafo-svg .anillo-guia.inversa{animation-direction:reverse;stroke:color-mix(in srgb,#dc2626 45%,transparent)}
+@keyframes orbita{to{stroke-dashoffset:-420}}
+.grafo-svg .nucleo-halo{fill:rgba(59,130,246,.12);stroke:#60a5fa;stroke-width:1.6;pointer-events:none;animation:halo 2.6s ease-in-out infinite}
+.grafo-svg .nucleo-halo.exterior{fill:none;stroke:#ef4444;stroke-width:1;stroke-dasharray:4 6;animation-delay:-1.3s}
+@keyframes halo{50%{opacity:.35}}
+.grafo-red.diseno-nucleo .grafo-svg .nodo[data-tipo="objetivo"] .forma{filter:drop-shadow(0 0 8px #3b82f6) drop-shadow(0 0 18px rgba(239,68,68,.6))}
+.grafo-red.diseno-nucleo .grafo-svg .nodo[data-tipo="hallazgo"] .forma{filter:drop-shadow(0 0 5px var(--nc))}
+.grafo-red.diseno-nucleo .grafo-svg .arista .base{stroke-opacity:.34}
+.grafo-red.diseno-nucleo .grafo-svg .arista.resaltada .base{stroke-opacity:.95;filter:drop-shadow(0 0 3px var(--c))}
+.grafo-red.diseno-ataque .grafo-etapas{display:inline}
+.grafo-svg .etapa-banda{fill:color-mix(in srgb,var(--panel2) 60%,transparent);stroke:var(--borde3);stroke-dasharray:5 7;stroke-width:1}
+.grafo-svg .etapa-titulo{font-size:14px;font-weight:650;fill:var(--suave);letter-spacing:.08em;text-transform:uppercase}
+.grafo-red.diseno-ataque .grafo-svg .arista .base{stroke-opacity:.16}
+.grafo-red.diseno-ataque .grafo-svg .arista.ruta-ataque .base{stroke-opacity:.85;stroke-width:2.3}
+.grafo-red.diseno-ataque .grafo-svg .arista.ruta-ataque .flujo{opacity:.85;animation:flujo-arista 1s linear infinite}
+.grafo-red.diseno-ataque .grafo-svg .arista.resaltada .base{stroke-opacity:1;stroke-width:2.6}
+.grafo-red.diseno-ataque .grafo-svg .nodo:not(.en-ruta):not(.en-camino) .forma{opacity:.55}
+.grafo-red.diseno-ataque .grafo-svg .nodo.en-ruta .forma{filter:drop-shadow(0 0 5px var(--nc))}
+.grafo-red.diseno-ataque .grafo-svg .nodo.en-ruta .etiqueta-nodo{fill:var(--texto)}
 /* ---- acceso ---- */
 .acceso-envoltura{min-height:100vh;display:grid;place-items:center;padding:1.2rem;background:var(--fondo)}
 .acceso{width:min(400px,100%);background:var(--panel);border:1px solid var(--borde);border-radius:14px;
@@ -2486,32 +2573,168 @@ def _pagina(app: AplicacionWeb, lang: str, titulo: str, cuerpo: str,
     return documento.encode("utf-8")
 
 
+_CSS_ACCESO = r"""
+/* ---- W5: acceso con robot que se ensambla (arte vectorial propio) ---- */
+.pagina-acceso{background:#05070d}
+.acceso-robot{min-height:100dvh;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(360px,.9fr);background:#05070d;color:var(--texto)}
+.acceso-arte{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;padding:2rem;
+background:radial-gradient(ellipse at 50% 58%,rgba(37,99,235,.28),transparent 55%),radial-gradient(ellipse at 50% 100%,rgba(220,38,38,.22),transparent 50%),
+linear-gradient(rgba(148,163,184,.07) 1px,transparent 1px) 0 0/32px 32px,linear-gradient(90deg,rgba(148,163,184,.07) 1px,transparent 1px) 0 0/32px 32px,#05070d}
+.acceso-arte::before{content:"";position:absolute;inset:auto -20% -30% -20%;height:55%;pointer-events:none;
+background:linear-gradient(rgba(96,165,250,.16) 1px,transparent 1px) 0 0/100% 26px,linear-gradient(90deg,rgba(96,165,250,.16) 1px,transparent 1px) 0 0/40px 100%;
+transform:perspective(420px) rotateX(62deg);transform-origin:top;mask-image:linear-gradient(to bottom,#000,transparent 85%);-webkit-mask-image:linear-gradient(to bottom,#000,transparent 85%)}
+.robot{position:relative;width:min(380px,74%);height:auto;overflow:visible;filter:drop-shadow(0 24px 40px rgba(0,0,0,.55))}
+.robot .pieza{transform-box:fill-box;transform-origin:center;animation:ensamblar .75s cubic-bezier(.2,.85,.25,1.15) both;animation-delay:var(--d)}
+.robot .metal{fill:url(#robot-metal);stroke:#e2e8f0;stroke-width:.8}
+.robot .rojo{fill:url(#robot-rojo);stroke:#fecaca;stroke-width:.8}
+.robot .rojo2{fill:#b91c1c;stroke:#e2e8f0;stroke-width:1.4}
+.robot .azul{fill:url(#robot-azul);stroke:#bfdbfe;stroke-width:.8}
+.robot .oscura{fill:#1e293b;stroke:#475569;stroke-width:.8}
+@keyframes ensamblar{from{transform:translate(var(--dx),var(--dy)) rotate(var(--giro)) scale(.55);opacity:0}
+70%{opacity:1}}
+.robot-piso{fill:rgba(59,130,246,.22);animation:piso 1.2s ease-out both}
+@keyframes piso{from{opacity:0;transform:scaleX(.2);transform-origin:center}}
+.robot-nucleo{transform-box:fill-box;transform-origin:center}
+.nucleo-luz{fill:url(#robot-nucleo);animation:encender .9s ease-out 1.5s both,latir-nucleo 2.6s ease-in-out 2.4s infinite;
+filter:drop-shadow(0 0 8px #60a5fa) drop-shadow(0 0 18px rgba(96,165,250,.7))}
+.nucleo-anillo{fill:#0f172a;stroke:#93c5fd;stroke-width:2.5;stroke-dasharray:6 4;animation:aparecer-anillo .6s ease-out 1.35s both}
+@keyframes encender{from{opacity:.08;transform:scale(.4)}60%{opacity:1;transform:scale(1.25)}}
+@keyframes latir-nucleo{50%{opacity:.72}}
+@keyframes aparecer-anillo{from{opacity:0}}
+.robot-visor{fill:#67e8f9;filter:drop-shadow(0 0 6px #22d3ee);animation:encender-visor .5s steps(3) 1.75s both}
+@keyframes encender-visor{from{opacity:0}}
+.robot-escaneo{fill:#7dd3fc;opacity:0;filter:drop-shadow(0 0 6px #38bdf8);animation:escanear 1.5s ease-in-out 1.9s 2}
+@keyframes escanear{0%{opacity:0;transform:translateY(30px)}15%{opacity:.85}85%{opacity:.85}100%{opacity:0;transform:translateY(320px)}}
+.acceso-estado{position:relative;display:inline-flex;align-items:center;gap:.5rem;margin:0;color:#cbd5e1;font-size:.8rem;font-family:var(--mono);
+letter-spacing:.02em;animation:aparecer-anillo .6s ease-out 2.2s both}
+.acceso-estado i{width:7px;height:7px;border-radius:50%;background:#34d399;box-shadow:0 0 0 3px rgba(52,211,153,.22)}
+.acceso-saltar{position:absolute;right:1rem;bottom:1rem;height:2rem;font-size:.78rem;background:rgba(15,23,42,.75);color:#e2e8f0;
+border:1px solid rgba(148,163,184,.35);box-shadow:none}
+.acceso-saltar:hover{background:rgba(30,41,59,.9);color:#fff;opacity:1}
+.acceso-lado{display:grid;place-items:center;padding:2rem 1.5rem;background:var(--fondo);border-left:1px solid var(--borde)}
+.acceso-lado .acceso{animation:entrar-form .45s ease-out both;box-shadow:0 20px 50px -20px rgba(0,0,0,.35)}
+@keyframes entrar-form{from{transform:translateY(10px)}}
+.acceso input[aria-invalid="true"]{border-color:var(--rojo);box-shadow:0 0 0 3px color-mix(in srgb,var(--rojo) 22%,transparent)}
+html.sin-animacion .acceso-robot *,html.sin-animacion .acceso-robot *::before,.con-error .robot *,.con-error .acceso-estado,.con-error .acceso{animation:none!important}
+html.sin-animacion .robot-escaneo,.con-error .robot-escaneo{display:none}
+@media(max-width:860px){.acceso-robot{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+.acceso-arte{min-height:0;padding:1.2rem 1rem 3rem}.robot{width:min(190px,52vw)}
+.acceso-estado{font-size:.72rem}.acceso-saltar{right:.6rem;bottom:.6rem;height:1.8rem}
+.acceso-lado{border-left:0;padding:1.2rem 1rem 2rem;align-items:start}}
+@media(prefers-reduced-motion:reduce){.acceso-saltar{display:none}.robot-escaneo{display:none}}
+"""
+_JS_ACCESO_INICIO = (
+    "try{if(localStorage.getItem('op-acceso-anim')==='no')"
+    "document.documentElement.classList.add('sin-animacion');}catch(e){}")
+_JS_ACCESO = (
+    "(function(){var b=document.querySelector('[data-saltar]');"
+    "var d=document.documentElement;if(!b)return;"
+    "function pintar(){b.textContent=d.classList.contains('sin-animacion')"
+    "?b.dataset.textoVer:b.dataset.textoSaltar;}"
+    "b.addEventListener('click',function(){"
+    "var no=d.classList.toggle('sin-animacion');"
+    "try{localStorage.setItem('op-acceso-anim',no?'no':'si');}catch(e){}"
+    "pintar();var c=document.getElementById('token');if(c)c.focus();});"
+    "pintar();})();")
+
+
+# Pantalla de acceso (W5): robot mecánico original hecho con SVG/CSS que
+# se ensambla pieza a pieza. Solo presentación: el formulario es visible
+# y usable desde el primer instante y la animación se puede saltar.
+_ROBOT_PIEZAS = (
+    # (clase, forma SVG, dx, dy, giro, retardo s)
+    ("pieza metal", '<polygon points="108,232 140,232 138,306 104,306"/>', -60, 90, -25, .05),
+    ("pieza metal", '<polygon points="160,232 192,232 196,306 162,306"/>', 60, 90, 25, .1),
+    ("pieza oscura", '<rect x="96" y="300" width="46" height="13" rx="4"/>', -80, 40, 0, .15),
+    ("pieza oscura", '<rect x="158" y="300" width="46" height="13" rx="4"/>', 80, 40, 0, .2),
+    ("pieza azul", '<polygon points="112,216 188,216 180,240 120,240"/>', 0, 70, 0, .3),
+    ("pieza rojo", '<polygon points="92,118 208,118 196,212 104,212"/>', 0, -120, 0, .45),
+    ("pieza metal", '<path d="M110 126L150 152L190 126V137L150 163L110 137Z"/>', 0, -70, 0, .6),
+    ("pieza rojo2", '<polygon points="58,110 100,102 106,148 62,152"/>', -110, -30, -40, .7),
+    ("pieza rojo2", '<polygon points="242,110 200,102 194,148 238,152"/>', 110, -30, 40, .75),
+    ("pieza metal", '<rect x="64" y="152" width="30" height="56" rx="7"/>', -90, 0, -30, .85),
+    ("pieza metal", '<rect x="206" y="152" width="30" height="56" rx="7"/>', 90, 0, 30, .9),
+    ("pieza azul", '<rect x="60" y="204" width="36" height="46" rx="8"/>', -100, 60, -20, .95),
+    ("pieza azul", '<rect x="204" y="204" width="36" height="46" rx="8"/>', 100, 60, 20, 1.0),
+    ("pieza oscura", '<rect x="138" y="100" width="24" height="20" rx="4"/>', 0, -60, 0, 1.05),
+    ("pieza azul", '<polygon points="122,56 178,56 188,80 176,104 124,104 112,80"/>', 0, -150, 180, 1.15),
+    ("pieza metal", '<polygon points="143,42 157,42 162,58 138,58"/>', 0, -90, 0, 1.25),
+    ("pieza metal", '<polygon points="132,88 168,88 162,100 138,100"/>', 0, -110, 0, 1.3),
+)
+
+
+def _robot_svg() -> str:
+    piezas = "".join(
+        f'<g class="{clase}" style="--dx:{dx}px;--dy:{dy}px;'
+        f'--giro:{giro}deg;--d:{retardo}s">{forma}</g>'
+        for clase, forma, dx, dy, giro, retardo in _ROBOT_PIEZAS)
+    return (
+        '<svg class="robot" viewBox="0 0 300 340" aria-hidden="true" '
+        'focusable="false"><defs>'
+        '<linearGradient id="robot-rojo" x1="0" y1="0" x2="0" y2="1">'
+        '<stop offset="0" stop-color="#ef4444"/>'
+        '<stop offset="1" stop-color="#991b1b"/></linearGradient>'
+        '<linearGradient id="robot-azul" x1="0" y1="0" x2="0" y2="1">'
+        '<stop offset="0" stop-color="#3b82f6"/>'
+        '<stop offset="1" stop-color="#1e3a8a"/></linearGradient>'
+        '<linearGradient id="robot-metal" x1="0" y1="0" x2="1" y2="1">'
+        '<stop offset="0" stop-color="#f1f5f9"/>'
+        '<stop offset=".55" stop-color="#94a3b8"/>'
+        '<stop offset="1" stop-color="#64748b"/></linearGradient>'
+        '<radialGradient id="robot-nucleo">'
+        '<stop offset="0" stop-color="#ffffff"/>'
+        '<stop offset=".45" stop-color="#93c5fd"/>'
+        '<stop offset="1" stop-color="#2563eb"/></radialGradient>'
+        '</defs>'
+        '<ellipse class="robot-piso" cx="150" cy="318" rx="104" ry="13"/>'
+        + piezas
+        + '<g class="robot-nucleo"><circle class="nucleo-anillo" cx="150" '
+        'cy="184" r="25"/><circle class="nucleo-luz" cx="150" cy="184" '
+        'r="15"/></g>'
+        '<rect class="robot-visor" x="126" y="77" width="48" height="7" rx="3.5"/>'
+        '<rect class="robot-escaneo" x="20" y="0" width="260" height="3" rx="1.5"/>'
+        '</svg>')
+
+
 def _login(app: AplicacionWeb, lang: str, error: str = "") -> bytes:
     t = _TEXTOS[lang]
+    error_html = (f'<div class="error" role="alert" id="error-token">'
+                  f'{_esc(error)}</div>' if error else "")
+    invalido = (' aria-invalid="true" aria-describedby="error-token"'
+                if error else "")
     documento = f"""<!DOCTYPE html>
 <html lang="{lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<script>{_JS_TEMA_INICIO}</script>
+<script>{_JS_TEMA_INICIO}{_JS_ACCESO_INICIO}</script>
 <title>{_esc(t['acceso'])} · Optimus Prime</title>
 <link rel="icon" href="/assets/logo.svg">
-<style>{_CSS}</style></head><body>
-<div class="acceso-envoltura"><section class="acceso">
+<style>{_CSS}{_CSS_ACCESO}</style></head><body class="pagina-acceso{" con-error" if error else ""}">
+<div class="acceso-robot">
+<div class="acceso-arte">
+{_robot_svg()}
+<p class="acceso-estado" aria-hidden="true"><i></i>{_esc(t['acceso_estado'])}</p>
+<button type="button" class="acceso-saltar" data-saltar
+ data-texto-saltar="{_esc(t['saltar_animacion'])}"
+ data-texto-ver="{_esc(t['ver_animacion'])}">{_esc(t['saltar_animacion'])}</button>
+</div>
+<div class="acceso-lado"><section class="acceso">
 <img src="/assets/logo.svg" alt="Optimus Prime">
 <h1>OPTIMUS PRIME</h1>
 <p class="suave">{_esc(t['lema'])}</p>
 <div class="sello" style="margin:0">{_esc(t['solo_autorizado'])}</div>
 <h2>{_esc(t['acceso'])}</h2>
-{f'<div class="error">{_esc(error)}</div>' if error else ''}
+{error_html}
 <p class="suave">{_esc(t['token_ayuda'])}</p>
 <form method="post" action="/login">
 <label for="token">Token</label>
 <input id="token" name="token" type="password"
- autocomplete="current-password" required autofocus>
+ autocomplete="current-password" required autofocus{invalido}>
 <button type="submit">{_esc(t['entrar'])}</button>
 </form>
 <p class="tenue" style="font-size:.78rem">{_esc(t['advertencia'])}</p>
-</section></div></body></html>"""
+</section></div></div>
+<script>{_JS_ACCESO}</script></body></html>"""
     return documento.encode("utf-8")
 
 
@@ -3437,7 +3660,8 @@ _MAX_GRUPO_ENDPOINT = 14     # grupos mayores se subdividen un nivel
 _CONTADOR_GRAFO = itertools.count(1)
 # Diseños del grafo que se cambian en la página (el servidor dibuja
 # "flujo"; los demás se calculan en el navegador sobre los mismos nodos).
-_DISENOS_GRAFO = ("flujo", "radial", "viva", "arbol", "constelacion")
+_DISENOS_GRAFO = ("flujo", "radial", "viva", "arbol", "constelacion",
+                  "terminal", "nucleo", "ataque")
 
 
 def _mezclar_color(color: str, otro: str, fraccion: float) -> str:
@@ -3692,8 +3916,9 @@ def _arista_curva(origen: tuple, destino: tuple, r_origen: float,
 _JS_GRAFO = r"""
 (function () {
   "use strict";
-  // Motor del grafo de activos: cinco diseños (flujo, radial, red viva,
-  // árbol, constelación) con transición animada entre posiciones,
+  // Motor del grafo de activos: ocho diseños (flujo, radial, red viva,
+  // árbol, constelación, terminal hacker, núcleo Prime y mapa de
+  // ataque) con transición animada entre posiciones,
   // partículas por las aristas, camino iluminado, etiquetas según zoom y
   // recarga en sitio que conserva diseño, zoom, filtros y selección.
   // Sin dependencias ni recursos externos; los textos se pintan con
@@ -3701,7 +3926,17 @@ _JS_GRAFO = r"""
   if (window.__grafoOptimus) { window.__grafoOptimus.escanear(); return; }
 
   var CLAVE_DISENO = "op-grafo-diseno";
-  var DISENOS = ["flujo", "radial", "viva", "arbol", "constelacion"];
+  var DISENOS = ["flujo", "radial", "viva", "arbol", "constelacion",
+                 "terminal", "nucleo", "ataque"];
+  // Etapa del mapa de ataque: objetivo → servicio → endpoint → hallazgo
+  // → credencial (los nodos de directorio cuentan como servicio).
+  function etapa(tipo) {
+    if (tipo === "objetivo") { return 0; }
+    if (tipo === "servicio" || tipo.indexOf("ad_") === 0) { return 1; }
+    if (tipo === "hallazgo") { return 3; }
+    if (tipo === "credencial_laboratorio") { return 4; }
+    return 2;
+  }
   var RANGO = { objetivo: 0, ad_dominio: 1, ad_usuario: 2,
                 ad_grupo: 3, ad_equipo: 4, ad_gpo: 5, ad_ou: 6,
                 servicio: 7, endpoint: 8, hallazgo: 9,
@@ -3750,6 +3985,7 @@ _JS_GRAFO = r"""
     var lienzo = raiz.querySelector(".grafo-lienzo");
     var capaGuias = raiz.querySelector(".grafo-guias");
     var capaParticulas = raiz.querySelector(".grafo-particulas");
+    var capaEtapas = raiz.querySelector(".grafo-etapas");
     var molde = capaParticulas ? capaParticulas.querySelector(".molde") : null;
     var panel = raiz.querySelector(".grafo-detalle-cuerpo");
     var escenario = raiz.querySelector(".grafo-escenario");
@@ -3952,7 +4188,10 @@ _JS_GRAFO = r"""
           var o = n.original;
           etiquetaEn(n, parseFloat(o.x || 0), parseFloat(o.y || 0),
                      o.a || "middle", 0, o.a === "start" ? 178 : 112);
-        } else if (diseno === "radial") {
+        } else if (diseno === "terminal" || diseno === "ataque") {
+          etiquetaEn(n, n.r + 8, 4, "start", 0,
+                     diseno === "terminal" ? 132 : 150);
+        } else if (diseno === "radial" || diseno === "nucleo") {
           var ang = calc.angulos ? calc.angulos[n.id] : undefined;
           if (ang === undefined) {
             etiquetaEn(n, 0, n.r + 15, "middle", 0, 130);
@@ -4220,6 +4459,127 @@ _JS_GRAFO = r"""
       t.raices.forEach(function (r) { medir(r); colocar(r, x, 0); x += ancho[r.id] + 60; });
       return { diseno: "arbol", pos: pos, hojas: hojas, arbol: t };
     }
+    // Terminal hacker: columnas por profundidad del árbol, apiladas en
+    // rejilla hexagonal (columnas impares desplazadas media fila).
+    function disenoTerminal(lista) {
+      var t = arbolDe(lista, false), niveles = [], pos = {};
+      function bajar(n, d) {
+        (niveles[d] = niveles[d] || []).push(n);
+        t.hijos[n.id].forEach(function (h) { bajar(h, d + 1); });
+      }
+      t.raices.forEach(function (r) { bajar(r, 0); });
+      var FILAS = 22, PASO = 40, SUBW = 160, COLW = 236, x = 0;
+      niveles.forEach(function (grupo) {
+        if (!grupo || !grupo.length) { return; }
+        var sub = Math.max(1, Math.ceil(grupo.length / FILAS));
+        var filas = Math.ceil(grupo.length / sub);
+        grupo.forEach(function (n, i) {
+          var c = Math.floor(i / filas), f = i % filas;
+          pos[n.id] = [x + c * SUBW,
+                       (f - (filas - 1) / 2) * PASO + (c % 2 ? PASO / 2 : 0)];
+        });
+        x += (sub - 1) * SUBW + COLW;
+      });
+      return { diseno: "terminal", pos: pos };
+    }
+    // Núcleo Prime: órbitas concéntricas por tipo con los nodos
+    // repartidos de forma pareja (el orden sigue a su rama).
+    function disenoNucleo(lista) {
+      var rad = disenoRadial(lista), porRango = {}, pos = {}, angulos = {};
+      var anillos = [], previo = 0, centro = 0;
+      lista.forEach(function (n) {
+        if (rad.angulos[n.id] === undefined) {
+          pos[n.id] = rad.pos[n.id] || [0, 0];
+          centro = Math.max(centro, n.r);
+          return;
+        }
+        (porRango[n.rango] = porRango[n.rango] || []).push(n);
+      });
+      Object.keys(porRango).map(Number).sort(function (a, b) { return a - b; })
+        .forEach(function (k, indice) {
+          var grupo = porRango[k].sort(function (p, q) {
+            return rad.angulos[p.id] - rad.angulos[q.id];
+          });
+          var perimetro = 0;
+          grupo.forEach(function (n) { perimetro += 2 * n.r + 30; });
+          var radio = Math.max(previo ? previo + 135 : 175,
+                               perimetro / (2 * Math.PI));
+          var inicio = rad.angulos[grupo[0].id] + indice * 0.35;
+          grupo.forEach(function (n, j) {
+            var a = inicio + j * 2 * Math.PI / grupo.length;
+            angulos[n.id] = a;
+            pos[n.id] = [radio * Math.cos(a), radio * Math.sin(a)];
+          });
+          anillos.push(radio); previo = radio;
+        });
+      return { diseno: "nucleo", pos: pos, angulos: angulos,
+               anillos: anillos, centro: centro };
+    }
+    // Mapa de ataque: una columna por etapa; cada nodo se ordena por la
+    // altura media de quienes llegan a él para cruzar menos rutas.
+    function disenoAtaque(lista) {
+      var cols = [[], [], [], [], []], pos = {}, columnas = [], x = 0;
+      var FILAS = 16, PASO = 42, SUBW = 158, COLW = 270, alto = 0;
+      lista.forEach(function (n) { cols[etapa(n.tipo)].push(n); });
+      cols.forEach(function (grupo, k) {
+        if (!grupo.length) { columnas.push(null); return; }
+        var media = {};
+        grupo.forEach(function (n) {
+          var ys = (entrantes[n.id] || []).filter(function (a) {
+            return pos[a.o.id];
+          }).map(function (a) { return pos[a.o.id][1]; });
+          media[n.id] = ys.length
+            ? ys.reduce(function (s, v) { return s + v; }, 0) / ys.length : 0;
+        });
+        grupo.sort(function (p, q) {
+          return media[p.id] - media[q.id] || comparar(p.completo, q.completo);
+        });
+        var sub = Math.max(1, Math.ceil(grupo.length / FILAS));
+        var filas = Math.ceil(grupo.length / sub);
+        grupo.forEach(function (n, i) {
+          var c = i % sub, f = Math.floor(i / sub);
+          pos[n.id] = [x + c * SUBW, (f - (filas - 1) / 2) * PASO];
+        });
+        alto = Math.max(alto, filas * PASO);
+        columnas[k] = { x0: x, x1: x + (sub - 1) * SUBW };
+        x += (sub - 1) * SUBW + COLW;
+      });
+      return { diseno: "ataque", pos: pos, columnas: columnas, alto: alto };
+    }
+    // Hexágonos de «Terminal hacker»: se crean una sola vez y solo si
+    // se elige ese diseño (el HTML del servidor no los lleva).
+    var hexListos = false;
+    function asegurarHex() {
+      var m = capaParticulas && capaParticulas.querySelector(".hex.molde");
+      if (hexListos || !m) { return; }
+      hexListos = true;
+      nodos.forEach(function (n) {
+        var h = m.cloneNode(false), r = n.r + 2.5, pts = [];
+        for (var k = 0; k < 6; k++) {
+          pts.push(f1(r * Math.cos(Math.PI / 3 * k)) + ","
+                   + f1(r * Math.sin(Math.PI / 3 * k)));
+        }
+        h.setAttribute("class", "hex");
+        h.setAttribute("points", pts.join(" "));
+        n.el.insertBefore(h, n.texto || null);
+      });
+    }
+    function dibujarEtapas(calc) {
+      if (!capaEtapas) { return; }
+      capaEtapas.querySelectorAll("[data-etapa]").forEach(function (g) {
+        var c = calc.diseno === "ataque" ? calc.columnas[+g.dataset.etapa] : null;
+        if (!c) { g.style.display = "none"; return; }
+        g.style.display = "";
+        var banda = g.querySelector("rect"), titulo = g.querySelector("text");
+        var y0 = -calc.alto / 2 - 64;
+        banda.setAttribute("x", f1(c.x0 - 40));
+        banda.setAttribute("y", f1(y0));
+        banda.setAttribute("width", f1(c.x1 - c.x0 + 210));
+        banda.setAttribute("height", f1(calc.alto + 100));
+        titulo.setAttribute("x", f1(c.x0 - 24));
+        titulo.setAttribute("y", f1(y0 + 26));
+      });
+    }
     function simular(lista, semilla, ticks, opc) {
       var indice = {};
       var P = lista.map(function (n, i) {
@@ -4307,6 +4667,9 @@ _JS_GRAFO = r"""
       if (nombre === "viva" || nombre === "constelacion") {
         return disenoFisico(lista, nombre);
       }
+      if (nombre === "terminal") { return disenoTerminal(lista); }
+      if (nombre === "nucleo") { return disenoNucleo(lista); }
+      if (nombre === "ataque") { return disenoAtaque(lista); }
       var pos = {};
       lista.forEach(function (n) { pos[n.id] = [n.bx, n.by]; });
       return { diseno: "flujo", pos: pos };
@@ -4321,7 +4684,9 @@ _JS_GRAFO = r"""
       if (!isFinite(x0)) { return vbActual; }
       var m = { flujo: [50, 40, 200, 50], radial: [170, 50, 170, 60],
                 arbol: [60, 50, 180, 60], viva: [90, 60, 90, 70],
-                constelacion: [100, 70, 100, 80] }[estado.diseno]
+                constelacion: [100, 70, 100, 80],
+                terminal: [70, 60, 170, 60], nucleo: [170, 70, 170, 70],
+                ataque: [80, 110, 190, 60] }[estado.diseno]
         || [60, 60, 60, 60];
       x0 -= m[0]; y0 -= m[1]; x1 += m[2]; y1 += m[3];
       var ancho = svg.clientWidth || 1000, alto = svg.clientHeight || 620;
@@ -4339,11 +4704,22 @@ _JS_GRAFO = r"""
     function dibujarGuias(calc) {
       guias.forEach(function (g) { g.remove(); });
       guias = [];
-      if (!capaGuias || !molde || calc.diseno !== "radial") { return; }
+      if (!capaGuias || !molde
+          || (calc.diseno !== "radial" && calc.diseno !== "nucleo")) { return; }
       var centro = [0, 0];
-      calc.anillos.forEach(function (radio) {
+      if (calc.diseno === "nucleo" && calc.centro) {
+        [calc.centro + 16, calc.centro + 34].forEach(function (radio, i) {
+          var h = molde.cloneNode(false);
+          h.setAttribute("class", "nucleo-halo" + (i ? " exterior" : ""));
+          h.setAttribute("r", f1(radio));
+          h.setAttribute("cx", 0); h.setAttribute("cy", 0);
+          capaGuias.appendChild(h); guias.push(h);
+        });
+      }
+      calc.anillos.forEach(function (radio, i) {
         var c = molde.cloneNode(false);
-        c.setAttribute("class", "anillo-guia");
+        c.setAttribute("class", "anillo-guia" + (calc.diseno === "nucleo"
+          ? " orbita" + (i % 2 ? " inversa" : "") : ""));
         c.setAttribute("r", f1(radio));
         c.setAttribute("cx", centro[0]); c.setAttribute("cy", centro[1]);
         capaGuias.appendChild(c); guias.push(c);
@@ -4352,11 +4728,33 @@ _JS_GRAFO = r"""
 
     // ------------------------------------------------------- dibujo
     var FACTOR_CURVA = { flujo: 0.18, radial: 0.1, viva: 0.16, arbol: 0.12,
-                         constelacion: 0.05 };
+                         constelacion: 0.05, terminal: 0.12, nucleo: 0.14,
+                         ataque: 0.18 };
+    function recta(x1, y1, x2, y2) {
+      return [x1, y1, (x1 + x2) / 2, (y1 + y2) / 2, x2, y2];
+    }
     function curva(a) {
       var o = a.o, d = a.d, x1 = o.x, y1 = o.y, x2 = d.x, y2 = d.y;
       var ro = o.r, rd = d.r, sx, ex, sy, ey, mx, my, cx, cy;
-      if (estado.diseno === "flujo" && x2 - x1 > ro + rd + 30) {
+      if (estado.diseno === "terminal" && x2 - x1 > ro + rd + 30) {
+        // Traza de circuito: horizontal, vertical y horizontal.
+        sx = x1 + ro + 3; ex = x2 - rd - 8;
+        mx = Math.round((sx + ex) / 2);
+        var giro = Math.min(10, Math.abs(y2 - y1) / 2), sg = y2 > y1 ? 1 : -1;
+        a.segs = [recta(sx, y1, mx, y1), recta(mx, y1, mx, y2),
+                  recta(mx, y2, ex, y2)];
+        a.medio = [mx, (y1 + y2) / 2];
+        if (giro < 1) {
+          return "M" + f1(sx) + " " + f1(y1) + " L" + f1(ex) + " " + f1(y2);
+        }
+        return "M" + f1(sx) + " " + f1(y1) + " H" + f1(mx - giro)
+          + " Q" + f1(mx) + " " + f1(y1) + " " + f1(mx) + " " + f1(y1 + sg * giro)
+          + " V" + f1(y2 - sg * giro)
+          + " Q" + f1(mx) + " " + f1(y2) + " " + f1(mx + giro) + " " + f1(y2)
+          + " H" + f1(ex);
+      }
+      if ((estado.diseno === "flujo" || estado.diseno === "ataque")
+          && x2 - x1 > ro + rd + 30) {
         sx = x1 + ro + 3; ex = x2 - rd - 9;
         mx = (sx + ex) / 2; my = (y1 + y2) / 2;
         cx = sx + (ex - sx) * 0.25; cy = y1;
@@ -4404,7 +4802,17 @@ _JS_GRAFO = r"""
     }
 
     // ----------------------------------------- transición y bucle
-    var tween = null, sim = null, rafId = 0, sucio = false;
+    var tween = null, sim = null, rafId = 0, sucio = false, enVista = true;
+    var observador = null;
+    if (window.IntersectionObserver) {
+      observador = new IntersectionObserver(function (entradas) {
+        enVista = entradas[entradas.length - 1].isIntersecting;
+        if (enVista) { asegurar(); }
+      });
+      observador.observe(escenario);
+    }
+    function alVolver() { if (!document.hidden) { asegurar(); } }
+    document.addEventListener("visibilitychange", alVolver);
     var portadoras = [], pool = [];
     function animarA(destinos, opc) {
       var dur = reducido ? 0 : (opc.dur === undefined ? 800 : opc.dur);
@@ -4470,6 +4878,9 @@ _JS_GRAFO = r"""
     function cuadro(ahora) {
       rafId = 0;
       if (destruido) { return; }
+      // Fuera de vista (o pestaña oculta) no se anima nada: el bucle se
+      // reanuda cuando vuelve a verse.
+      if (!tween && (!enVista || document.hidden)) { return; }
       var seguir = false;
       if (tween) { seguir = avanzarTween(ahora) || !!tween; }
       else if (sim && estado.diseno === "viva" && !estado.pausado
@@ -4483,10 +4894,9 @@ _JS_GRAFO = r"""
       if (seguir || tween) { asegurar(); }
     }
     function punto(segs, t) {
-      var s = segs, u;
-      if (s.length === 2) {
-        if (t < 0.5) { s = s[0]; t = t * 2; } else { s = s[1]; t = t * 2 - 1; }
-      } else { s = s[0]; }
+      var k = Math.min(segs.length - 1, Math.floor(t * segs.length));
+      var s = segs[k], u;
+      t = t * segs.length - k;
       u = 1 - t;
       return [u * u * s[0] + 2 * u * t * s[2] + t * t * s[4],
               u * u * s[1] + 2 * u * t * s[3] + t * t * s[5]];
@@ -4502,8 +4912,37 @@ _JS_GRAFO = r"""
         c.setAttribute("opacity", (Math.sin(Math.PI * t) * 0.9 + 0.1).toFixed(2));
       }
     }
+    // Rutas de ataque: todo lo que lleva desde el objetivo hasta un
+    // hallazgo crítico o alto visible.
+    function marcarRutas() {
+      var activa = estado.diseno === "ataque", nodosRuta = new Set();
+      var aristasRuta = new Set();
+      if (activa) {
+        var cola = [];
+        visibles.forEach(function (n) {
+          var sev = n.el.dataset.severidad;
+          if (n.tipo === "hallazgo" && (sev === "critica" || sev === "alta")) {
+            nodosRuta.add(n.id); cola.push(n.id);
+          }
+        });
+        while (cola.length) {
+          (entrantes[cola.pop()] || []).forEach(function (a) {
+            aristasRuta.add(a);
+            if (!nodosRuta.has(a.o.id)) { nodosRuta.add(a.o.id); cola.push(a.o.id); }
+          });
+        }
+      }
+      nodos.forEach(function (n) {
+        n.el.classList.toggle("en-ruta", nodosRuta.has(n.id));
+      });
+      aristas.forEach(function (a) {
+        a.ruta = aristasRuta.has(a);
+        a.el.classList.toggle("ruta-ataque", a.ruta);
+      });
+    }
     function prepararParticulas() {
       if (!molde) { return; }
+      marcarRutas();
       var lista = [];
       aristas.forEach(function (a) {
         if (a.visible && a.el.classList.contains("resaltada")) {
@@ -4512,13 +4951,24 @@ _JS_GRAFO = r"""
         }
       });
       // Con un camino iluminado solo se mueve ese camino.
-      if ((estado.trabajando || estado.diseno === "viva"
-           || estado.diseno === "constelacion") && !grande
-          && !raiz.classList.contains("con-camino")) {
+      var conCamino = raiz.classList.contains("con-camino");
+      if (estado.diseno === "ataque" && !conCamino) {
         aristas.forEach(function (a) {
-          if (a.visible && !a.el.classList.contains("resaltada")) {
+          if (a.visible && a.ruta) {
+            lista.push({ a: a, off: (a.i * 0.379) % 1, periodo: 1300,
+                         fuerte: true });
+          }
+        });
+      }
+      var todas = estado.trabajando || estado.diseno === "viva"
+        || estado.diseno === "constelacion" || estado.diseno === "terminal"
+        || estado.diseno === "nucleo";
+      if (todas && !grande && !conCamino) {
+        aristas.forEach(function (a) {
+          if (a.visible && !a.el.classList.contains("resaltada") && !a.ruta) {
             lista.push({ a: a, off: (a.i * 0.379) % 1,
-                         periodo: estado.trabajando ? 1700 : 3200,
+                         periodo: estado.diseno === "terminal" ? 1150
+                           : estado.trabajando ? 1700 : 3200,
                          fuerte: false });
           }
         });
@@ -4549,8 +4999,10 @@ _JS_GRAFO = r"""
         var p = grupo ? [grupo.x, grupo.y] : (calc.pos[n.id] || [n.x, n.y]);
         n.x = p[0]; n.y = p[1]; n.visto = true;
       });
+      if (estado.diseno === "terminal") { asegurarHex(); }
       colocarEtiquetas(calc);
       dibujarGuias(calc);
+      dibujarEtapas(calc);
       if (estado.diseno === "viva" && sim && !opc.ajustar) {
         arrancarSim(); sim.alfa = 0.35; return;
       }
@@ -4904,6 +5356,8 @@ _JS_GRAFO = r"""
       if (temporizador) { clearInterval(temporizador); }
       window.removeEventListener("resize", alCambiarTamano);
       document.removeEventListener("fullscreenchange", alCambiarTamano);
+      document.removeEventListener("visibilitychange", alVolver);
+      if (observador) { observador.disconnect(); }
     }
 
     // ------------------------------------------------- arranque
@@ -5335,6 +5789,12 @@ def _grafo_svg(grafo: dict, lang: str = "es",
         f'{_icono(f"diseno_{clave}")}<span>{_esc(t[f"diseno_{clave}"])}</span>'
         f'</button>'
         for clave in _DISENOS_GRAFO)
+    etapas = '<g class="grafo-etapas" aria-hidden="true">' + "".join(
+        f'<g data-etapa="{i}" style="display:none">'
+        f'<rect class="etapa-banda" rx="16"/>'
+        f'<text class="etapa-titulo">{i + 1} · {_esc(t["etapa_" + clave])}</text></g>'
+        for i, clave in enumerate(("objetivo", "servicio", "endpoint",
+                                   "hallazgo", "credencial"))) + "</g>"
     nota_truncado = ""
     if len(todos) > len(nodos):
         aviso = t["grafo_truncado"].format(
@@ -5361,7 +5821,7 @@ def _grafo_svg(grafo: dict, lang: str = "es",
 <svg class="grafo-svg" viewBox="0 0 {ancho:.0f} {alto:.0f}"
  role="img" aria-label="{_esc(t['grafo'])}">
 <defs>{''.join(definiciones)}</defs>
-<g class="grafo-lienzo"><g class="grafo-guias"></g>{''.join(piezas_aristas)}<g class="grafo-particulas"><circle class="particula molde" r="2.6"/></g>{''.join(piezas_nodos)}</g>
+<g class="grafo-lienzo">{etapas}<g class="grafo-guias"></g>{''.join(piezas_aristas)}<g class="grafo-particulas"><circle class="particula molde" r="2.6"/><polygon class="hex molde"/></g>{''.join(piezas_nodos)}</g>
 </svg>
 <div class="grafo-controles">
 <button type="button" data-zoom="menos" aria-label="{_esc(t['grafo_zoom_menos'])}">−</button>
