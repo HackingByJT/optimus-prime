@@ -19,8 +19,8 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-Apache--2.0-blue" alt="Licencia Apache-2.0"></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab" alt="Python 3.11 o superior">
-  <img src="https://img.shields.io/badge/estado-Fase%203%20%C2%B7%20modelos-orange" alt="Estado: Fase 3, modelos">
-  <img src="https://img.shields.io/badge/pruebas-80%20OK-brightgreen" alt="Pruebas: 80 OK">
+  <img src="https://img.shields.io/badge/estado-Fase%204%20%C2%B7%20benchmark-orange" alt="Estado: Fase 4, benchmark">
+  <img src="https://img.shields.io/badge/pruebas-93%20OK-brightgreen" alt="Pruebas: 93 OK">
   <img src="https://img.shields.io/badge/idiomas-espa%C3%B1ol%20%C2%B7%20English-red" alt="Idiomas: español e inglés">
 </p>
 
@@ -52,9 +52,9 @@ Optimus Prime ejecuta un encargo de red team como lo haría un equipo profesiona
 
 Multilingüe desde el inicio: español latinoamericano por defecto e inglés disponible en la portada y en la CLI (`--lang en` o `OPTIMUS_LANG=en`). Descripciones traducidas; comandos y código en inglés. Ver [`docs/i18n.md`](docs/i18n.md).
 
-## Estado actual: Fase 3 (modelos por niveles con tope de gasto)
+## Estado actual: Fase 4 (benchmark honesto A/B/C)
 
-La Fase 0 construyó la base segura, la Fase 1 el sandbox Kali (desplegado en Contabo con egress solo al contrato, verificado: objetivo 200, internet bloqueado), la Fase 2 el orquestador y la **Fase 3 añade el cerebro por niveles**: DeepSeek Flash (`eco`) para recon/web, DeepSeek V4 Pro (`pro`) para planificación/reporte y Ollama local gratis de respaldo, con **tope duro de gasto por encargo**, degradación automática y contexto acotado. La clave va solo en la variable de entorno `DEEPSEEK_API_KEY`.
+La Fase 0 construyó la base segura, la Fase 1 el sandbox Kali (desplegado en Contabo con egress solo al contrato, verificado: objetivo 200, internet bloqueado), la Fase 2 el orquestador y la Fase 3 añadió el cerebro por niveles: DeepSeek Flash (`eco`) para recon/web, DeepSeek V4 Pro (`pro`) para planificación/reporte y Ollama local gratis de respaldo, con **tope duro de gasto por encargo**, degradación automática y contexto acotado. La clave va solo en la variable de entorno `DEEPSEEK_API_KEY`. La **Fase 4 añade el benchmark honesto**: manifiesto de clases OWASP, importadores ARTEX/Optimus, puntuación con cobertura, evidencia, costo por hallazgo e índice transparente, y comparación A/B/C que dice «sin datos» cuando faltan corridas.
 
 - ✅ Contrato de alcance en JSON con validación estricta (objetivos IP/CIDR/dominio, ventana temporal, acciones permitidas y prohibidas, límites de ritmo).
 - ✅ Puerta de seguridad que deniega cualquier objetivo o acción fuera del contrato, con parada global.
@@ -63,7 +63,8 @@ La Fase 0 construyó la base segura, la Fase 1 el sandbox Kali (desplegado en Co
 - ✅ Sandbox Kali mínimo (2 GB, sin root, sin puertos publicados) con egress solo al contrato y sesiones tmux persistentes. Ver [`docs/fase-1-sandbox.md`](docs/fase-1-sandbox.md).
 - ✅ Orquestador con plan por fases, estado SQLite (encargos, objetivos, tareas, hallazgos, eventos), puerta en cada acción, parada global y reanudación. Especialistas recon (parser nmap XML, inventario solo en alcance), web (hallazgos con severidad/CWE) y reporte (`informe.md` en español). Ver [`docs/fase-2-orquestador.md`](docs/fase-2-orquestador.md).
 - ✅ Modelos por niveles con presupuesto duro, degradación eco/pro/local y ejecutor LLM cuyas acciones pasan por la puerta. Ver [`docs/fase-3-modelos.md`](docs/fase-3-modelos.md).
-- ✅ **80 pruebas automatizadas, todas pasando.**
+- ✅ Benchmark A/B/C con manifiesto Juice Shop y línea base real ARTEX + DeepSeek documentada. Ver [`docs/fase-4-benchmark.md`](docs/fase-4-benchmark.md).
+- ✅ **93 pruebas automatizadas, todas pasando.**
 
 Las fases siguientes están en el [`docs/roadmap.md`](docs/roadmap.md).
 
@@ -138,17 +139,15 @@ Detalle en [`docs/flujo-cliente.md`](docs/flujo-cliente.md).
 
 ## Benchmark
 
-**Todavía no hay cifras, y no se inventan.**
-
-El plan es un benchmark A/B/C honesto en laboratorio propio, con el mismo blanco y el mismo modelo:
+Benchmark A/B/C honesto en laboratorio propio, mismo blanco y contrato. Línea base real medida (diciembre de 2026); el resto, «sin datos» hasta que exista la corrida:
 
 | Herramienta | Blanco | Resultado |
 |---|---|---|
-| ARTEX (fork de Enmanuel) | Juice Shop / DVWA / WebGoat | Pendiente |
-| Optimus Prime | Juice Shop / DVWA / WebGoat | Pendiente (Fase 2 en adelante) |
-| Decepticon (fork de referencia) | Juice Shop / DVWA / WebGoat | Pendiente |
+| ARTEX + DeepSeek | Juice Shop | 33 hallazgos (5 críticas), cobertura ponderada 96.4%, 32/33 con evidencia, ~US$1.43, índice 91.2 |
+| Optimus Prime | Juice Shop | Sin datos: primera corrida comparable pendiente |
+| Decepticon (fork de referencia) | Juice Shop | Sin datos: corrida pendiente |
 
-Cuando existan números medidos por nosotros, se publicarán aquí con su metodología. Hasta entonces, cualquier porcentaje sería publicidad, no ingeniería.
+Metodología e índice en [`docs/fase-4-benchmark.md`](docs/fase-4-benchmark.md).
 
 ## Hoja de ruta
 
@@ -157,15 +156,15 @@ Cuando existan números medidos por nosotros, se publicarán aquí con su metodo
 | 0 | Fundación segura: contrato, puerta, evidencia, CLI | ✅ Hecha |
 | 1 | Sandbox Kali y laboratorio aislado en Contabo | ✅ Preparada localmente; despliegue pendiente |
 | 2 | Orquestador y agentes por fase | ✅ Hecha |
-| 3 | Modelos por niveles y tope de gasto | ✅ Hecha (80 pruebas OK) |
-| 4 | Grafo de conocimiento y reporte | Pendiente |
+| 3 | Modelos por niveles y tope de gasto | ✅ Hecha |
+| 4 | Benchmark honesto A/B/C | ✅ Hecha (93 pruebas OK) |
 | 5 | MCP para Claude Code y Codex | Pendiente |
-| 6 | Calidad medible: benchmark de laboratorio | Pendiente |
+| 6 | Grafo de conocimiento y calidad medible | Pendiente |
 | 7 | Defensa verificable: atacar → defender → verificar | Pendiente |
 
 Detalle en [`docs/roadmap.md`](docs/roadmap.md).
 
-## Instalación y uso (Fase 3)
+## Instalación y uso (Fase 4)
 
 Requisitos: Python 3.11 o superior. Sin dependencias externas en esta fase.
 
@@ -202,6 +201,8 @@ python -m unittest discover -s tests -v
 - [`docs/flujo-cliente.md`](docs/flujo-cliente.md) — cómo se usa en un encargo real contratado, y cómo se complementa con ARTEX.
 - [`docs/fase-1-sandbox.md`](docs/fase-1-sandbox.md) — sandbox Kali, egress por contrato y sesiones tmux.
 - [`docs/fase-2-orquestador.md`](docs/fase-2-orquestador.md) — orquestador, estado SQLite y especialistas recon/web/reporte.
+- [`docs/fase-3-modelos.md`](docs/fase-3-modelos.md) — modelos por niveles y tope duro de gasto.
+- [`docs/fase-4-benchmark.md`](docs/fase-4-benchmark.md) — benchmark honesto A/B/C y línea base ARTEX.
 - [`docs/roadmap.md`](docs/roadmap.md) — fases del proyecto.
 - [`docs/evaluacion-decepticon-y-plan.md`](docs/evaluacion-decepticon-y-plan.md) — evaluación de referencia y plan por fases con costos.
 
