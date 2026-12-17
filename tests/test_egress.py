@@ -1,4 +1,6 @@
+import subprocess
 import unittest
+from pathlib import Path
 
 from optimus.contrato import validar_contrato
 from optimus.egress import generar_plan, render_iptables, render_nftables
@@ -53,6 +55,49 @@ class TestEgress(unittest.TestCase):
     def test_sin_puertos_todo_el_destino(self):
         plan = generar_plan(contrato([{"tipo": "ip", "valor": "192.0.2.5"}]))
         self.assertIn("-d 192.0.2.5 -j ACCEPT", render_iptables(plan))
+
+
+RAIZ = Path(__file__).resolve().parent.parent
+
+
+class TestEgressSoloSandbox(unittest.TestCase):
+    """El egress se aplica dentro del sandbox, nunca en el host."""
+
+    def test_render_advierte_no_aplicar_en_host(self):
+        plan = generar_plan(contrato([{"tipo": "ip", "valor": "10.77.0.1",
+                                       "puertos": [3000]}]))
+        script = render_iptables(plan)
+        self.assertIn("SOLO dentro del contenedor sandbox", script)
+        self.assertIn("TODO el servidor", script)
+        # La cadena va a OUTPUT del namespace donde se aplique: por eso
+        # el ámbito correcto es el contenedor, no el host.
+        self.assertIn("-A OUTPUT -j OPTIMUS-EGRESS", script)
+
+    def test_compose_net_admin_con_cap_drop_all(self):
+        compose = (RAIZ / "docker-compose.sandbox.yml").read_text()
+        self.assertIn("cap_drop:", compose)
+        self.assertIn("- ALL", compose)
+        self.assertIn("cap_add:", compose)
+        self.assertIn("- NET_ADMIN", compose)
+        self.assertIn("no-new-privileges:true", compose)
+
+    def test_script_sandbox_simulacion_por_defecto_y_docker_exec(self):
+        script = RAIZ / "sandbox" / "aplicar-egress-sandbox.sh"
+        texto = script.read_text()
+        self.assertIn("python3 -m optimus egress", texto)
+        self.assertIn('docker cp "$REGLAS" "$CONTENEDOR:', texto)
+        self.assertIn('docker exec -u root "$CONTENEDOR"', texto)
+        self.assertIn("Simulación (nada se aplica", texto)
+        self.assertIn("--aplicar", texto)
+        subprocess.run(["bash", "-n", str(script)], check=True)
+
+    def test_script_host_advierte_y_exige_confirmacion(self):
+        script = RAIZ / "sandbox" / "aplicar-egress.sh"
+        texto = script.read_text()
+        self.assertIn("limita la salida de TODO", texto)
+        self.assertIn("aplicar-egress-sandbox.sh", texto)
+        self.assertIn("OPTIMUS_EGRESS_CONFIRMO_AMBITO", texto)
+        subprocess.run(["bash", "-n", str(script)], check=True)
 
 
 if __name__ == "__main__":
