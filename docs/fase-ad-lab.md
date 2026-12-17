@@ -1,6 +1,6 @@
 # Fase AD-Lab — Active Directory real reproducible
 
-Sobre `e575c3f` (W5: ocho grafos + login robot). Versión **0.17.2**.
+Sobre `e575c3f` (W5: ocho grafos + login robot). Versión **0.17.3**.
 Cierra también el cosmético W5 en README/versión.
 
 ## Qué es
@@ -112,3 +112,17 @@ optimus-abrir  # Red interna / AD y Activos/Grafo
 ## AD-Lab.1 — rutas de secretos
 
 Los scripts resuelven rutas absolutas desde su propia ubicación y funcionan desde la raíz o `lab/ad`. Los secretos canónicos viven en `lab/ad/.lab-secrets/`; si existían en `.lab-secrets/` en la raíz se migran sin sobrescribir. Detener es idempotente aunque no existan contenedor ni red, y la corrida falla indicando `levantar.sh` si el laboratorio no está levantado.
+
+## AD-Lab.3 — huérfanos tras fallo de red
+
+Un intento anterior podía dejar `optimus-sandbox` creado pero sin
+conectar a `optimus-ad-lab-net`; el siguiente `levantar.sh` fallaba con
+«not connected to network» y `detener.sh` decía que no había nada.
+Ahora levantar hace limpieza previa acotada y recrea con
+`--force-recreate --remove-orphans`; detener para el laboratorio,
+retira huérfanos desconectados y la red vacía sin tocar un sandbox
+ajeno al AD (sin secretos AD montados ni conexión a la red del lab);
+reset confirmado retira contenedores, red y solo los volúmenes AD.
+Fuera del reset no se borran volúmenes ni secretos, y nunca se toca
+`optimus-trabajo`. Si la red tuviera un contenedor ajeno, no se toca
+y el script falla con mensaje claro.

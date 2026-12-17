@@ -6,10 +6,8 @@ if [ "${1:-}" != "--confirmar" ]; then
   exit 2
 fi
 optimus_ad_migrar_secretos
-if docker container inspect optimus-ad-dc >/dev/null 2>&1 || docker network inspect optimus-ad-lab-net >/dev/null 2>&1; then
-  optimus_ad_compose down --volumes --remove-orphans
-else
-  echo "AD Lab no estaba levantado; reset continúa sin red que borrar."
-fi
+# Limpieza acotada y tolerante a huérfanos: contenedores del lab, su
+# red y solo los volúmenes AD (nunca optimus-trabajo).
+optimus_ad_limpiar_reset
 bash lab/ad/scripts/generar-secretos.sh --forzar
 bash lab/ad/scripts/levantar.sh

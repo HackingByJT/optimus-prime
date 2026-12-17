@@ -145,7 +145,7 @@ class TestADLab(unittest.TestCase):
         self.assertEqual(resultado["cobertura_pct"], 100.0)
 
     def test_version_y_readme_w5_ad_lab(self):
-        self.assertEqual(__version__, "0.17.2")
+        self.assertEqual(__version__, "0.17.3")
         self.assertIn("Fase AD-Lab", leer("README.md"))
         self.assertIn("AD-Lab", leer("README.en.md"))
         self.assertIn("ocho", leer("README.md").lower())
@@ -185,6 +185,171 @@ class TestADLab1Rutas(unittest.TestCase):
             self.assertEqual(d.returncode, 0, d.stderr); self.assertIn("ya estaba detenido", d.stdout)
             c = subprocess.run(["bash", "lab/ad/scripts/corrida.sh"], cwd=RAIZ, env=env, capture_output=True, text=True)
             self.assertNotEqual(c.returncode, 0); self.assertIn("levantar.sh", c.stderr)
+
+
+FAKE_DOCKER = """#!/usr/bin/env python3
+import os, sys
+from pathlib import Path
+estado = Path(os.environ["FAKE_STATE"])
+(estado / "log").open("a").write(" ".join(sys.argv[1:]) + "\\n")
+args = sys.argv[1:]
+def cont(nombre): return estado / "containers" / nombre
+if args[:2] == ["container", "inspect"]:
+    nombre = args[-1]
+    if not cont(nombre).exists(): sys.exit(1)
+    fmt = args[args.index("-f") + 1] if "-f" in args else ""
+    if "Networks" in fmt: print((estado / "containers" / (nombre + ".networks")).read_text())
+    elif "Mounts" in fmt: print((estado / "containers" / (nombre + ".mounts")).read_text())
+    else: print("{}")
+elif args[:2] == ["network", "inspect"]:
+    red = estado / "network"
+    if not red.exists(): sys.exit(1)
+    subnet, adjuntos = red.read_text().split("|", 1)
+    fmt = args[args.index("-f") + 1] if "-f" in args else ""
+    if "Subnet" in fmt: print(subnet)
+    elif "Containers" in fmt: print(adjuntos)
+    else: print("{}")
+elif args[0] == "stop":
+    if not cont(args[-1]).exists(): sys.exit(1)
+elif args[0] == "rm":
+    nombre = args[-1]
+    if not cont(nombre).exists(): sys.exit(1)
+    for sufijo in ("", ".networks", ".mounts"):
+        f = estado / "containers" / (nombre + sufijo)
+        if f.exists(): f.unlink()
+elif args[:2] == ["network", "rm"]:
+    red = estado / "network"
+    if not red.exists(): sys.exit(1)
+    if red.read_text().split("|", 1)[1].strip(): sys.exit(1)
+    red.unlink()
+elif args[:2] == ["volume", "inspect"]:
+    sys.exit(0 if (estado / "volumes" / args[-1]).exists() else 1)
+elif args[:2] == ["volume", "rm"]:
+    f = estado / "volumes" / args[-1]
+    if not f.exists(): sys.exit(1)
+    f.unlink()
+else:
+    sys.exit(1)
+"""
+
+
+class TestADLab3Huerfanos(unittest.TestCase):
+    """AD-Lab.3: sandbox huérfano desconectado tras fallo de red."""
+
+    def _entorno(self, tmp, contenedores=None, red=None, volumenes=()):
+        estado = Path(tmp) / "estado"
+        (estado / "containers").mkdir(parents=True)
+        (estado / "volumes").mkdir()
+        (estado / "log").write_text("")
+        for nombre, (redes, montajes) in (contenedores or {}).items():
+            (estado / "containers" / nombre).write_text("x")
+            (estado / "containers" / (nombre + ".networks")).write_text(redes)
+            (estado / "containers" / (nombre + ".mounts")).write_text(montajes)
+        if red is not None:
+            (estado / "network").write_text(red)
+        for volumen in volumenes:
+            (estado / "volumes" / volumen).write_text("x")
+        fake = Path(tmp) / "docker"
+        fake.write_text(FAKE_DOCKER); fake.chmod(0o755)
+        env = dict(os.environ, PATH=f"{tmp}:{os.environ['PATH']}",
+                   FAKE_STATE=str(estado))
+        return estado, env
+
+    def _correr(self, env, funcion):
+        return subprocess.run(
+            ["bash", "-c", f"source lab/ad/scripts/comun.sh; {funcion}"],
+            cwd=RAIZ, env=env, capture_output=True, text=True)
+
+    def test_limpiar_huerfano_desconectado_y_red_vacia(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            estado, env = self._entorno(
+                tmp,
+                {"optimus-sandbox": ('{"optimus-sandbox-net":{}}',
+                                     '[{"Destination":"/run/secrets/optimus-ldap-password"}]')},
+                red="10.77.10.0/28|")
+            r = self._correr(env, "optimus_ad_limpiar_huerfanos")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertFalse((estado / "containers/optimus-sandbox").exists())
+            self.assertFalse((estado / "network").exists())
+            self.assertNotIn("volume", (estado / "log").read_text())
+
+    def test_detener_retira_huerfano_del_lab(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            estado, env = self._entorno(
+                tmp,
+                {"optimus-sandbox": ('{"optimus-sandbox-net":{}}',
+                                     '[{"Destination":"/run/secrets/optimus-ldap-password"}]')})
+            r = subprocess.run(["bash", "lab/ad/scripts/detener.sh"], cwd=RAIZ,
+                               env=env, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("huérfano optimus-sandbox", r.stdout)
+            self.assertFalse((estado / "containers/optimus-sandbox").exists())
+
+    def test_detener_no_toca_sandbox_ajeno(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            estado, env = self._entorno(
+                tmp,
+                {"optimus-sandbox": ('{"optimus-sandbox-net":{}}',
+                                     '[{"Destination":"/trabajo"}]')})
+            r = subprocess.run(["bash", "lab/ad/scripts/detener.sh"], cwd=RAIZ,
+                               env=env, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("ya estaba detenido", r.stdout)
+            self.assertTrue((estado / "containers/optimus-sandbox").exists())
+            log = (estado / "log").read_text()
+            self.assertNotIn("stop", log); self.assertNotIn("rm -f", log)
+
+    def test_red_subred_vieja_se_retira_con_sus_contenedores(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            estado, env = self._entorno(
+                tmp,
+                {"optimus-ad-dc": ('{"optimus-ad-lab-net":{}}', "[]")},
+                red="10.77.10.0/29|")
+            r = self._correr(env, "optimus_ad_limpiar_huerfanos")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertFalse((estado / "containers/optimus-ad-dc").exists())
+            self.assertFalse((estado / "network").exists())
+
+    def test_red_con_ajeno_no_se_toca(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            estado, env = self._entorno(tmp, red="10.77.10.0/29|otro-contenedor ")
+            r = self._correr(env, "optimus_ad_limpiar_huerfanos")
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("contenedor ajeno", r.stderr)
+            self.assertTrue((estado / "network").exists())
+            self.assertNotIn("network rm", (estado / "log").read_text())
+
+    def test_reset_solo_volumenes_ad(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            estado, env = self._entorno(
+                tmp,
+                {"optimus-ad-dc": ('{"optimus-ad-lab-net":{}}', "[]"),
+                 "optimus-sandbox": ('{"optimus-ad-lab-net":{}}', "[]")},
+                red="10.77.10.0/28|optimus-ad-dc optimus-sandbox ",
+                volumenes=("optimus-ad-lab-data", "optimus-ad-lab-etc",
+                           "optimus-ad-lab-share", "optimus-trabajo"))
+            # El fake no vacía adjuntos al borrar contenedores: simular
+            # que Docker ya los desconectó antes de quitar la red.
+            r = self._correr(env, "optimus_ad_limpiar_reset")
+            if r.returncode != 0:
+                (estado / "network").write_text("10.77.10.0/28|")
+                r = self._correr(env, "optimus_ad_limpiar_reset")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            for volumen in ("optimus-ad-lab-data", "optimus-ad-lab-etc",
+                            "optimus-ad-lab-share"):
+                self.assertFalse((estado / "volumes" / volumen).exists())
+            self.assertTrue((estado / "volumes/optimus-trabajo").exists())
+            self.assertNotIn("optimus-trabajo", (estado / "log").read_text())
+
+    def test_levantar_recrea_y_reset_sin_down_volumes(self):
+        levantar = leer("lab/ad/scripts/levantar.sh")
+        self.assertIn("optimus_ad_limpiar_huerfanos", levantar)
+        self.assertIn("--force-recreate --remove-orphans", levantar)
+        self.assertLess(levantar.index("optimus_ad_limpiar_huerfanos"),
+                        levantar.index("optimus_ad_compose up"))
+        reset = leer("lab/ad/scripts/reset.sh")
+        self.assertIn("optimus_ad_limpiar_reset", reset)
+        self.assertNotIn("down --volumes", reset)
 
 if __name__ == "__main__":
     unittest.main()
