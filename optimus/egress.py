@@ -13,6 +13,9 @@ del servidor y limitaría la salida de todo el VPS: no hacerlo.
 from __future__ import annotations
 
 import ipaddress
+import os
+import time
+from pathlib import Path
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -146,6 +149,86 @@ def _resolver_sistema(dominio: str) -> list[str]:
         return []
 
 
+def _ruta_compose_sandbox() -> Path | None:
+    candidatos = []
+    if os.environ.get("OPTIMUS_DIR"):
+        candidatos.append(Path(os.environ["OPTIMUS_DIR"]))
+    candidatos += [Path.cwd(), *Path.cwd().parents,
+                   Path(__file__).resolve().parent.parent]
+    for base in candidatos:
+        ruta = base / "docker-compose.sandbox.yml"
+        if ruta.is_file():
+            return ruta
+    return None
+
+
+def asegurar_sandbox(contenedor: str = "optimus-sandbox", proceso=None,
+                     compose: str | Path | None = None,
+                     intentos: int = 60, dormir=time.sleep) -> dict:
+    """Levanta el sandbox si está detenido y espera a que responda.
+
+    Argv fijos de Docker/Compose, sin shell libre. Salud = contenedor
+    Running, healthcheck no unhealthy (si existe) y `docker exec
+    --user operador <contenedor> true` OK, para cubrir entrypoints
+    que aún copian secretos/bajan privilegios. Lanza EgressError si
+    no arranca: quien llama aborta antes de gastar modelo.
+    """
+    if proceso is None:
+        from .ejecutor_sandbox import _proceso_docker
+        proceso = _proceso_docker
+
+    def correr(argv, timeout=30.0):
+        try:
+            return proceso(argv, timeout, stdin=None)
+        except TypeError:
+            return proceso(argv, timeout)
+
+    def estado():
+        codigo, salida = correr(
+            ["docker", "inspect", "-f",
+             "{{.State.Running}} {{if .State.Health}}"
+             "{{.State.Health.Status}}{{else}}sin-healthcheck{{end}}",
+             contenedor])
+        partes = salida.strip().split()
+        return codigo, (partes[0] == "true" if partes else False), \
+            (partes[1] if len(partes) > 1 else ""), salida
+
+    codigo, corriendo, salud, salida = estado()
+    arrancado = False
+    if not corriendo:
+        ruta = Path(compose) if compose else _ruta_compose_sandbox()
+        if ruta is None:
+            raise EgressError(
+                f"el contenedor {contenedor} no está corriendo y no "
+                "encuentro docker-compose.sandbox.yml para levantarlo")
+        codigo, salida = correr(
+            ["docker", "compose", "-f", str(ruta), "up", "-d",
+             "sandbox"], timeout=900.0)
+        if codigo != 0:
+            raise EgressError(
+                f"no pude levantar el sandbox {contenedor} "
+                f"(código {codigo}): {salida.strip()[-300:]}")
+        arrancado = True
+    ultimo = ""
+    for intento in range(max(1, intentos)):
+        codigo, corriendo, salud, salida = estado()
+        ultimo = salida.strip()
+        if corriendo and salud != "unhealthy":
+            codigo_exec, salida_exec = correr(
+                ["docker", "exec", "--user", "operador", contenedor,
+                 "true"])
+            if codigo_exec == 0:
+                return {"contenedor": contenedor, "corriendo": True,
+                        "salud": salud or "sin-healthcheck",
+                        "arrancado_automaticamente": arrancado}
+            ultimo = salida_exec.strip()
+        if intento + 1 < intentos:
+            dormir(1.0)
+    raise EgressError(
+        f"el sandbox {contenedor} no quedó sano a tiempo "
+        f"({ultimo[:200] or 'sin respuesta de Docker'})")
+
+
 def aplicar_egress_sandbox(contrato: ContratoAlcance,
                            contenedor: str = "optimus-sandbox",
                            proceso=None,
@@ -179,14 +262,7 @@ def aplicar_egress_sandbox(contrato: ContratoAlcance,
         except TypeError:
             return proceso(argv, 30.0)
 
-    codigo, salida = correr(
-        ["docker", "inspect", "-f", "{{.State.Running}}", contenedor])
-    if codigo != 0 or salida.strip() != "true":
-        raise EgressError(
-            f"el contenedor {contenedor} no está corriendo "
-            f"({salida.strip()[:200] or 'sin respuesta de Docker'}); "
-            "levántalo con docker compose -f "
-            "docker-compose.sandbox.yml up -d")
+    sandbox = asegurar_sandbox(contenedor, proceso=proceso)
     script = render_iptables(plan)
     codigo, salida = correr(
         ["docker", "exec", "-i", "-u", "root", contenedor,
@@ -215,6 +291,7 @@ def aplicar_egress_sandbox(contrato: ContratoAlcance,
             "verificación de egress falló: destinos del contrato "
             f"ausentes en la cadena: {', '.join(faltan)}")
     return {"estado": "aplicado", "contenedor": contenedor,
+            "sandbox": sandbox,
             "reglas": len(plan.reglas),
             "destinos": [r.destino for r in plan.reglas],
             "verificado": True}

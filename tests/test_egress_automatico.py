@@ -15,7 +15,8 @@ from pathlib import Path
 
 from optimus.contrato import validar_contrato
 from optimus.corrida import Corrida
-from optimus.egress import EgressError, aplicar_egress_sandbox
+from optimus.egress import (EgressError, aplicar_egress_sandbox,
+                             asegurar_sandbox)
 from optimus.ejecutor_sandbox import EjecutorSandbox
 from optimus.estado import Estado
 from optimus.modelos import ClienteModelo
@@ -59,11 +60,52 @@ class TestAplicarEgressSandbox(unittest.TestCase):
         self.assertIn(_contrato().objetivos[0].valor, aplicar)
         self.assertIn("-j DROP", aplicar)
 
-    def test_contenedor_caido_lanza(self):
-        with self.assertRaisesRegex(EgressError, "no está corriendo"):
-            aplicar_egress_sandbox(
-                _contrato(),
-                proceso=_proceso_docker_falso([], corriendo=False))
+    def test_contenedor_caido_se_levanta_solo(self):
+        llamadas = []
+        estado = {"corriendo": False}
+
+        def proceso(argv, timeout, stdin=None):
+            llamadas.append(argv)
+            if argv[1] == "inspect":
+                return 0, ("true sin-healthcheck\n" if estado["corriendo"]
+                           else "false sin-healthcheck\n")
+            if argv[1] == "compose":
+                estado["corriendo"] = True
+                return 0, "Started"
+            if argv[-1] == "true":
+                return 0, ""
+            return _proceso_docker_falso([])(argv, timeout, stdin)
+
+        resultado = aplicar_egress_sandbox(_contrato(), proceso=proceso)
+        self.assertTrue(resultado["sandbox"]
+                        ["arrancado_automaticamente"])
+        compose = next(a for a in llamadas if a[1] == "compose")
+        self.assertEqual(compose[-3:], ["up", "-d", "sandbox"])
+        # Compose va antes de aplicar el egress.
+        self.assertLess(llamadas.index(compose),
+                        next(i for i, a in enumerate(llamadas)
+                             if "--aplicar" in a))
+
+    def test_sandbox_que_no_arranca_aborta(self):
+        def proceso(argv, timeout, stdin=None):
+            if argv[1] == "inspect":
+                return 0, "false sin-healthcheck\n"
+            if argv[1] == "compose":
+                return 1, "docker caído de prueba"
+            return 0, "ok"
+
+        with self.assertRaisesRegex(EgressError, "no pude levantar"):
+            asegurar_sandbox(proceso=proceso, dormir=lambda s: None)
+
+    def test_sandbox_sin_salud_aborta(self):
+        def proceso(argv, timeout, stdin=None):
+            if argv[1] == "inspect":
+                return 0, "true unhealthy\n"
+            return 0, "ok"
+
+        with self.assertRaisesRegex(EgressError, "no quedó sano"):
+            asegurar_sandbox(proceso=proceso, intentos=2,
+                             dormir=lambda s: None)
 
     def test_sin_drop_la_verificacion_falla(self):
         with self.assertRaisesRegex(EgressError, "DROP"):

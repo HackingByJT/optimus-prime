@@ -197,6 +197,26 @@ if [ -z "${DEEPSEEK_API_KEY:-}" ]; then
   export DEEPSEEK_API_KEY
 fi
 
+# Sandbox listo sin terminal extra: si está detenido, Compose lo
+# levanta y esperamos a que responda como operador. Si Docker falta
+# o falla, el panel abre igual (simulación) y la corrida real lo
+# reintentará y abortará sin gasto si sigue caído.
+if command -v docker >/dev/null 2>&1 && [ -f "$DIR/docker-compose.sandbox.yml" ]; then
+  printf 'Comprobando el sandbox (optimus-sandbox)…\n'
+  if docker compose -f "$DIR/docker-compose.sandbox.yml" up -d sandbox >/dev/null 2>&1; then
+    for _ in $(seq 1 60); do
+      if [ "$(docker inspect -f '{{.State.Running}}' optimus-sandbox 2>/dev/null)" = "true" ] && \
+         docker exec --user operador optimus-sandbox true >/dev/null 2>&1; then
+        printf 'Sandbox listo.\n'
+        break
+      fi
+      sleep 1
+    done
+  else
+    printf 'Aviso: no pude levantar el sandbox; la corrida real lo reintentará.\n' >&2
+  fi
+fi
+
 cat <<EOF
 Arrancando Optimus Prime en http://127.0.0.1:$PUERTO (solo localhost).
 En tu PC abre los túneles con optimus-tuneles.ps1 y entra a http://localhost:$PUERTO
