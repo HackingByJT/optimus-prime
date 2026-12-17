@@ -357,7 +357,13 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   estabilidad en levantar y diagnóstico persistente redactado
   (`lab/ad/resultados/diagnostico-ad.log`) al fallar y antes de
   detener/reset; el DC ya no puede dar OK y salir en silencio.
-- 402 pruebas automatizadas en verde. Detalle en
+- AD-Lab.7: semilla instrumentada por pasos (`[semilla]` en stderr,
+  sin claves), UAC por LDAP autenticado en vez de modificar
+  `sam.ldb` en directo con python-ldb mientras Samba corre (causa
+  probable del "Aborted (core dumped)" en los 5 intentos), GPO con
+  espera de SYSVOL, reintentos acotados y enlace verificado, y
+  verificación de estado tras cada paso.
+- 404 pruebas automatizadas en verde. Detalle en
   [`fase-ad-lab.md`](fase-ad-lab.md).
 
 ## Fase W6 — Diseño S+ del panel ✅ (actual)

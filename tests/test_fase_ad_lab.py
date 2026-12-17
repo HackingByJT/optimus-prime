@@ -82,6 +82,38 @@ class TestADLab(unittest.TestCase):
         self.assertIn("server min protocol = NT1", entrada)
         self.assertIn("guest ok = yes", entrada)
 
+    def test_semilla_instrumentada_sin_sam_ldb_directo(self):
+        # Regresión AD-Lab.7: en el VPS la semilla abortaba con
+        # "Aborted (core dumped)" en los 5 intentos sin decir el paso.
+        # Cada paso lleva etiqueta [semilla] en stderr, sin set -x ni
+        # claves impresas, y el UAC se aplica por LDAP autenticado en
+        # vez de modificar sam.ldb en directo con python-ldb mientras
+        # Samba corre (causa probable del abort).
+        semilla = leer("lab/ad/scripts/semilla.sh")
+        for texto in ("[semilla]", "paso \"usuario-crear",
+                      "paso \"uac-ldap", "paso \"gpo-crear",
+                      "ldapmodify", "ldapsearch", "PWFILE",
+                      "chmod 600", "gpo-esperar-sysvol",
+                      "gpo-verificar-enlace"):
+            self.assertIn(texto, semilla)
+        self.assertNotIn("import ldb", semilla)
+        self.assertNotIn('Ldb(url=', semilla)
+        self.assertNotIn("set -x", semilla.replace("sin set -x", ""))
+        # La clave de administrador va en archivo 600 (-y), no en argv.
+        self.assertIn('-y "$PWFILE"', semilla)
+        self.assertNotIn('-w "$OPTIMUS_AD_ADMIN_PASSWORD"', semilla)
+
+    def test_semilla_verifica_estado_tras_cada_paso(self):
+        # AD-Lab.7: nada de || true sin comprobar; OU, usuarios,
+        # grupos, miembros, equipos, SPN, delegaciones, UAC y GPO se
+        # verifican por LDAP/samba-tool tras crearlos.
+        semilla = leer("lab/ad/scripts/semilla.sh")
+        for texto in ("existe_dn", "group listmembers",
+                      "computer list", "spn list",
+                      "msDS-AllowedToDelegateTo", "atributo_entero",
+                      "gpo getlink", "ERROR paso="):
+            self.assertIn(texto, semilla)
+
     def test_dockerfile_paquetes_provision_gpo_sysvol(self):
         # Regresión AD-Lab.4: con --no-install-recommends faltaba
         # samba-ad-provision (esquema AD_DS_*.ldf) y el provision del

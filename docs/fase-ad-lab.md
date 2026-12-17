@@ -183,3 +183,26 @@ del OK. Además, estado/exit/OOM/logs quedan redactados en
 `lab/ad/resultados/diagnostico-ad.log`: se captura al fallar
 levantar/verificar/corrida y antes de detener/reset, y la corrida
 imprime la cola con la causa en vez de un «no está levantado» pelado.
+
+## AD-Lab.7 — semilla instrumentada y UAC por LDAP
+
+En el VPS la semilla abortó con `Aborted (core dumped)` en los 5
+intentos sin decir en qué comando: varios pasos tragaban stderr con
+`>/dev/null 2>&1 || true` y ninguno llevaba etiqueta.
+
+- Cada paso de `semilla.sh` anuncia `[semilla] <paso> <objeto>` en
+  stderr y los errores nombran `paso=` y `objeto=`, sin `set -x` y sin
+  imprimir claves (la de administrador va en archivo temporal 600
+  para `ldapsearch`/`ldapmodify -y`, nunca en argv).
+- El `userAccountControl` ya no se modifica abriendo
+  `/var/lib/samba/private/sam.ldb` en directo con python-ldb mientras
+  Samba corre —causa probable del abort por bloqueo/módulos LDB
+  contra el proceso vivo—: se lee y se escribe por LDAP autenticado
+  (`ldapsearch`/`ldapmodify` contra `ldap://127.0.0.1`) y se relee
+  para verificar los bits.
+- OU, usuarios, grupos, miembros, equipos, SPN y delegaciones se
+  verifican tras crearlos (LDAP o `samba-tool`), en vez de `|| true`
+  sin comprobar.
+- La GPO espera a que SYSVOL responda (`gpo listall`, reintentos
+  acotados), crea con reintentos y verifica el enlace con
+  `gpo getlink`.
