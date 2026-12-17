@@ -89,13 +89,20 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
 - Paquete de defensa por hallazgo: prioridad de corrección P1–P4 y regla de detección sugerida estilo Sigma/WAF en texto propio, con verificación atacar → defender → verificar en el laboratorio.
 - 202 pruebas automatizadas en verde. Detalle en [`fase-8-cobertura-grafo-defensa.md`](fase-8-cobertura-grafo-defensa.md). La cobertura real de la Fase 8 aún no está medida: lo dirá el benchmark de su corrida contra el 91.2 de ARTEX.
 
-## Fase 9 — Interfaz web profesional ✅ (actual)
+## Fase 9 — Interfaz web profesional ✅
 
 - Rediseño completo del panel tras compararlo con ARTEX: barra lateral (Resumen, Encargos, Hallazgos, Activos/Grafo, Benchmark, Modelos, Evidencia, WiFi, Ajustes), cabecera con buscador y estado del sistema, diseño propio oscuro premium responsive sin copiar código ni marca.
 - Resumen con KPI (encargos activos, hallazgos por severidad, nodos del grafo, gasto/tope, costo por hallazgo), gráficas SVG propias por severidad y clase, benchmark 91.2 vs última corrida, feed de actividad y estado del sistema.
 - Hallazgos filtrables por severidad/clase/encargo/texto con evidencia, forma de ataque, corrección y defensa P1–P4; grafo visual SVG por tipo de nodo con tablas; benchmark con historial por encargo; modelos con uso acumulado real; evidencia con feed y denegaciones; WiFi autorizado y ajustes.
 - Seguridad intacta: solo 127.0.0.1, token en consola, cookie HttpOnly SameSite=Strict, CSRF, CSP sin recursos externos. Selector es/en.
-- 215 pruebas automatizadas en verde. Detalle en [`fase-9-web-profesional.md`](fase-9-web-profesional.md). Es presentación: la corrida de Fase 8 sigue por medir contra el 91.2.
+- 215 pruebas automatizadas en verde. Detalle en [`fase-9-web-profesional.md`](fase-9-web-profesional.md). Corrida Fase 8 medida después: índice 74.4, 30 hallazgos, cobertura 66.7 %.
+
+## Fase 10 — Cuatro clases que faltaban y grafo web profesional ✅ (actual)
+
+- Cadena de laboratorio en la primera iteración web: registro de cuenta propia `.invalid` → login (token solo en memoria, redactado antes de persistir o ir al modelo) → captcha de la propia API → XSS almacenado en reseñas/feedback con marcador inocuo, SSRF autenticado al loopback del propio blanco con control inexistente; sin sesión, NoSQL diferencial en track-order, open redirect a marcador `.invalid` y JS del blanco para DOM XSS. Todo por la puerta y la lista blanca; sin exfiltración, robo de sesión ni DoS.
+- Detectores deterministas para las cuatro clases con control negativo (limpio/error/0 modificados/interno no disparan), forma de ataque y defensa P1–P4.
+- Grafo web rediseñado: red SVG con formas/colores por tipo, aristas curvas con flechas, leyenda, zoom/pan, filtros por tipo/severidad, agrupación de endpoints por prefijo y panel de detalle al clic. Seguridad intacta: solo 127.0.0.1, token, CSRF, CSP sin recursos externos.
+- 239 pruebas automatizadas en verde. Detalle en [`fase-10-cuatro-clases-y-grafo.md`](fase-10-cuatro-clases-y-grafo.md). La cobertura real aún no está medida: lo dirá la corrida Fase 10 contra el 91.2.
 
 ## Futuro documentado (fuera del cierre web/API)
 
