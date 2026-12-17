@@ -56,6 +56,8 @@ from .evidencia import verificar as verificar_evidencia
 from .grafo import sincronizar_grafo
 from .modelos import ErrorModelo, PerfilModelo
 from .orquestador import Orquestador
+from .plantillas_ejemplo import (CLAVES_EJEMPLO, plantilla_ejemplo,
+                                 plantillas_ejemplo)
 
 HOST_DEFECTO = "127.0.0.1"
 PUERTO_DEFECTO = 8790
@@ -2735,6 +2737,19 @@ class AplicacionWeb:
         self.estado.eliminar_plantilla(
             plantilla_id, self.empresa_activa().id)
 
+    def plantilla_ejemplo(self, clave: str, lang: str = "es"):
+        return plantilla_ejemplo(clave, lang)
+
+    def guardar_plantilla_ejemplo(self, clave: str, lang: str = "es"):
+        """Copia el ejemplo a las plantillas de la empresa activa."""
+        ejemplo = plantilla_ejemplo(clave, lang)
+        validar_contrato(ejemplo.contrato)
+        return self.estado.guardar_plantilla(
+            self.empresa_activa().id, ejemplo.nombre,
+            ejemplo.descripcion, ejemplo.contrato,
+            ejemplo.presupuesto_usd, ejemplo.concurrencia,
+            ejemplo.iteraciones, ejemplo.modelo, ejemplo.configuracion)
+
     def lanzar_corrida(self, encargo_id: int, *, simulacion: bool = True,
                        iteraciones: int = 3, concurrencia: int = 2,
                        distribuidor: bool = True) -> dict:
@@ -3893,7 +3908,7 @@ def _resumen(app: AplicacionWeb, lang: str, mensaje: str = "",
 _dashboard = _resumen
 
 
-_CATEGORIAS_ASIS = ("web", "api", "red", "ad", "movil")
+_CATEGORIAS_ASIS = ("web", "api", "pc", "wifi", "red", "ad", "movil")
 _MODOS_ASIS = ("equilibrado", "meta", "cobertura")
 
 
@@ -3912,7 +3927,8 @@ def _asis_cab_paso(n: int, t: dict, extra: str = "",
 
 
 def _plantillas_html(app: AplicacionWeb, lang: str,
-                     actual=None) -> tuple[str, str]:
+                     actual=None, ejemplo_actual: str = ""
+                     ) -> tuple[str, str]:
     """Paso 1 del asistente: tarjetas de plantillas de la empresa activa.
 
     Devuelve (contenido del paso, formularios de borrado). Los
@@ -3954,6 +3970,37 @@ def _plantillas_html(app: AplicacionWeb, lang: str,
  data-gestion title="{_esc(t['plantilla_eliminar'])}: {_esc(p.nombre)}"
  aria-label="{_esc(t['plantilla_eliminar'])}: {_esc(p.nombre)}">{_icono('basura')}<span>{_esc(t['plantilla_eliminar'])}</span></button>
 </div></article>""")
+    tarjetas_ejemplo = []
+    for clave, ejemplo in zip(CLAVES_EJEMPLO, plantillas_ejemplo(lang)):
+        config_e = ejemplo.configuracion or {}
+        en_uso_e = clave == ejemplo_actual
+        borrados.append(
+            f'<form id="guardar-ejemplo-{clave}" method="post"'
+            f' action="/plantillas/ejemplo/{clave}" hidden>'
+            f'<input type="hidden" name="csrf" value="{csrf}"></form>')
+        tarjetas_ejemplo.append(f"""
+<article class="plantilla-card ejemplo{' en-uso' if en_uso_e else ''}" aria-labelledby="ej-{clave}">
+<div class="pc-cab"><span class="pc-icono">{_icono('plantilla')}</span>
+<div class="pc-titulo"><h5 id="ej-{clave}">{_esc(ejemplo.nombre)}</h5>
+<span class="chip-cat">{_esc(config_e.get('categoria', ''))}</span></div>
+<span class="insignia est-neutro pc-uso">{_esc(t['asis_ejemplo_insignia'])}</span></div>
+<p class="pc-desc">{_esc(ejemplo.descripcion)}</p>
+<dl class="pc-meta">
+<div><dt>{_esc(t['tope'])}</dt><dd>US${ejemplo.presupuesto_usd:.2f}</dd></div>
+<div><dt>{_esc(t['modelo'])}</dt><dd><span class="chip-modelo m-eco">eco</span></dd></div>
+<div><dt>{_esc(t['lbl_concurrencia'])} · {_esc(t['lbl_iteraciones'])}</dt><dd>{ejemplo.concurrencia} · {ejemplo.iteraciones}</dd></div>
+</dl>
+<div class="pc-pie">
+<a class="boton pc-aplicar" data-aplicar href="/encargos?ejemplo={clave}#nuevo"
+ aria-describedby="ej-{clave}">{_icono('check') if en_uso_e else _icono('flecha')}<span>{_esc(t['plantilla_aplicar'])}</span></a>
+<button type="submit" form="guardar-ejemplo-{clave}" class="secundario pc-borrar"
+ title="{_esc(t['asis_ejemplo_guardar'])}: {_esc(ejemplo.nombre)}"
+ aria-label="{_esc(t['asis_ejemplo_guardar'])}: {_esc(ejemplo.nombre)}">{_icono('plantilla')}<span>{_esc(t['asis_ejemplo_guardar'])}</span></button>
+</div></article>""")
+    ejemplos_html = (
+        f'<h5 class="asis-ejemplos-t">{_esc(t["asis_ejemplos_t"])}</h5>'
+        f'<p class="suave asis-intro">{_esc(t["asis_ejemplos_ayuda"])}</p>'
+        f'<div class="plantillas-rejilla">{"".join(tarjetas_ejemplo)}</div>')
     en_blanco_href = "/encargos#nuevo"
     blanco_ir = "" if actual else ' data-ir="2"'
     if plantillas:
@@ -3974,18 +4021,25 @@ def _plantillas_html(app: AplicacionWeb, lang: str,
         f'<option value="{p.id}"'
         f'{" selected" if actual is not None and p.id == actual.id else ""}>'
         f"{_esc(p.nombre)}</option>" for p in plantillas)
-    deshabilitar = "" if plantillas else " disabled"
+    opciones += "".join(
+        f'<option value="ejemplo:{clave}"'
+        f'{" selected" if clave == ejemplo_actual else ""}>'
+        f"{_esc(ejemplo.nombre)}</option>"
+        for clave, ejemplo in zip(CLAVES_EJEMPLO,
+                                  plantillas_ejemplo(lang)))
+    deshabilitar = "" 
     herramientas = f"""
 <div class="asis-herr">
 <div class="asis-rapido"><label for="sel-plantilla">{_esc(t['asis_aplicar_rapido'])}</label>
 <select id="sel-plantilla"{deshabilitar} onchange="if(this.value)
- location.href='/encargos?plantilla='+this.value+'#nuevo'">
+ location.href='/encargos?'+(this.value.startsWith('ejemplo:')
+ ?'ejemplo='+this.value.slice(8):'plantilla='+this.value)+'#nuevo'">
 <option value="">{_esc(t['plantilla_elegir'])}</option>{opciones}</select></div>
 <button type="button" class="secundario" data-gestionar aria-pressed="false"{deshabilitar}
  data-texto-listo="{_esc(t['asis_listo'])}" data-texto-gestionar="{_esc(t['plantillas_gestionar'])}">{_esc(t['plantillas_gestionar'])}</button></div>"""
     contenido = (_asis_cab_paso(1, t, herramientas, t["plantillas"])
                  + f'<p class="suave asis-intro">{_esc(t["plantillas_ayuda"])}</p>'
-                 + cuerpo)
+                 + cuerpo + ejemplos_html)
     return contenido, "".join(borrados)
 
 
@@ -4013,7 +4067,7 @@ def _stepper(ident: str, etiqueta: str, valor: int, minimo: int, maximo: int,
 
 
 def _formulario_nuevo_encargo(app: AplicacionWeb, lang: str,
-                              plantilla=None) -> str:
+                              plantilla=None, ejemplo: str = "") -> str:
     """Asistente de nuevo encargo (W9): cinco pasos sobre UN solo
     formulario POST /encargos con los mismos nombres de campo de W8.
     Sin JS se ven todos los pasos seguidos y todo sigue funcionando."""
@@ -4038,7 +4092,7 @@ def _formulario_nuevo_encargo(app: AplicacionWeb, lang: str,
     objetivo = config.get("objetivo", "")
     avanzada_abierta = bool(tiempo or modo != "equilibrado"
                             or cobertura != 100 or cuenta.get("usuario"))
-    paso1, borrados = _plantillas_html(app, lang, plantilla)
+    paso1, borrados = _plantillas_html(app, lang, plantilla, ejemplo)
 
     chips = "".join(
         f'<button type="button" class="chip" data-categoria="{_esc(t["asis_cat_" + c])}"'
@@ -4319,6 +4373,7 @@ html:not(.asis-js) .asis-paso{padding-bottom:2rem;margin-bottom:2rem;border-bott
 .asis-rapido label{font-size:var(--t-xs);color:var(--suave)}
 .asis-rapido select{min-width:13rem}
 .asis-herr>button{min-height:2.75rem}
+.asis-ejemplos-t{margin:1.5rem 0 .25rem;font-size:var(--t-base)}
 .plantillas-rejilla{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:1rem}
 .plantilla-card{position:relative;display:flex;flex-direction:column;gap:.75rem;padding:1.1rem;border:1px solid var(--borde);border-radius:var(--r-l);background:var(--panel);box-shadow:var(--sombra);transition:border-color var(--dur),box-shadow var(--dur),transform var(--dur) var(--curva)}
 .plantilla-card:hover{border-color:var(--borde3);box-shadow:var(--sombra2);transform:translateY(-1px)}
@@ -5124,8 +5179,16 @@ def _encargos(app: AplicacionWeb, lang: str, mensaje: str = "",
         f'<td>US${d["gastado"]:.4f}</td>'
         f'<td>{d["denegaciones"]}</td></tr>' for d in filas_datos]
     plantilla = None
+    ejemplo = (consulta.get("ejemplo") or [""])[0]
     plantilla_id = (consulta.get("plantilla") or [""])[0]
-    if plantilla_id:
+    if ejemplo:
+        try:
+            plantilla = app.plantilla_ejemplo(ejemplo, lang)
+            mensaje = mensaje or f"{t['asis_aplicada']}: {plantilla.nombre}"
+        except (ValueError, KeyError):
+            ejemplo = ""
+            error = error or t["sin_plantillas"]
+    elif plantilla_id:
         try:
             plantilla = app.plantilla(int(plantilla_id))
             mensaje = mensaje or f"{t['asis_aplicada']}: {plantilla.nombre}"
@@ -5148,7 +5211,7 @@ def _encargos(app: AplicacionWeb, lang: str, mensaje: str = "",
 {''.join(filas)}</table></div>
 {_paginacion_html('/encargos', consulta, pagina, paginas, total_filas, por_pagina, lang)}
 </section>
-{_formulario_nuevo_encargo(app, lang, plantilla)}"""
+{_formulario_nuevo_encargo(app, lang, plantilla, ejemplo)}"""
     return _pagina(app, lang, t["encargos"], cuerpo, activa="/encargos",
                    estilos=_CSS_ASISTENTE)
 
@@ -9129,6 +9192,19 @@ class _Manejador(BaseHTTPRequestHandler):
                 self._redirigir("/encargos?" + urlencode(
                     {"mensaje": f"{_TEXTOS[lang]['plantilla_guardada']}"
                                 f": {plantilla.nombre}"}))
+                return
+            partes_ej = ruta.split("/")
+            if len(partes_ej) == 4 and partes_ej[1] == "plantillas" \
+                    and partes_ej[2] == "ejemplo":
+                try:
+                    plantilla = self.app.guardar_plantilla_ejemplo(
+                        partes_ej[3], lang)
+                except (ValueError, KeyError):
+                    self._responder(HTTPStatus.NOT_FOUND, b"404",
+                                    "text/plain; charset=utf-8")
+                    return
+                self._redirigir("/encargos?plantilla="
+                                + str(plantilla.id) + "#nuevo")
                 return
             partes_pla = ruta.split("/")
             if len(partes_pla) == 4 and partes_pla[1] == "plantillas" \

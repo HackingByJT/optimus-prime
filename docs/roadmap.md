@@ -505,3 +505,12 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   evento visible (`egress_aplicado`/`corrida_abortada_egress`).
   Manual equivalente: `optimus egress contrato.json --aplicar`.
   Versión 0.19.1, 450 pruebas.
+- **Plantillas ejemplo W10** ✅: Website, PC/máquina, WiFi y
+  Redes internas/AD integradas en el paso 1 del asistente;
+  aplicar rellena datos/descripción/meta/configuración y genera
+  contrato JSON válido editable (placeholders `.invalid`/IP de
+  laboratorio, ventana vigente 30 días, acciones/límites
+  conservadores); guardar copia a la empresa activa con CSRF y
+  aislamiento W8. Seis idiomas. Versión 0.20.0, 456 pruebas.
+  Detalle en
+  [`fase-w10-plantillas-ejemplo.md`](fase-w10-plantillas-ejemplo.md).
