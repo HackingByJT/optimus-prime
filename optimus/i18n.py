@@ -18,7 +18,7 @@ _MESSAGES: dict[str, dict[str, str]] = {
     "es": {
         "cli_description": (
             "Optimus Prime — solo uso autorizado. "
-            "Fase 6.2: detectores deterministas de hallazgos, sobre distribuidor de agentes, plantillas, API, WiFi autorizado, especialistas OWASP, contrato, evidencia, sandbox, modelos, benchmark y MCP."
+            "Fase 7: interfaz web en localhost con token, sobre detectores deterministas, distribuidor de agentes, plantillas, API, WiFi autorizado, especialistas OWASP, contrato, evidencia, sandbox, modelos, benchmark y MCP."
         ),
         "language_help": "idioma de los mensajes: es (defecto) o en",
         "validate_help": "valida un contrato de alcance JSON",
@@ -132,11 +132,13 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "wifi_bssid_help": "BSSID de la red propia/contratada",
         "wifi_summary": "APs propios: {propios}; ajenos no auditados: {ajenos}; clientes asociados: {clientes}; hallazgos: {hallazgos}",
         "wifi_finding_line": "  [{severidad}] {titulo} — {evidencia}",
+        "web_help": "panel web local solo en 127.0.0.1 con token en consola (túnel SSH en el VPS)",
+        "web_port_help": "puerto local del panel (defecto: 8790)",
     },
     "en": {
         "cli_description": (
             "Optimus Prime — authorized use only. "
-            "Phase 6.2: deterministic finding detectors, on top of agent dispatcher, templates, API, authorized WiFi, OWASP specialists, contract, evidence, sandbox, models, benchmark, and MCP."
+            "Phase 7: localhost web interface with token, on top of deterministic finding detectors, agent dispatcher, templates, API, authorized WiFi, OWASP specialists, contract, evidence, sandbox, models, benchmark, and MCP."
         ),
         "language_help": "message language: es (default) or en",
         "validate_help": "validate a JSON scope contract",
@@ -250,6 +252,8 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "wifi_bssid_help": "BSSID of your own/contracted network",
         "wifi_summary": "Own APs: {propios}; foreign not audited: {ajenos}; associated clients: {clientes}; findings: {hallazgos}",
         "wifi_finding_line": "  [{severidad}] {titulo} — {evidencia}",
+        "web_help": "local web panel on 127.0.0.1 only, token in console (SSH tunnel on the VPS)",
+        "web_port_help": "local panel port (default: 8790)",
     },
 }
 

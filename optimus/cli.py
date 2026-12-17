@@ -1,4 +1,4 @@
-"""CLI de Optimus Prime (Fase 6.2: detectores deterministas)."""
+"""CLI de Optimus Prime (Fase 7: interfaz web en localhost)."""
 
 from __future__ import annotations
 
@@ -22,6 +22,7 @@ from .ejecutor_sandbox import CONTENEDOR_DEFECTO, EjecutorSandbox
 from .mcp_server import ServidorMCP
 from .orquestador import Orquestador
 from .plantillas import listar_plantillas
+from .web import PUERTO_DEFECTO, servir_web
 from .wifi import EspecialistaWiFi
 
 
@@ -436,6 +437,13 @@ def _cmd_plantillas_listar(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_web(args: argparse.Namespace) -> int:
+    estado, orquestador = _abrir_orquestador(args)
+    with estado:
+        return servir_web(estado, orquestador, puerto=args.puerto,
+                          contenedor=args.contenedor)
+
+
 def _cmd_wifi_analizar(args: argparse.Namespace) -> int:
     try:
         with open(args.archivo, encoding="utf-8", errors="replace") as f:
@@ -733,6 +741,16 @@ def main(argv: list[str] | None = None) -> int:
         "listar", aliases=["list"], parents=[language_parent],
         help=t(lang, "templates_list_help"))
     p_plantillas_listar.set_defaults(func=_cmd_plantillas_listar)
+
+    p_web = sub.add_parser(
+        "web", parents=[language_parent], help=t(lang, "web_help"))
+    p_web.add_argument("--puerto", "--port", dest="puerto", type=int,
+                       default=PUERTO_DEFECTO, help=t(lang, "web_port_help"))
+    p_web.add_argument("--contenedor", "--container", dest="contenedor",
+                       default=CONTENEDOR_DEFECTO,
+                       help=t(lang, "run_container_help"))
+    _opciones_estado(p_web)
+    p_web.set_defaults(func=_cmd_web)
 
     p_wifi = sub.add_parser(
         "wifi", parents=[language_parent], help=t(lang, "wifi_help"))
