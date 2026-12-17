@@ -1,4 +1,4 @@
-"""CLI de Optimus Prime (Fase 3: modelos por niveles con tope)."""
+"""CLI de Optimus Prime (Fase 4: benchmark honesto A/B/C)."""
 
 from __future__ import annotations
 
@@ -13,6 +13,9 @@ from .especialistas import Reporte
 from .estado import Estado
 from .evidencia import registrar, verificar
 from .i18n import SUPPORTED_LANGUAGES, resolve_language, t
+from .benchmark import (MANIFIESTO_DEFECTO, cargar_manifiesto,
+                        cargar_resultado, comparar, puntuar,
+                        tabla_puntuacion)
 from .modelos import PERFILES, ClienteModelo, ErrorModelo
 from .orquestador import Orquestador
 
@@ -340,6 +343,49 @@ def _cmd_presupuesto_fijar(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cargar_puntuacion(args, ruta, nombre=None):
+    manifiesto = cargar_manifiesto(args.manifiesto)
+    resultado = cargar_resultado(ruta, nombre=nombre,
+                                 costo_usd=getattr(args, "costo", None),
+                                 duracion_min=getattr(args, "duracion", None))
+    return puntuar(resultado, manifiesto)
+
+
+def _cmd_benchmark_puntuar(args: argparse.Namespace) -> int:
+    try:
+        puntuacion = _cargar_puntuacion(args, args.archivo, args.nombre)
+    except FileNotFoundError as exc:
+        print(t(args.lang, "file_not_found", archivo=exc.filename),
+              file=sys.stderr)
+        return 2
+    except (ValueError, KeyError) as exc:
+        print(t(args.lang, "benchmark_error", error=exc), file=sys.stderr)
+        return 1
+    print(tabla_puntuacion(puntuacion))
+    return 0
+
+
+def _cmd_benchmark_comparar(args: argparse.Namespace) -> int:
+    nombres = ([n.strip() for n in args.nombres.split(",")]
+               if args.nombres else [])
+    try:
+        manifiesto = cargar_manifiesto(args.manifiesto)
+        puntuaciones = []
+        for i, ruta in enumerate(args.archivos):
+            nombre = nombres[i] if i < len(nombres) else None
+            resultado = cargar_resultado(ruta, nombre=nombre)
+            puntuaciones.append(puntuar(resultado, manifiesto))
+    except FileNotFoundError as exc:
+        print(t(args.lang, "file_not_found", archivo=exc.filename),
+              file=sys.stderr)
+        return 2
+    except (ValueError, KeyError) as exc:
+        print(t(args.lang, "benchmark_error", error=exc), file=sys.stderr)
+        return 1
+    print(comparar(puntuaciones))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     lang = resolve_language(_language_from_argv(argv))
@@ -524,6 +570,40 @@ def main(argv: list[str] | None = None) -> int:
                                      help=t(lang, "budget_amount_help"))
     _opciones_estado(p_presupuesto_fijar)
     p_presupuesto_fijar.set_defaults(func=_cmd_presupuesto_fijar)
+
+    p_benchmark = sub.add_parser(
+        "benchmark", parents=[language_parent],
+        help=t(lang, "benchmark_help"))
+    sub_benchmark = p_benchmark.add_subparsers(
+        dest="subcomando", required=True)
+    p_bench_puntuar = sub_benchmark.add_parser(
+        "puntuar", aliases=["score"], parents=[language_parent],
+        help=t(lang, "benchmark_score_help"))
+    p_bench_puntuar.add_argument("archivo",
+                                 help=t(lang, "benchmark_file_help"))
+    p_bench_puntuar.add_argument(
+        "--manifiesto", "--manifest", dest="manifiesto",
+        default=MANIFIESTO_DEFECTO, help=t(lang, "benchmark_manifest_help"))
+    p_bench_puntuar.add_argument("--nombre", "--name", dest="nombre",
+                                 help=t(lang, "benchmark_name_help"))
+    p_bench_puntuar.add_argument("--costo", "--cost", dest="costo",
+                                 type=float, help=t(lang, "benchmark_cost_help"))
+    p_bench_puntuar.add_argument(
+        "--duracion", "--duration", dest="duracion", type=float,
+        help=t(lang, "benchmark_duration_help"))
+    p_bench_puntuar.set_defaults(func=_cmd_benchmark_puntuar)
+    p_bench_comparar = sub_benchmark.add_parser(
+        "comparar", aliases=["compare"], parents=[language_parent],
+        help=t(lang, "benchmark_compare_help"))
+    p_bench_comparar.add_argument("archivos", nargs="+",
+                                  help=t(lang, "benchmark_files_help"))
+    p_bench_comparar.add_argument(
+        "--manifiesto", "--manifest", dest="manifiesto",
+        default=MANIFIESTO_DEFECTO, help=t(lang, "benchmark_manifest_help"))
+    p_bench_comparar.add_argument(
+        "--nombres", "--names", dest="nombres",
+        help=t(lang, "benchmark_names_help"))
+    p_bench_comparar.set_defaults(func=_cmd_benchmark_comparar)
 
     args = parser.parse_args(argv)
     # --lang may appear before or after the subcommand; environment and the

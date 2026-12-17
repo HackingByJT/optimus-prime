@@ -1,7 +1,7 @@
 """Optimus Prime: red team profesional solo dentro del alcance autorizado.
 
-Fase 3: contrato, puerta, evidencia, sandbox, orquestador y
-modelos por niveles con tope duro de gasto.
+Fase 4: contrato, puerta, evidencia, sandbox, orquestador,
+modelos por niveles y benchmark honesto A/B/C.
 """
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"

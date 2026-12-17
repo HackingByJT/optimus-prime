@@ -18,7 +18,7 @@ _MESSAGES: dict[str, dict[str, str]] = {
     "es": {
         "cli_description": (
             "Optimus Prime — solo uso autorizado. "
-            "Fase 3: contrato, evidencia, sandbox, orquestador y modelos por niveles con tope de gasto."
+            "Fase 4: contrato, evidencia, sandbox, orquestador, modelos por niveles y benchmark honesto."
         ),
         "language_help": "idioma de los mensajes: es (defecto) o en",
         "validate_help": "valida un contrato de alcance JSON",
@@ -95,11 +95,22 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "budget_none": "Encargo {id}: sin tope de gasto fijado (gasto estimado US${gastado}, {llamadas} llamadas)",
         "budget_line": "Encargo {id}: tope US${tope} gastado US${gastado} restante US${restante} ({llamadas} llamadas, {entrada} tokens entrada, {salida} salida)",
         "budget_set": "Encargo {id}: tope de gasto fijado en US${tope}",
+        "benchmark_help": "benchmark honesto: puntuar o comparar corridas",
+        "benchmark_score_help": "puntúa un resultado (informe ARTEX, calidad JSON u Optimus JSON)",
+        "benchmark_compare_help": "compara dos o tres corridas A/B/C",
+        "benchmark_file_help": "archivo de resultados (.md o .json)",
+        "benchmark_files_help": "archivos de resultados a comparar",
+        "benchmark_manifest_help": "manifiesto de clases (defecto: benchmark/manifiesto-juice-shop.json)",
+        "benchmark_name_help": "nombre de la corrida",
+        "benchmark_names_help": "nombres separados por coma, en orden",
+        "benchmark_cost_help": "costo total en USD si no viene en el archivo",
+        "benchmark_duration_help": "duración en minutos si no viene en el archivo",
+        "benchmark_error": "Error de benchmark: {error}",
     },
     "en": {
         "cli_description": (
             "Optimus Prime — authorized use only. "
-            "Phase 3: contract, evidence, sandbox, orchestrator, and tiered models with a hard spend cap."
+            "Phase 4: contract, evidence, sandbox, orchestrator, tiered models, and an honest benchmark."
         ),
         "language_help": "message language: es (default) or en",
         "validate_help": "validate a JSON scope contract",
@@ -176,6 +187,17 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "budget_none": "Engagement {id}: no spend cap set (estimated spend US${gastado}, {llamadas} calls)",
         "budget_line": "Engagement {id}: cap US${tope} spent US${gastado} remaining US${restante} ({llamadas} calls, {entrada} input tokens, {salida} output)",
         "budget_set": "Engagement {id}: spend cap set to US${tope}",
+        "benchmark_help": "honest benchmark: score or compare runs",
+        "benchmark_score_help": "score one result (ARTEX report, quality JSON, or Optimus JSON)",
+        "benchmark_compare_help": "compare two or three A/B/C runs",
+        "benchmark_file_help": "results file (.md or .json)",
+        "benchmark_files_help": "results files to compare",
+        "benchmark_manifest_help": "class manifest (default: benchmark/manifiesto-juice-shop.json)",
+        "benchmark_name_help": "run name",
+        "benchmark_names_help": "comma-separated names, in order",
+        "benchmark_cost_help": "total cost in USD if not in the file",
+        "benchmark_duration_help": "duration in minutes if not in the file",
+        "benchmark_error": "Benchmark error: {error}",
     },
 }
 
