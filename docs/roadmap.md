@@ -111,12 +111,19 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
 - Módulo host: inventario nmap seguro contra la IP del contrato (SMBv1, firma SMB, SSH/RDP/WinRM, Telnet/FTP en claro, versiones antiguas, CVE citados) y agente local de solo lectura en la propia máquina (firewall, cifrado, antivirus, parches) con JSON `optimus-host/1` importable; CLI `host analizar/importar/agente-local` y sección web Máquina/PC. Sin explotación de terceros ni movimiento lateral no contratado.
 - 250 pruebas automatizadas en verde. Detalle en [`fase-10-1-cierre-y-host.md`](fase-10-1-cierre-y-host.md). Corrida 12 medida: índice 83.2, 31 hallazgos, cobertura 83.3 %; seguían faltando NoSQL y SSRF.
 
-## Fase 10.2 — Diagnóstico NoSQL/SSRF ✅ (actual)
+## Fase 10.2 — Diagnóstico NoSQL/SSRF ✅
 
 - SSRF: el id de usuario va anidado en `data.id` del JWT de Juice Shop; sin él las lecturas de la imagen guardada nunca se lanzaban. Arreglo con respaldo `whoami`.
 - NoSQL: la segunda variante track-order sobrescribía el conteo de la primera; ahora máximo entre inyecciones y control `[null]` = cero.
 - Diagnóstico de sondas en informe y JSON: HTTP, conteos redactados y dónde se corta la cadena. Web SaaS intacta.
-- 257 pruebas automatizadas en verde. Detalle en [`fase-10-2-diagnostico-nosql-ssrf.md`](fase-10-2-diagnostico-nosql-ssrf.md). La cobertura real la dirá la corrida 10.2 contra el 91.2.
+- 257 pruebas automatizadas en verde. Detalle en [`fase-10-2-diagnostico-nosql-ssrf.md`](fase-10-2-diagnostico-nosql-ssrf.md). Corrida 13 medida: índice 83.3, 29 hallazgos, cobertura 83.3 %; faltaban NoSQL y SSRF.
+
+## Fase 10.3 — Cierre real NoSQL/SSRF ✅ (actual)
+
+- Causa corrida 13: en contenedor Juice Shop sanea el id de track-order/reseñas y rellena placeholder `{orderId: id}` (1 y 1); la ruta SSRF lee `imageUrl` como formulario, no JSON (302 sin descargar).
+- NoSQL: operador `$regex` anclado a la reseña propia de laboratorio frente a control escalar; nunca operador sin anclar. Conteo de pedidos reales sin placeholder.
+- SSRF: `imageUrl` por formulario (`--data-urlencode`) validado solo a loopback/objetivo; diagnóstico con `Location` redactado, conteos por sonda y motivo de no disparo. Web SaaS intacta.
+- 267 pruebas automatizadas en verde. Detalle en [`fase-10-3-cierre-real.md`](fase-10-3-cierre-real.md). La cobertura real la dirá la corrida 10.3 contra el 91.2.
 
 ## Futuro documentado (fuera del cierre web/API)
 
