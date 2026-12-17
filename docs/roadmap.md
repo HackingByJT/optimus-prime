@@ -304,7 +304,7 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   [`fase-w4-empresas-reset.md`](fase-w4-empresas-reset.md).
 
 
-## Fase W4.1 — CSRF de empresas ✅ (actual)
+## Fase W4.1 — CSRF de empresas ✅
 
 - Causa raíz del 403 al crear empresa: los seis formularios W4
   (selector, crear, renombrar, archivar, reset y reset global)
@@ -322,3 +322,26 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   no pasan; al entrar de nuevo el formulario servido funciona.
 - 364 pruebas automatizadas en verde. Detalle en
   [`fase-w4-1-csrf-empresas.md`](fase-w4-1-csrf-empresas.md).
+
+## Fase W5 — Grafos hacker y login robot ✅
+
+- Sobre `989cc33` (W4.1), por Claude Code (`e575c3f`), verificado por
+  Sasha: ocho diseños de grafo (Terminal hacker, Núcleo Prime y Mapa
+  de ataque nuevos) y login con robot mecánico original animado.
+- Diff solo web/pruebas/docs; empresas, CSRF, cookies, token y
+  autenticación intactos. 370 pruebas automatizadas en verde.
+  Detalle en [`fase-w5-disenos-acceso.md`](fase-w5-disenos-acceso.md).
+
+## Fase AD-Lab — Active Directory real ✅ (actual)
+
+- Samba AD DC reproducible para Contabo 4 vCPU/8 GB: red Docker
+  interna `10.77.10.0/29`, DC `10.77.10.10`, dominio
+  `lab.optimus.invalid`, sin puertos públicos y sandbox con egress
+  solo al contrato AD.
+- Semilla usuarios/grupos/equipos/SPN/AS-REP/delegación/GPO y
+  configuraciones débiles controladas; secretos generados localmente
+  e ignorados por Git. Scripts levantar/verificar/corrida/detener/reset.
+- Benchmark esperado vs detectado: 15 hallazgos Fase 12 desde
+  nmap/LDIF reales del sandbox. Primera corrida en el VPS por medir.
+- 377 pruebas automatizadas en verde. Detalle en
+  [`fase-ad-lab.md`](fase-ad-lab.md).

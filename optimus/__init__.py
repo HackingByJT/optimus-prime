@@ -1,10 +1,11 @@
 """Optimus Prime: red team profesional solo dentro del alcance autorizado.
 
-Fase W4.1: corrección CSRF de empresas con aislamiento total del panel y reset seguro
-con respaldo verificable, sobre diagnóstico de estabilidad S1,
+Fase AD-Lab: laboratorio Samba AD real aislado y benchmark Fase 12,
+sobre W5 (ocho grafos y login robot), empresas/reset seguro W4/W4.1,
+diagnóstico de estabilidad S1,
 red interna/AD, panel web, cobertura de clases, grafo de activos,
 paquete de defensa, detectores deterministas, distribuidor y
 especialistas OWASP/API/WiFi/host.
 """
 
-__version__ = "0.16.1"
+__version__ = "0.17.0"

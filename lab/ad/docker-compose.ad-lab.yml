@@ -1,0 +1,71 @@
+# Optimus Prime — laboratorio Active Directory real (Fase AD-Lab)
+# Uso junto al compose del sandbox:
+#   docker compose -f docker-compose.sandbox.yml \
+#     -f lab/ad/docker-compose.ad-lab.yml up -d --build
+# Sin puertos publicados: el DC solo existe en una red Docker interna.
+name: optimus-prime
+
+services:
+  ad-dc:
+    build:
+      context: ../..
+      dockerfile: lab/ad/Dockerfile.samba-ad
+    image: optimus-prime-ad-lab:local
+    container_name: optimus-ad-dc
+    hostname: dc01
+    restart: "no"
+    # Samba AD DC necesita xattrs de seguridad para SYSVOL/ACL. Es un
+    # contenedor de laboratorio, sin puertos y en red interna; detenerlo
+    # al terminar. No reutilizar esta configuración fuera del laboratorio.
+    privileged: true
+    mem_limit: 1536m
+    cpus: 2.0
+    pids_limit: 512
+    environment:
+      OPTIMUS_AD_REALM: lab.optimus.invalid
+      OPTIMUS_AD_DOMAIN: LAB
+      OPTIMUS_AD_DC_IP: 10.77.10.10
+    env_file:
+      - .lab-secrets/ad.env
+    volumes:
+      - ad-data:/var/lib/samba
+      - ad-etc:/etc/samba
+      - ad-share:/srv/optimus-ad-lab
+    networks:
+      optimus-ad-lab-net:
+        ipv4_address: 10.77.10.10
+    healthcheck:
+      test: ["CMD-SHELL", "samba-tool domain info 127.0.0.1 >/dev/null 2>&1 && ldapsearch -x -H ldap://127.0.0.1 -s base -b '' namingContexts >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 45s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  sandbox:
+    networks:
+      - optimus-ad-lab-net
+    volumes:
+      - ./.lab-secrets/optimus-ldap-password:/run/secrets/optimus-ldap-password:ro
+      - ./.lab-secrets/optimus-smb-credentials:/run/secrets/optimus-smb-credentials:ro
+
+networks:
+  optimus-ad-lab-net:
+    name: optimus-ad-lab-net
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.77.10.0/29
+
+volumes:
+  ad-data:
+    name: optimus-ad-lab-data
+  ad-etc:
+    name: optimus-ad-lab-etc
+  ad-share:
+    name: optimus-ad-lab-share

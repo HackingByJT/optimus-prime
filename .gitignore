@@ -37,3 +37,7 @@ datos/
 .vscode/
 .idea/
 .DS_Store
+
+# Laboratorio AD: secretos y resultados locales
+lab/ad/.lab-secrets/
+lab/ad/resultados/
