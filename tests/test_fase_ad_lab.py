@@ -301,7 +301,7 @@ class TestADLab(unittest.TestCase):
             validar_argv(argv)
 
     def test_version_y_readme_w5_ad_lab(self):
-        self.assertEqual(__version__, "0.18.2")
+        self.assertEqual(__version__, "0.18.3")
         self.assertIn("Fase AD-Lab", leer("README.md"))
         self.assertIn("AD-Lab", leer("README.en.md"))
         self.assertIn("ocho", leer("README.md").lower())
@@ -619,12 +619,17 @@ class TestADLab11SecretoSandbox(unittest.TestCase):
                 compose)
         self.assertIn('user: "0:0"', compose)
         self.assertIn("/run/optimus-secrets:rw,noexec,nosuid,nodev,size=64k,uid=1000,gid=1000,mode=0700", compose)
-        for cap in ("CHOWN", "SETUID", "SETGID"):
+        for cap in ("SETUID", "SETGID"):
             self.assertIn(f"- {cap}", compose)
+        self.assertNotIn("- CHOWN", compose)
+        self.assertNotIn("- DAC_OVERRIDE", compose)
 
     def test_entrypoint_copia_0400_y_baja_privilegios(self):
         entry = leer("sandbox/entrypoint.sh")
-        self.assertIn("install -o \"$UID_USUARIO\" -g \"$GID_USUARIO\" -m 0400", entry)
+        self.assertNotIn("install -o", entry)
+        self.assertIn('cat "$ORIGEN/$nombre" | setpriv', entry)
+        self.assertIn("umask 077", entry)
+        self.assertIn('chmod 0400 "$1.tmp"', entry)
         self.assertNotIn('chmod 0700 "$DESTINO"', entry)
         self.assertNotIn('chown "$UID_USUARIO:$GID_USUARIO" "$DESTINO"', entry)
         self.assertIn("setpriv --reuid=", entry)
@@ -647,7 +652,24 @@ class TestADLab12TmpfsSinChmod(unittest.TestCase):
         self.assertIn("uid=1000,gid=1000,mode=0700", compose)
         entry = leer("sandbox/entrypoint.sh")
         comandos=[l for l in entry.splitlines() if not l.lstrip().startswith("#")]
-        self.assertFalse(any("chmod" in l for l in comandos))
+        # chmod solo sobre el temporal propio de operador, nunca
+        # sobre la raíz del mount ni como root.
+        self.assertFalse(any('chmod' in l and '$DESTINO' in l for l in comandos))
         self.assertNotIn('chown "$UID_USUARIO:$GID_USUARIO" "$DESTINO"', entry)
         # Sin FOWNER nuevo: cap_add sigue mínimo.
         self.assertNotIn("- FOWNER", compose)
+
+
+class TestADLab13PipeSinDacOverride(unittest.TestCase):
+    def test_root_no_toca_destino_y_pasa_por_pipe(self):
+        entry = leer("sandbox/entrypoint.sh")
+        comandos = "\n".join(
+            l for l in entry.splitlines() if not l.lstrip().startswith("#"))
+        # Root no stat/crea dentro del tmpfs 0700 de operador.
+        self.assertNotIn('mkdir -p "$DESTINO"', comandos)
+        self.assertNotIn('install ', comandos)
+        self.assertIn('cat "$ORIGEN/$nombre" | setpriv', comandos)
+        compose = leer("lab/ad/docker-compose.ad-lab.yml")
+        self.assertNotIn("- DAC_OVERRIDE", compose)
+        self.assertNotIn("- FOWNER", compose)
+        self.assertNotIn("- CHOWN", compose)

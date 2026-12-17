@@ -465,3 +465,7 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   del tmpfs (sin FOWNER tras cap_drop ALL); el tmpfs nace
   uid/gid 1000 mode 0700 desde Compose y el entrypoint no toca el
   mount. Versión 0.18.2, 431 pruebas.
+- **AD-Lab.13** ✅: root sin DAC_OVERRIDE no entraba al tmpfs 0700
+  de operador (`install: Permission denied`); el secreto pasa por
+  pipe a un proceso setpriv operador que crea el destino 0400, sin
+  capabilities nuevas y sin CHOWN. Versión 0.18.3, 432 pruebas.

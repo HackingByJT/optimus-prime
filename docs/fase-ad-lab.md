@@ -289,3 +289,16 @@ se monta desde Compose con `uid=1000,gid=1000,mode=0700` (nace de
 `operador`, 0700) y el entrypoint ya no hace chown/chmod sobre la
 raíz del mount; solo copia los secretos 0400 y baja privilegios.
 Sin capabilities nuevas y sin abrir los secretos a otros usuarios.
+
+## AD-Lab.13 — root sin DAC_OVERRIDE no entra al tmpfs de operador
+
+En el VPS el sandbox salió con exit 1: `install: cannot stat
+'/run/optimus-secrets/optimus-ldap-password': Permission denied`.
+Con `cap_drop: ALL` root no tiene `DAC_OVERRIDE`, así que no puede
+ni entrar al tmpfs 0700 de `operador` para crear el destino.
+Corrección sin capabilities nuevas: root lee la fuente 600 (es
+suya) y pasa el contenido por un pipe a un proceso ya bajado a
+`operador` con `setpriv`, que crea el destino 0400 con `umask 077`
+(temporal + `mv` atómico en el mismo directorio). `CHOWN` ya no
+hace falta y se retira; quedan solo `SETUID`/`SETGID` para bajar
+privilegios. Sin secretos en argv y sin abrir permisos.
