@@ -19,8 +19,8 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-Apache--2.0-blue" alt="Licencia Apache-2.0"></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab" alt="Python 3.11 o superior">
-  <img src="https://img.shields.io/badge/estado-Fase%201%20%C2%B7%20sandbox%20Kali-orange" alt="Estado: Fase 1, sandbox Kali">
-  <img src="https://img.shields.io/badge/pruebas-35%20OK-brightgreen" alt="Pruebas: 35 OK">
+  <img src="https://img.shields.io/badge/estado-Fase%202%20%C2%B7%20orquestador-orange" alt="Estado: Fase 2, orquestador">
+  <img src="https://img.shields.io/badge/pruebas-63%20OK-brightgreen" alt="Pruebas: 63 OK">
   <img src="https://img.shields.io/badge/idiomas-espa%C3%B1ol%20%C2%B7%20English-red" alt="Idiomas: español e inglés">
 </p>
 
@@ -52,16 +52,17 @@ Optimus Prime ejecuta un encargo de red team como lo haría un equipo profesiona
 
 Multilingüe desde el inicio: español latinoamericano por defecto e inglés disponible en la portada y en la CLI (`--lang en` o `OPTIMUS_LANG=en`). Descripciones traducidas; comandos y código en inglés. Ver [`docs/i18n.md`](docs/i18n.md).
 
-## Estado actual: Fase 1 (sandbox Kali)
+## Estado actual: Fase 2 (orquestador y agentes por fase)
 
-La Fase 0 construyó la base segura y la **Fase 1 añade el sandbox Kali** preparado localmente, listo para desplegar en Contabo. Todavía no hay agentes ofensivos autónomos (Fase 2):
+La Fase 0 construyó la base segura, la Fase 1 el sandbox Kali (preparado localmente, despliegue en Contabo pendiente) y la **Fase 2 añade el orquestador**: el contrato se convierte en un encargo con plan recon → web → reporte, estado SQLite y especialistas con contexto acotado. Todavía no hay cerebro LLM (Fase 4): los especialistas ejecutan lo que un ejecutor inyectado les da dentro del sandbox.
 
 - ✅ Contrato de alcance en JSON con validación estricta (objetivos IP/CIDR/dominio, ventana temporal, acciones permitidas y prohibidas, límites de ritmo).
 - ✅ Puerta de seguridad que deniega cualquier objetivo o acción fuera del contrato, con parada global.
 - ✅ Registro de evidencia append-only con cadena de hashes SHA-256, redacción de secretos y verificación offline.
 - ✅ CLI para validar contratos, registrar/verificar evidencia, sandbox y egress, en español e inglés.
 - ✅ Sandbox Kali mínimo (2 GB, sin root, sin puertos publicados) con egress solo al contrato y sesiones tmux persistentes. Ver [`docs/fase-1-sandbox.md`](docs/fase-1-sandbox.md).
-- ✅ **35 pruebas automatizadas, todas pasando.**
+- ✅ Orquestador con plan por fases, estado SQLite (encargos, objetivos, tareas, hallazgos, eventos), puerta en cada acción, parada global y reanudación. Especialistas recon (parser nmap XML, inventario solo en alcance), web (hallazgos con severidad/CWE) y reporte (`informe.md` en español). Ver [`docs/fase-2-orquestador.md`](docs/fase-2-orquestador.md).
+- ✅ **63 pruebas automatizadas, todas pasando.**
 
 Las fases siguientes están en el [`docs/roadmap.md`](docs/roadmap.md).
 
@@ -153,8 +154,8 @@ Cuando existan números medidos por nosotros, se publicarán aquí con su metodo
 | Fase | Qué entrega | Estado |
 |---|---|---|
 | 0 | Fundación segura: contrato, puerta, evidencia, CLI | ✅ Hecha |
-| 1 | Sandbox Kali y laboratorio aislado en Contabo | ✅ Preparada localmente (35 pruebas OK); despliegue pendiente |
-| 2 | Orquestador y agentes por fase | Pendiente |
+| 1 | Sandbox Kali y laboratorio aislado en Contabo | ✅ Preparada localmente; despliegue pendiente |
+| 2 | Orquestador y agentes por fase | ✅ Hecha (63 pruebas OK) |
 | 3 | Grafo de conocimiento y reporte | Pendiente |
 | 4 | Modelos por niveles y modo local gratis | Pendiente |
 | 5 | MCP para Claude Code y Codex | Pendiente |
@@ -163,7 +164,7 @@ Cuando existan números medidos por nosotros, se publicarán aquí con su metodo
 
 Detalle en [`docs/roadmap.md`](docs/roadmap.md).
 
-## Instalación y uso (Fase 1)
+## Instalación y uso (Fase 2)
 
 Requisitos: Python 3.11 o superior. Sin dependencias externas en esta fase.
 
@@ -181,6 +182,13 @@ python -m optimus verificar-evidencia evidencia.jsonl
 # Inglés en la CLI (también con OPTIMUS_LANG=en)
 python -m optimus --lang en validate-contract examples/contrato-laboratorio.json
 
+# Crear un encargo desde el contrato y ver su plan recon → web → reporte
+python -m optimus encargo crear examples/contrato-laboratorio.json
+python -m optimus encargo plan 1
+python -m optimus tarea listar 1
+python -m optimus hallazgo listar 1
+python -m optimus informe generar 1 --salida informe.md
+
 # Ejecutar las pruebas
 python -m unittest discover -s tests -v
 ```
@@ -191,6 +199,8 @@ python -m unittest discover -s tests -v
 - [`docs/arquitectura.md`](docs/arquitectura.md) — orquestador, agentes por fase, sandbox, grafo de conocimiento, modelos por niveles y MCP.
 - [`docs/reglas-de-enfrentamiento.md`](docs/reglas-de-enfrentamiento.md) — reglas de enfrentamiento (RoE) y formato obligatorio del contrato de alcance.
 - [`docs/flujo-cliente.md`](docs/flujo-cliente.md) — cómo se usa en un encargo real contratado, y cómo se complementa con ARTEX.
+- [`docs/fase-1-sandbox.md`](docs/fase-1-sandbox.md) — sandbox Kali, egress por contrato y sesiones tmux.
+- [`docs/fase-2-orquestador.md`](docs/fase-2-orquestador.md) — orquestador, estado SQLite y especialistas recon/web/reporte.
 - [`docs/roadmap.md`](docs/roadmap.md) — fases del proyecto.
 - [`docs/evaluacion-decepticon-y-plan.md`](docs/evaluacion-decepticon-y-plan.md) — evaluación de referencia y plan por fases con costos.
 

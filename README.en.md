@@ -19,8 +19,8 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache-2.0 license"></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab" alt="Python 3.11 or later">
-  <img src="https://img.shields.io/badge/status-Phase%201%20%C2%B7%20Kali%20sandbox-orange" alt="Status: Phase 1, Kali sandbox">
-  <img src="https://img.shields.io/badge/tests-35%20OK-brightgreen" alt="Tests: 35 OK">
+  <img src="https://img.shields.io/badge/status-Phase%202%20%C2%B7%20orchestrator-orange" alt="Status: Phase 2, orchestrator">
+  <img src="https://img.shields.io/badge/tests-63%20OK-brightgreen" alt="Tests: 63 OK">
   <img src="https://img.shields.io/badge/languages-Spanish%20%C2%B7%20English-red" alt="Languages: Spanish and English">
 </p>
 
@@ -52,15 +52,17 @@ Optimus Prime runs a red team engagement the way a professional team would, not 
 
 Multilingual by design: Spanish (Latin American) by default and English available in the README and the CLI (`--lang en` or `OPTIMUS_LANG=en`). Descriptions are translated; commands and code stay in English. See [`docs/i18n.md`](docs/i18n.md).
 
-## Current status: Phase 1 (Kali sandbox)
+## Current status: Phase 2 (orchestrator and phase agents)
 
-Be honest with yourself before going further: **there is no real offensive capability yet**. This first phase builds the base that makes everything else safe:
+Phase 0 built the secure base, Phase 1 the Kali sandbox (prepared locally, Contabo deployment pending), and **Phase 2 adds the orchestrator**: the contract becomes an engagement with a recon → web → report plan, SQLite state, and specialists with bounded context. There is no LLM brain yet (Phase 4): specialists run what an injected executor gives them inside the sandbox.
 
 - ✅ JSON scope contract with strict validation (IP/CIDR/domain targets, time window, allowed and forbidden actions, rate limits).
 - ✅ Security gate that denies any target or action outside the contract, with a global stop.
 - ✅ Append-only evidence log with a SHA-256 hash chain, secret redaction, and offline verification.
 - ✅ CLI to validate contracts and record/verify evidence, in Spanish and English.
-- ✅ **27 automated tests, all passing.**
+- ✅ Kali sandbox with contract-only egress and persistent tmux sessions. See [`docs/fase-1-sandbox.md`](docs/fase-1-sandbox.md) (Spanish).
+- ✅ Orchestrator with phase plan, SQLite state (engagements, targets, tasks, findings, events), gate on every action, global stop and resume. Recon (nmap XML parser, in-scope inventory only), web (findings with severity/CWE) and report (`informe.md` in Spanish) specialists. See [`docs/fase-2-orquestador.md`](docs/fase-2-orquestador.md) (Spanish).
+- ✅ **63 automated tests, all passing.**
 
 The following phases are in [`docs/roadmap.md`](docs/roadmap.md) (currently in Spanish).
 
@@ -151,9 +153,9 @@ When numbers measured by us exist, they will be published here with their method
 
 | Phase | What it delivers | Status |
 |---|---|---|
-| 0 | Secure foundation: contract, gate, evidence, CLI | ✅ Done (35 tests OK) |
-| 1 | Kali sandbox and isolated lab on Contabo | ✅ Prepared locally (35 tests OK); deployment pending |
-| 2 | Orchestrator and agents by phase | Pending |
+| 0 | Secure foundation: contract, gate, evidence, CLI | ✅ Done |
+| 1 | Kali sandbox and isolated lab on Contabo | ✅ Prepared locally; deployment pending |
+| 2 | Orchestrator and agents by phase | ✅ Done (63 tests OK) |
 | 3 | Knowledge graph and reporting | Pending |
 | 4 | Tiered models and free local mode | Pending |
 | 5 | MCP for Claude Code and Codex | Pending |
@@ -162,7 +164,7 @@ When numbers measured by us exist, they will be published here with their method
 
 Detail in [`docs/roadmap.md`](docs/roadmap.md) (currently in Spanish).
 
-## Installation and use (Phase 1)
+## Installation and use (Phase 2)
 
 Requirements: Python 3.11 or later. No external dependencies in this phase.
 
@@ -180,6 +182,13 @@ python -m optimus --lang en verify-evidence evidence.jsonl
 # Spanish remains the default; OPTIMUS_LANG also works
 OPTIMUS_LANG=en python -m optimus verify-evidence evidence.jsonl
 
+# Create an engagement from the contract and see its recon → web → report plan
+python -m optimus --lang en engagement create examples/contrato-laboratorio.json
+python -m optimus --lang en engagement plan 1
+python -m optimus --lang en task list 1
+python -m optimus --lang en finding list 1
+python -m optimus --lang en report generate 1 --output informe.md
+
 # Run the tests
 python -m unittest discover -s tests -v
 ```
@@ -192,6 +201,8 @@ Most documents are currently in Spanish; translations follow the process in [`do
 - [`docs/arquitectura.md`](docs/arquitectura.md) — orchestrator, agents by phase, sandbox, knowledge graph, tiered models, and MCP.
 - [`docs/reglas-de-enfrentamiento.md`](docs/reglas-de-enfrentamiento.md) — rules of engagement (RoE) and the mandatory scope-contract format.
 - [`docs/flujo-cliente.md`](docs/flujo-cliente.md) — how it is used in a real contracted engagement, and how it complements ARTEX.
+- [`docs/fase-1-sandbox.md`](docs/fase-1-sandbox.md) — Kali sandbox, contract egress and tmux sessions (Spanish).
+- [`docs/fase-2-orquestador.md`](docs/fase-2-orquestador.md) — orchestrator, SQLite state and recon/web/report specialists (Spanish).
 - [`docs/roadmap.md`](docs/roadmap.md) — project phases.
 - [`docs/evaluacion-decepticon-y-plan.md`](docs/evaluacion-decepticon-y-plan.md) — reference evaluation and phased plan with costs.
 
