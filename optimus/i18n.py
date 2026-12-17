@@ -18,7 +18,7 @@ _MESSAGES: dict[str, dict[str, str]] = {
     "es": {
         "cli_description": (
             "Optimus Prime — solo uso autorizado. "
-            "Fase 2: contrato, evidencia, sandbox Kali y orquestador con agentes por fase."
+            "Fase 3: contrato, evidencia, sandbox, orquestador y modelos por niveles con tope de gasto."
         ),
         "language_help": "idioma de los mensajes: es (defecto) o en",
         "validate_help": "valida un contrato de alcance JSON",
@@ -81,11 +81,25 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "no_tasks": "  (sin tareas)",
         "no_findings": "  (sin hallazgos registrados)",
         "report_written": "Informe generado: {ruta}",
+        "model_help": "modelos por niveles: listar o probar",
+        "model_list_help": "lista perfiles eco/pro/local y precios de referencia",
+        "model_test_help": "prueba una llamada mínima al nivel (requiere clave en el entorno)",
+        "model_level_help": "nivel: eco | pro | local",
+        "model_line": "  {nivel}: {modelo} ({base}) entrada US${entrada}/M caché US${cache}/M salida US${salida}/M",
+        "model_test_ok": "Modelo {nivel}/{modelo} responde: {texto} (costo estimado US${costo})",
+        "model_error": "Error de modelo: {error}",
+        "budget_help": "presupuesto del encargo: ver o fijar el tope de gasto",
+        "budget_show_help": "muestra tope, gasto estimado y llamadas",
+        "budget_set_help": "fija el tope duro de gasto en USD",
+        "budget_amount_help": "tope en USD, p. ej. 0.50",
+        "budget_none": "Encargo {id}: sin tope de gasto fijado (gasto estimado US${gastado}, {llamadas} llamadas)",
+        "budget_line": "Encargo {id}: tope US${tope} gastado US${gastado} restante US${restante} ({llamadas} llamadas, {entrada} tokens entrada, {salida} salida)",
+        "budget_set": "Encargo {id}: tope de gasto fijado en US${tope}",
     },
     "en": {
         "cli_description": (
             "Optimus Prime — authorized use only. "
-            "Phase 2: contract, evidence, Kali sandbox, and orchestrator with phase agents."
+            "Phase 3: contract, evidence, sandbox, orchestrator, and tiered models with a hard spend cap."
         ),
         "language_help": "message language: es (default) or en",
         "validate_help": "validate a JSON scope contract",
@@ -148,6 +162,20 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "no_tasks": "  (no tasks)",
         "no_findings": "  (no findings recorded)",
         "report_written": "Report generated: {ruta}",
+        "model_help": "tiered models: list or test",
+        "model_list_help": "list eco/pro/local profiles and reference prices",
+        "model_test_help": "run a minimal call to the tier (key required in environment)",
+        "model_level_help": "tier: eco | pro | local",
+        "model_line": "  {nivel}: {modelo} ({base}) input US${entrada}/M cache US${cache}/M output US${salida}/M",
+        "model_test_ok": "Model {nivel}/{modelo} replies: {texto} (estimated cost US${costo})",
+        "model_error": "Model error: {error}",
+        "budget_help": "engagement budget: show or set the spend cap",
+        "budget_show_help": "show cap, estimated spend, and calls",
+        "budget_set_help": "set the hard spend cap in USD",
+        "budget_amount_help": "cap in USD, e.g. 0.50",
+        "budget_none": "Engagement {id}: no spend cap set (estimated spend US${gastado}, {llamadas} calls)",
+        "budget_line": "Engagement {id}: cap US${tope} spent US${gastado} remaining US${restante} ({llamadas} calls, {entrada} input tokens, {salida} output)",
+        "budget_set": "Engagement {id}: spend cap set to US${tope}",
     },
 }
 

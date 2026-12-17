@@ -1,7 +1,7 @@
 """Optimus Prime: red team profesional solo dentro del alcance autorizado.
 
-Fase 2: contrato de alcance, puerta de seguridad, evidencia íntegra,
-sandbox Kali y orquestador con especialistas recon/web/reporte.
+Fase 3: contrato, puerta, evidencia, sandbox, orquestador y
+modelos por niveles con tope duro de gasto.
 """
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"

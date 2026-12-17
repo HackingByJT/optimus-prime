@@ -1,4 +1,4 @@
-"""CLI de Optimus Prime (Fase 2: fundación, sandbox y orquestador)."""
+"""CLI de Optimus Prime (Fase 3: modelos por niveles con tope)."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from .especialistas import Reporte
 from .estado import Estado
 from .evidencia import registrar, verificar
 from .i18n import SUPPORTED_LANGUAGES, resolve_language, t
+from .modelos import PERFILES, ClienteModelo, ErrorModelo
 from .orquestador import Orquestador
 
 
@@ -275,6 +276,70 @@ def _cmd_informe_generar(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_modelo_listar(args: argparse.Namespace) -> int:
+    for perfil in PERFILES.values():
+        print(t(args.lang, "model_line", nivel=perfil.nivel,
+                modelo=perfil.modelo, base=perfil.base_url,
+                entrada=perfil.precio_entrada, cache=perfil.precio_cache,
+                salida=perfil.precio_salida))
+    return 0
+
+
+def _cmd_modelo_probar(args: argparse.Namespace) -> int:
+    try:
+        respuesta = ClienteModelo().completar(args.nivel, [
+            {"role": "user", "content": "Responde solo: ok"}])
+    except ErrorModelo as exc:
+        print(t(args.lang, "model_error", error=exc), file=sys.stderr)
+        return 1
+    print(t(args.lang, "model_test_ok", nivel=respuesta.nivel,
+            modelo=respuesta.modelo, texto=respuesta.texto.strip()[:80],
+            costo=f"{respuesta.costo_usd:.6f}"))
+    return 0
+
+
+def _cmd_presupuesto_ver(args: argparse.Namespace) -> int:
+    estado, orquestador = _abrir_orquestador(args)
+    with estado:
+        try:
+            presupuesto = orquestador.presupuesto_de(args.encargo_id)
+            uso = estado.uso_llm(args.encargo_id)
+        except KeyError:
+            print(t(args.lang, "engagement_not_found", id=args.encargo_id),
+                  file=sys.stderr)
+            return 1
+    if presupuesto is None:
+        print(t(args.lang, "budget_none", id=args.encargo_id,
+                gastado=f"{uso['gastado_usd']:.4f}",
+                llamadas=uso["llamadas"]))
+    else:
+        r = presupuesto.resumen()
+        print(t(args.lang, "budget_line", id=args.encargo_id,
+                tope=f"{r['tope_usd']:.2f}",
+                gastado=f"{r['gastado_usd']:.4f}",
+                restante=f"{r['restante_usd']:.4f}",
+                llamadas=r["llamadas"], entrada=r["tokens_entrada"],
+                salida=r["tokens_salida"]))
+    return 0
+
+
+def _cmd_presupuesto_fijar(args: argparse.Namespace) -> int:
+    estado, orquestador = _abrir_orquestador(args)
+    with estado:
+        try:
+            orquestador.fijar_presupuesto(args.encargo_id, args.tope)
+        except KeyError:
+            print(t(args.lang, "engagement_not_found", id=args.encargo_id),
+                  file=sys.stderr)
+            return 1
+        except ValueError as exc:
+            print(t(args.lang, "model_error", error=exc), file=sys.stderr)
+            return 1
+    print(t(args.lang, "budget_set", id=args.encargo_id,
+            tope=f"{args.tope:.2f}"))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     lang = resolve_language(_language_from_argv(argv))
@@ -422,6 +487,43 @@ def main(argv: list[str] | None = None) -> int:
         help=t(lang, "report_output_help"))
     _opciones_estado(p_informe_generar)
     p_informe_generar.set_defaults(func=_cmd_informe_generar)
+
+    p_modelo = sub.add_parser(
+        "modelo", aliases=["model"], parents=[language_parent],
+        help=t(lang, "model_help"))
+    sub_modelo = p_modelo.add_subparsers(dest="subcomando", required=True)
+    p_modelo_listar = sub_modelo.add_parser(
+        "listar", aliases=["list"], parents=[language_parent],
+        help=t(lang, "model_list_help"))
+    p_modelo_listar.set_defaults(func=_cmd_modelo_listar)
+    p_modelo_probar = sub_modelo.add_parser(
+        "probar", aliases=["test"], parents=[language_parent],
+        help=t(lang, "model_test_help"))
+    p_modelo_probar.add_argument("nivel", choices=sorted(PERFILES),
+                                 help=t(lang, "model_level_help"))
+    p_modelo_probar.set_defaults(func=_cmd_modelo_probar)
+
+    p_presupuesto = sub.add_parser(
+        "presupuesto", aliases=["budget"], parents=[language_parent],
+        help=t(lang, "budget_help"))
+    sub_presupuesto = p_presupuesto.add_subparsers(
+        dest="subcomando", required=True)
+    p_presupuesto_ver = sub_presupuesto.add_parser(
+        "ver", aliases=["show"], parents=[language_parent],
+        help=t(lang, "budget_show_help"))
+    p_presupuesto_ver.add_argument("encargo_id", type=int,
+                                   help=t(lang, "engagement_id_help"))
+    _opciones_estado(p_presupuesto_ver)
+    p_presupuesto_ver.set_defaults(func=_cmd_presupuesto_ver)
+    p_presupuesto_fijar = sub_presupuesto.add_parser(
+        "fijar", aliases=["set"], parents=[language_parent],
+        help=t(lang, "budget_set_help"))
+    p_presupuesto_fijar.add_argument("encargo_id", type=int,
+                                     help=t(lang, "engagement_id_help"))
+    p_presupuesto_fijar.add_argument("tope", type=float,
+                                     help=t(lang, "budget_amount_help"))
+    _opciones_estado(p_presupuesto_fijar)
+    p_presupuesto_fijar.set_defaults(func=_cmd_presupuesto_fijar)
 
     args = parser.parse_args(argv)
     # --lang may appear before or after the subcommand; environment and the

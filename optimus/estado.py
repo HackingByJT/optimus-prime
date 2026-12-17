@@ -72,6 +72,17 @@ CREATE TABLE IF NOT EXISTS hallazgos (
     estado TEXT NOT NULL DEFAULT 'abierto',
     creado TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS uso_llm (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    encargo_id INTEGER NOT NULL REFERENCES encargos(id),
+    nivel TEXT NOT NULL,
+    modelo TEXT NOT NULL,
+    tokens_entrada INTEGER NOT NULL DEFAULT 0,
+    tokens_cache INTEGER NOT NULL DEFAULT 0,
+    tokens_salida INTEGER NOT NULL DEFAULT 0,
+    costo_usd REAL NOT NULL DEFAULT 0,
+    creado TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS eventos (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     encargo_id INTEGER NOT NULL REFERENCES encargos(id),
@@ -97,6 +108,7 @@ class Encargo:
     detenido: bool
     creado: str
     actualizado: str
+    presupuesto_usd: float | None = None
 
 
 @dataclass
@@ -167,6 +179,12 @@ class Estado:
         self._db.row_factory = sqlite3.Row
         self._db.execute("PRAGMA foreign_keys = ON")
         self._db.executescript(_ESQUEMA)
+        # Migración Fase 3: tope de gasto por encargo en bases previas.
+        columnas = {f["name"] for f in
+                    self._db.execute("PRAGMA table_info(encargos)")}
+        if "presupuesto_usd" not in columnas:
+            self._db.execute(
+                "ALTER TABLE encargos ADD COLUMN presupuesto_usd REAL")
         self._db.commit()
 
     def cerrar(self) -> None:
@@ -201,6 +219,7 @@ class Estado:
             contrato=json.loads(fila["contrato_json"]), estado=fila["estado"],
             detenido=bool(fila["detenido"]), creado=fila["creado"],
             actualizado=fila["actualizado"],
+            presupuesto_usd=fila["presupuesto_usd"],
         )
 
     def listar_encargos(self) -> list[Encargo]:
@@ -442,6 +461,44 @@ class Estado:
                    hash_evidencia=f["hash_evidencia"], creado=f["creado"])
             for f in filas
         ]
+
+    # -- presupuesto y uso LLM (Fase 3) -----------------------------------
+
+    def fijar_presupuesto(self, encargo_id: int,
+                          tope_usd: float | None) -> Encargo:
+        if tope_usd is not None and tope_usd <= 0:
+            raise ValueError("el tope de gasto debe ser mayor que cero")
+        self.obtener_encargo(encargo_id)
+        self._db.execute(
+            "UPDATE encargos SET presupuesto_usd = ?, actualizado = ?"
+            " WHERE id = ?", (tope_usd, _ahora(), encargo_id))
+        self._db.commit()
+        return self.obtener_encargo(encargo_id)
+
+    def registrar_uso_llm(self, encargo_id: int, nivel: str, modelo: str,
+                          tokens_entrada: int, tokens_cache: int,
+                          tokens_salida: int, costo_usd: float) -> None:
+        self._db.execute(
+            "INSERT INTO uso_llm (encargo_id, nivel, modelo,"
+            " tokens_entrada, tokens_cache, tokens_salida, costo_usd, creado)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (encargo_id, nivel, modelo, tokens_entrada, tokens_cache,
+             tokens_salida, costo_usd, _ahora()))
+        self._db.commit()
+
+    def uso_llm(self, encargo_id: int) -> dict:
+        fila = self._db.execute(
+            "SELECT COUNT(*) AS llamadas,"
+            " COALESCE(SUM(tokens_entrada),0) AS entrada,"
+            " COALESCE(SUM(tokens_cache),0) AS cache,"
+            " COALESCE(SUM(tokens_salida),0) AS salida,"
+            " COALESCE(SUM(costo_usd),0) AS costo"
+            " FROM uso_llm WHERE encargo_id = ?", (encargo_id,)).fetchone()
+        return {"llamadas": fila["llamadas"],
+                "tokens_entrada": fila["entrada"],
+                "tokens_cache": fila["cache"],
+                "tokens_salida": fila["salida"],
+                "gastado_usd": round(fila["costo"], 6)}
 
     # -- resumen ----------------------------------------------------------
 

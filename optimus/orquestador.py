@@ -17,7 +17,11 @@ from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 
+import json
+
 from .contrato import ContratoAlcance, validar_contrato
+from .modelos import (NIVEL_POR_FASE, ClienteModelo, Presupuesto,
+                      PresupuestoAgotado, RespuestaModelo, degradar)
 from .estado import Estado, Tarea
 from .evidencia import registrar as registrar_evidencia
 from .puerta import Decision, PuertaSeguridad
@@ -35,9 +39,11 @@ EjecutorTarea = Callable[[dict], dict | str]
 
 class Orquestador:
     def __init__(self, estado: Estado,
-                 ruta_evidencia: str | Path | None = None) -> None:
+                 ruta_evidencia: str | Path | None = None,
+                 cliente_modelo: ClienteModelo | None = None) -> None:
         self.estado = estado
         self.ruta_evidencia = Path(ruta_evidencia) if ruta_evidencia else None
+        self.cliente_modelo = cliente_modelo or ClienteModelo()
         self._puertas: dict[int, PuertaSeguridad] = {}
 
     # -- creación y plan --------------------------------------------------
@@ -348,6 +354,118 @@ class Orquestador:
                                                estado="completado")
                 self.registrar_evento(encargo_id, "encargo_completado",
                                       "Plan del encargo completado")
+
+    # -- modelos y presupuesto (Fase 3) -----------------------------------
+
+    def fijar_presupuesto(self, encargo_id: int,
+                          tope_usd: float | None) -> None:
+        self.estado.fijar_presupuesto(encargo_id, tope_usd)
+        self.registrar_evento(
+            encargo_id, "presupuesto_fijado",
+            f"Tope de gasto fijado: "
+            f"{'sin tope' if tope_usd is None else f'US${tope_usd:.2f}'}",
+            {"tope_usd": tope_usd})
+
+    def presupuesto_de(self, encargo_id: int) -> Presupuesto | None:
+        encargo = self.estado.obtener_encargo(encargo_id)
+        if encargo.presupuesto_usd is None:
+            return None
+        uso = self.estado.uso_llm(encargo_id)
+        return Presupuesto(
+            tope_usd=encargo.presupuesto_usd,
+            gastado_usd=uso["gastado_usd"], llamadas=uso["llamadas"],
+            tokens_entrada=uso["tokens_entrada"],
+            tokens_cache=uso["tokens_cache"],
+            tokens_salida=uso["tokens_salida"])
+
+    def llamar_modelo(self, encargo_id: int, fase: str,
+                      mensajes: list[dict],
+                      nivel: str | None = None) -> RespuestaModelo:
+        """Llama al modelo con enrutado, degradación y tope duro.
+
+        Al alcanzar el tope no se llama: se registra en estado y
+        evidencia y se lanza ``PresupuestoAgotado``.
+        """
+        presupuesto = self.presupuesto_de(encargo_id)
+        nivel_base = nivel or NIVEL_POR_FASE.get(fase, "eco")
+        nivel_final = nivel_base
+        if presupuesto is not None:
+            try:
+                presupuesto.autorizar_llamada()
+            except PresupuestoAgotado as exc:
+                self.registrar_evento(
+                    encargo_id, "presupuesto_agotado", str(exc),
+                    presupuesto.resumen())
+                raise
+            nivel_final = degradar(nivel_base, presupuesto.fraccion)
+            if nivel_final != nivel_base:
+                self.registrar_evento(
+                    encargo_id, "modelo_degradado",
+                    f"Nivel {nivel_base} degradado a {nivel_final} "
+                    f"({presupuesto.fraccion:.0%} del tope gastado)",
+                    {"de": nivel_base, "a": nivel_final,
+                     **presupuesto.resumen()})
+        respuesta = self.cliente_modelo.completar(nivel_final, mensajes)
+        self.estado.registrar_uso_llm(
+            encargo_id, respuesta.nivel, respuesta.modelo,
+            respuesta.tokens_entrada, respuesta.tokens_cache,
+            respuesta.tokens_salida, respuesta.costo_usd)
+        self.registrar_evento(
+            encargo_id, "llamada_modelo",
+            f"Llamada {respuesta.nivel}/{respuesta.modelo}: "
+            f"{respuesta.tokens_entrada} entrada, "
+            f"{respuesta.tokens_salida} salida, "
+            f"US${respuesta.costo_usd:.4f}",
+            {"nivel": respuesta.nivel, "modelo": respuesta.modelo,
+             "tokens_entrada": respuesta.tokens_entrada,
+             "tokens_cache": respuesta.tokens_cache,
+             "tokens_salida": respuesta.tokens_salida,
+             "costo_usd": respuesta.costo_usd})
+        return respuesta
+
+    def ejecutor_llm(self, fase: str) -> EjecutorTarea:
+        """Ejecutor que pide acciones al modelo y las pasa por la puerta.
+
+        El modelo propone acciones en JSON; cada una se valida con
+        ``proponer_accion``. Fuera del contrato: denegada y registrada,
+        nunca ejecutada. Este ejecutor no toca la red del blanco: las
+        acciones permitidas quedan como plan para el especialista.
+        """
+        def ejecutar(contexto: dict) -> dict:
+            encargo_id = contexto["encargo_id"]
+            sistema = (
+                "Eres un especialista de red team en un encargo "
+                "autorizado. Propón acciones SOLO contra los objetivos "
+                "del alcance. Responde SOLO JSON: "
+                '{"acciones": [{"host": "...", "puerto": 3000, '
+                '"accion": "reconocimiento", "descripcion": "..."}], '
+                '"notas": "..."}')
+            respuesta = self.llamar_modelo(encargo_id, fase, [
+                {"role": "system", "content": sistema},
+                {"role": "user", "content": json.dumps(
+                    contexto, ensure_ascii=False)},
+            ])
+            try:
+                propuesta = json.loads(respuesta.texto)
+                acciones = propuesta.get("acciones", [])
+            except (json.JSONDecodeError, AttributeError):
+                acciones, propuesta = [], {}
+            permitidas, denegadas = [], []
+            for accion in acciones if isinstance(acciones, list) else []:
+                if not isinstance(accion, dict) or "host" not in accion:
+                    continue
+                decision = self.proponer_accion(
+                    encargo_id, str(accion["host"]),
+                    str(accion.get("accion", "reconocimiento")),
+                    puerto=accion.get("puerto"))
+                destino = permitidas if decision.permitido else denegadas
+                destino.append({**accion, "motivo": decision.motivo})
+            return {"nivel": respuesta.nivel, "modelo": respuesta.modelo,
+                    "costo_usd": respuesta.costo_usd,
+                    "acciones_permitidas": permitidas,
+                    "acciones_denegadas": denegadas,
+                    "notas": propuesta.get("notas", "")}
+        return ejecutar
 
     # -- eventos y evidencia ----------------------------------------------
 
