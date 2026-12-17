@@ -26,29 +26,29 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
 - Pruebas automatizadas en verde. Detalle en [`fase-2-orquestador.md`](fase-2-orquestador.md).
 - Post-explotación, movimiento lateral y C2 de laboratorio quedan para fases posteriores.
 
-## Fase 3 — Modelos por niveles con tope de gasto ✅ (actual)
+## Fase 3 — Modelos por niveles con tope de gasto ✅
 
 - Perfiles `eco` (DeepSeek Flash), `pro` (DeepSeek V4 Pro) y `local` (Ollama qwen3:4b gratis), cliente OpenAI-compatible sin dependencias, clave solo desde `DEEPSEEK_API_KEY`.
 - Presupuesto duro por encargo en USD estimado, degradación pro→eco→local al acercarse al tope, contexto acotado por llamada y registro en estado + evidencia.
 - Ejecutor LLM: propone acciones en JSON y cada una pasa por la puerta; fuera del contrato, denegada.
 - 80 pruebas automatizadas en verde. Detalle en [`fase-3-modelos.md`](fase-3-modelos.md).
 
-## Fase 4 — Grafo de conocimiento y reporte
+## Fase 4 — Benchmark honesto A/B/C ✅ (actual)
 
-- Grafo de activos, identidades, hallazgos y cadenas de ataque.
-- Informe en español con evidencia verificable, severidad y recomendaciones de detección y endurecimiento.
-- Comparación entre corridas (qué cambió, qué se cerró, qué sigue abierto).
+- Manifiesto de clases OWASP de Juice Shop con peso por severidad, importadores ARTEX (Markdown y calidad JSON) y Optimus JSON, deduplicación y clasificación por título.
+- Puntuación: cobertura simple y ponderada, evidencia, falsos positivos, costo por hallazgo, duración e índice transparente 0-100; sin datos se dice «sin datos» y no hay ganador.
+- Línea base real documentada: ARTEX + DeepSeek, 33 hallazgos, índice 91.2, ~US$1.43. Optimus y Decepticon, sin corrida comparable todavía.
+- 93 pruebas automatizadas en verde. Detalle en [`fase-4-benchmark.md`](fase-4-benchmark.md).
 
 ## Fase 5 — MCP para Claude Code y Codex
 
 - Servidor MCP: crear operación (exige contrato), estado, parada, hallazgos y exportar evidencia.
 - Guía de operación desde Claude Code y Codex CLI.
 
-## Fase 6 — Calidad medible
+## Fase 6 — Grafo de conocimiento y calidad medible
 
-- Benchmark de laboratorio repetible contra blancos conocidos.
-- Métricas por corrida: hallazgos confirmados, falsos positivos, tiempo y costo.
-- Comparación honesta contra otras herramientas en el mismo laboratorio y con el mismo modelo.
+- Grafo de activos, identidades, hallazgos y cadenas de ataque.
+- Comparación entre corridas (qué cambió, qué se cerró, qué sigue abierto) sobre el benchmark de la Fase 4.
 
 ## Fase 7 — Defensa verificable
 
