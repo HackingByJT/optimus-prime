@@ -13,6 +13,7 @@ completo (``docker exec <contenedor> ...``) y un timeout, y devuelve
 
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 from collections.abc import Callable
@@ -31,11 +32,50 @@ TIMEOUT_DEFECTO = 60.0
 
 # Metacaracteres de shell y sustituciones: nunca en un argv válido.
 _METACARACTERES = re.compile(r"[;&|`$<>\n\r\x00]|\$\(|&&|\|\|")
-# En el cuerpo JSON de una petición (curl -d/--json) el $ es dato, no
-# shell: operadores NoSQL ($ne/$gt) deben poder probarse (Fase 6.2).
-# Sin shell libre el argv nunca se interpreta: se sigue rechazando
-# $(...), backticks, ; & | < > y saltos de línea también en el cuerpo.
+# En el cuerpo de una petición (curl -d/--json) el $ solo es dato si
+# forma un operador NoSQL acotado dentro de JSON válido (Fase 10.5):
+# $regex anclado o $ne/$gt/$gte/$lt/$lte con escalar seguro. Sin shell
+# libre el argv nunca se interpreta, y aun así se rechaza $(...),
+# backticks, ; & | < > y saltos de línea también en el cuerpo.
 _METACARACTERES_CUERPO = re.compile(r"[;&|`<>\n\r\x00]|\$\(|&&|\|\|")
+_OPERADORES_NOSQL = frozenset({"$regex", "$ne", "$gt", "$gte", "$lt", "$lte"})
+_RE_PATRON_ANCLADO = re.compile(r"^\^[A-Za-z0-9_@.\-\\]+\$$")
+
+
+def _cuerpo_curl_valido(cuerpo: str) -> bool:
+    """True si el cuerpo no trae shell y todo $ es operador acotado."""
+    if _METACARACTERES_CUERPO.search(cuerpo):
+        return False
+    if "$" not in cuerpo:
+        return True
+    try:
+        datos = json.loads(cuerpo)
+    except (json.JSONDecodeError, TypeError):
+        return False
+
+    def revisar(valor: object) -> bool:
+        if isinstance(valor, dict):
+            for clave, hijo in valor.items():
+                if clave.startswith("$"):
+                    if clave not in _OPERADORES_NOSQL:
+                        return False
+                    if clave == "$regex":
+                        if not isinstance(hijo, str) or \
+                                not _RE_PATRON_ANCLADO.match(hijo):
+                            return False
+                    elif hijo is not None and not isinstance(
+                            hijo, (int, float, bool)):
+                        return False
+                elif "$" in clave or not revisar(hijo):
+                    return False
+            return True
+        if isinstance(valor, list):
+            return all(revisar(hijo) for hijo in valor)
+        if isinstance(valor, str):
+            return "$" not in valor
+        return valor is None or isinstance(valor, (int, float, bool))
+
+    return revisar(datos)
 _RE_HOST = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$")
 _RE_PUERTOS = re.compile(r"^\d{1,5}([,-]\d{1,5})*$")
 
@@ -918,8 +958,11 @@ def validar_argv(argv: object, accion: str | None = None) -> ObjetivoArgv:
     for i, arg in enumerate(argv):
         es_cuerpo = i > 0 and argv[i - 1] in (
             "-d", "--data", "--data-raw", "--data-binary", "--json")
-        patron = _METACARACTERES_CUERPO if es_cuerpo else _METACARACTERES
-        if patron.search(arg):
+        if es_cuerpo:
+            rechazado = not _cuerpo_curl_valido(arg)
+        else:
+            rechazado = bool(_METACARACTERES.search(arg))
+        if rechazado:
             raise ArgvRechazado(
                 f"metacarácter de shell no permitido en argv: {arg!r}")
     binario = argv[0].rsplit("/", 1)[-1]

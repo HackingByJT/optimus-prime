@@ -383,5 +383,5 @@ def acciones_nosql_operador(base: str, token: str,
               "-H", "Content-Type: application/json", *auth,
               "-d", json.dumps({
                   "id": {"$regex": patron},
-                  "message": f"{MARCADOR_XSS} optimus-lab nosql"})),
+                  "message": "optimus-lab nosql"})),
     ]

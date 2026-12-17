@@ -1287,7 +1287,14 @@ def diagnostico_sondas(resultados: list[dict]) -> list[dict]:
     op = _max("operador-resena-propia", "modificados")
     op_ctl = _min("operador-control", "modificados")
     if not (op is not None and op >= 1 and op_ctl == 0):
-        if op is None:
+        denegadas = [e for e in entradas
+                     if e["sonda"] == "operador-resena-propia"
+                     and e.get("estado_ejecucion") == "denegado"]
+        if denegadas:
+            detalle = denegadas[0].get("motivo") or "sin detalle"
+            motivo = ("sonda de operador sobre reseña propia denegada "
+                      f"antes de ejecutar: {detalle}")
+        elif op is None:
             motivo = ("sin sonda de operador sobre reseña propia: "
                       "no se resolvió el _id de la reseña de "
                       "laboratorio o la cadena no tuvo sesión")
