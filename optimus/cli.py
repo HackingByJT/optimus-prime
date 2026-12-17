@@ -403,7 +403,9 @@ def _cmd_corrida_ejecutar(args: argparse.Namespace) -> int:
         try:
             resumen = Corrida(orquestador, ejecutor).ejecutar(
                 args.encargo_id, simulacion=not args.ejecutar,
-                ruta_informe=args.salida, ruta_json=args.json)
+                ruta_informe=args.salida, ruta_json=args.json,
+                iteraciones=args.iteraciones,
+                max_acciones_total=args.max_acciones)
         except KeyError:
             print(t(args.lang, "engagement_not_found", id=args.encargo_id),
                   file=sys.stderr)
@@ -671,6 +673,12 @@ def main(argv: list[str] | None = None) -> int:
     p_corrida_ejecutar.add_argument(
         "--json", dest="json", default="optimus-resultado.json",
         help=t(lang, "run_json_help"))
+    p_corrida_ejecutar.add_argument(
+        "--iteraciones", "--iterations", dest="iteraciones",
+        type=int, default=3, help=t(lang, "run_iterations_help"))
+    p_corrida_ejecutar.add_argument(
+        "--max-acciones", "--max-actions", dest="max_acciones",
+        type=int, default=120, help=t(lang, "run_max_actions_help"))
     _opciones_estado(p_corrida_ejecutar)
     p_corrida_ejecutar.set_defaults(func=_cmd_corrida_ejecutar)
 

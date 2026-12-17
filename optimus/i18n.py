@@ -18,7 +18,7 @@ _MESSAGES: dict[str, dict[str, str]] = {
     "es": {
         "cli_description": (
             "Optimus Prime — solo uso autorizado. "
-            "Fase 5: contrato, evidencia, sandbox, orquestador, modelos por niveles, benchmark honesto, MCP y ejecución en sandbox."
+            "Fase 6: especialistas OWASP, arsenal ampliado e iteraciones, sobre contrato, evidencia, sandbox, modelos por niveles, benchmark y MCP."
         ),
         "language_help": "idioma de los mensajes: es (defecto) o en",
         "validate_help": "valida un contrato de alcance JSON",
@@ -118,11 +118,13 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "run_mode_real": "real en sandbox",
         "run_partial": " (parcial por tope de gasto)",
         "run_error": "Error de corrida: {error}",
+        "run_iterations_help": "iteraciones por tarea (defecto: 3, máximo 10)",
+        "run_max_actions_help": "tope de acciones totales de la corrida (defecto: 120)",
     },
     "en": {
         "cli_description": (
             "Optimus Prime — authorized use only. "
-            "Phase 5: contract, evidence, sandbox, orchestrator, tiered models, an honest benchmark, MCP, and sandbox execution."
+            "Phase 6: OWASP specialists, an expanded arsenal, and iterations, on top of the contract, evidence, sandbox, tiered models, benchmark, and MCP."
         ),
         "language_help": "message language: es (default) or en",
         "validate_help": "validate a JSON scope contract",
@@ -222,6 +224,8 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "run_mode_real": "real in sandbox",
         "run_partial": " (partial: spend cap reached)",
         "run_error": "Run error: {error}",
+        "run_iterations_help": "iterations per task (default: 3, max 10)",
+        "run_max_actions_help": "cap on total run actions (default: 120)",
     },
 }
 

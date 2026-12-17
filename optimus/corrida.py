@@ -1,4 +1,4 @@
-"""Corrida completa del encargo (Fase 5).
+"""Corrida completa del encargo (Fases 5 y 6).
 
 plan → acciones propuestas por el modelo → puerta → ejecución en el
 sandbox → hallazgos → informe + JSON propio para el benchmark.
@@ -20,18 +20,26 @@ import time
 from pathlib import Path
 
 from .ejecutor_sandbox import EjecutorSandbox
-from .especialistas import Reporte, Web
+from .especialistas import (ESPECIALISTAS_OWASP, Reporte, Web,
+                            acciones_recon_base)
 from .modelos import PresupuestoAgotado
 
 MAX_ACCIONES_POR_TAREA = 6
+ITERACIONES_DEFECTO = 3
+MAX_ACCIONES_TOTAL_DEFECTO = 120
 
 _SISTEMA_ACCIONES = (
     "Eres un especialista de red team en un encargo autorizado. Propón "
     "acciones SOLO contra los objetivos del alcance, como argv sin "
-    "shell de la lista blanca: curl (flags -s -i -I -k --max-time -X "
-    "-H -d -o /dev/null), nmap (-sV -sT -Pn -n -p PUERTO -oX -), "
-    "dig (+short) o nc (-z -w). Nada de shell ni metacaracteres. "
-    "Máximo {maximo} acciones. Responde SOLO JSON: "
+    "shell de la lista blanca: curl (-s -i -I -k --max-time -X -H -d "
+    "-b --json -o /dev/null), nmap (-sV -sT -Pn -n -p PUERTO -oX - "
+    "--script de la lista segura), dig (+short), nc (-z -w), whatweb "
+    "(-a 1..3), nikto (-h URL -maxtime 90s), sqlmap (-u URL --batch "
+    "--level 1..3 --risk 1..2 --technique BEUS, sin --dump ni "
+    "--os-shell) y gobuster (dir -u URL -w "
+    "/usr/share/optimus/wordlist.txt). Nada de shell, metacaracteres, "
+    "exfiltración ni DoS. No repitas acciones ya ejecutadas del "
+    "contexto. Máximo {maximo} acciones nuevas. Responde SOLO JSON: "
     '{{"acciones": [{{"argv": ["curl", "-s", "-i", "--max-time", "10", '
     '"http://10.77.0.1:3000/"], "descripcion": "..."}}], "notas": "..."}}'
 )
@@ -48,17 +56,15 @@ _SISTEMA_HALLAZGOS = (
 
 
 def _acciones_base(tarea) -> list[list[str]]:
-    """Acciones deterministas de simulación según la fase."""
+    """Acciones deterministas de simulación según la fase (Fase 6)."""
     if tarea.fase == "recon":
-        argv = ["nmap", "-sT", "-Pn", "-n"]
-        if tarea.puerto:
-            argv += ["-p", str(tarea.puerto)]
-        return [argv + [tarea.host]]
+        return acciones_recon_base(tarea.host, tarea.puerto)
     if tarea.fase == "web":
-        puerto = tarea.puerto or 80
-        esquema = "https" if puerto == 443 else "http"
-        return [["curl", "-s", "-i", "--max-time", "10",
-                 f"{esquema}://{tarea.host}:{puerto}/"]]
+        acciones: list[list[str]] = []
+        for especialista in ESPECIALISTAS_OWASP.values():
+            acciones += especialista.acciones_base(
+                tarea.host, tarea.puerto)
+        return acciones
     return []
 
 
@@ -79,11 +85,15 @@ class Corrida:
     # -- pasos ------------------------------------------------------------
 
     def _proponer_con_modelo(self, encargo_id: int, tarea,
-                             contexto: dict) -> list[dict]:
+                             contexto: dict,
+                             prompt_especialista: str = "") -> list[dict]:
+        sistema = _SISTEMA_ACCIONES.format(
+            maximo=MAX_ACCIONES_POR_TAREA)
+        if prompt_especialista:
+            sistema += " " + prompt_especialista
         respuesta = self.orquestador.llamar_modelo(
             encargo_id, tarea.fase, [
-                {"role": "system", "content": _SISTEMA_ACCIONES.format(
-                    maximo=MAX_ACCIONES_POR_TAREA)},
+                {"role": "system", "content": sistema},
                 {"role": "user", "content": json.dumps(
                     contexto, ensure_ascii=False)},
             ])
@@ -112,10 +122,15 @@ class Corrida:
                     ensure_ascii=False)},
             ])
         web = Web(self.orquestador)
+        titulos_previos = {
+            h.titulo.strip().lower()
+            for h in self.estado.listar_hallazgos(encargo_id)}
         registrados = 0
         for datos in _parsear_json(respuesta.texto).get("hallazgos", []):
             if not isinstance(datos, dict) or not datos.get("titulo"):
                 continue
+            if str(datos["titulo"]).strip().lower() in titulos_previos:
+                continue  # ya registrado en una iteración anterior
             try:
                 hallazgo = web.registrar_hallazgo(
                     encargo_id, str(datos["titulo"]),
@@ -128,10 +143,26 @@ class Corrida:
                 continue  # severidad/CWE inválidos: no se registra
             if hallazgo is not None:
                 registrados += 1
+                titulos_previos.add(hallazgo.titulo.strip().lower())
         return registrados
 
+    def _unidades(self, tarea) -> list[tuple[str, str, list[list[str]]]]:
+        """Unidades de trabajo: recon, o una por clase OWASP en web."""
+        if tarea.fase == "recon":
+            return [("recon", "Reconocimiento e inventario",
+                     acciones_recon_base(tarea.host, tarea.puerto))]
+        if tarea.fase == "web":
+            return [(e.clave, e.prompt,
+                     e.acciones_base(tarea.host, tarea.puerto))
+                    for e in ESPECIALISTAS_OWASP.values()]
+        return []
+
     def _ejecutar_tarea(self, encargo_id: int, tarea,
-                        simulacion: bool) -> dict:
+                        simulacion: bool, iteraciones: int = 1,
+                        presupuesto_acciones: list[int] | None = None,
+                        contexto_acumulado: list[dict] | None = None,
+                        ejecutadas_global: set | None = None,
+                        ) -> dict:
         decision = self.orquestador.proponer_accion(
             encargo_id, tarea.host, tarea.accion, puerto=tarea.puerto)
         if not decision.permitido:
@@ -140,36 +171,89 @@ class Corrida:
                 resultado={"motivo": decision.motivo})
             return {"tarea": tarea.id, "fase": tarea.fase,
                     "estado": "denegada", "acciones": [],
-                    "hallazgos": 0}
+                    "hallazgos": 0, "iteraciones": 0}
         self.estado.actualizar_encargo(encargo_id, estado="en_curso")
         self.estado.actualizar_tarea(tarea.id, estado="en_curso")
         self.orquestador.registrar_evento(
             encargo_id, "tarea_inicio",
             f"Tarea {tarea.id} ({tarea.fase}): {tarea.titulo}"
-            + (" [simulación]" if simulacion else ""),
-            {"tarea": tarea.id, "simulacion": simulacion})
-        if simulacion:
-            propuestas = [{"argv": argv} for argv in _acciones_base(tarea)]
-        else:
-            propuestas = self._proponer_con_modelo(
-                encargo_id, tarea,
-                self.orquestador.contexto_tarea(tarea.id))
-        resultados = [
-            self.ejecutor.ejecutar(
-                encargo_id, propuesta["argv"], accion=tarea.accion,
-                tarea_id=tarea.id, simulacion=simulacion)
-            for propuesta in propuestas
-        ]
+            + (" [simulación]" if simulacion else "")
+            + f" — hasta {iteraciones} iteraciones",
+            {"tarea": tarea.id, "simulacion": simulacion,
+             "iteraciones": iteraciones})
+        if presupuesto_acciones is None:
+            presupuesto_acciones = [MAX_ACCIONES_TOTAL_DEFECTO]
+        if contexto_acumulado is None:
+            contexto_acumulado = []
+        ejecutadas = ejecutadas_global if ejecutadas_global is not None \
+            else set()
+        resultados: list[dict] = []
         hallazgos = 0
-        if not simulacion:
-            hallazgos = self._analizar_hallazgos(
-                encargo_id, tarea, resultados)
+        iteraciones_hechas = 0
+        for iteracion in range(1, iteraciones + 1):
+            nuevas = 0
+            for clave, prompt, base in self._unidades(tarea):
+                propuestas: list[dict] = []
+                if iteracion == 1:
+                    propuestas += [{"argv": argv} for argv in base]
+                if not simulacion:
+                    contexto = self.orquestador.contexto_tarea(tarea.id)
+                    contexto["especialista"] = clave
+                    contexto["iteracion"] = iteracion
+                    contexto["contexto_acumulado"] = (
+                        contexto_acumulado[-12:])
+                    propuestas += self._proponer_con_modelo(
+                        encargo_id, tarea, contexto,
+                        prompt_especialista=prompt)
+                for propuesta in propuestas:
+                    argv = propuesta["argv"]
+                    clave_argv = tuple(argv)
+                    if clave_argv in ejecutadas:
+                        continue
+                    if presupuesto_acciones[0] <= 0:
+                        break
+                    ejecutadas.add(clave_argv)
+                    presupuesto_acciones[0] -= 1
+                    resultado = self.ejecutor.ejecutar(
+                        encargo_id, argv, accion=tarea.accion,
+                        tarea_id=tarea.id, simulacion=simulacion)
+                    resultado["especialista"] = clave
+                    resultado["iteracion"] = iteracion
+                    resultados.append(resultado)
+                    nuevas += 1
+                    if resultado["estado"] == "ejecutado":
+                        contexto_acumulado.append({
+                            "especialista": clave,
+                            "argv": argv,
+                            "codigo": resultado.get("codigo"),
+                            "salida": resultado.get("salida", "")[:1000],
+                        })
+                if not simulacion:
+                    de_unidad = [r for r in resultados
+                                 if r.get("especialista") == clave
+                                 and r.get("iteracion") == iteracion]
+                    hallazgos += self._analizar_hallazgos(
+                        encargo_id, tarea, de_unidad)
+                if presupuesto_acciones[0] <= 0:
+                    break
+            iteraciones_hechas = iteracion
+            self.orquestador.registrar_evento(
+                encargo_id, "iteracion_completada",
+                f"Tarea {tarea.id} iteración {iteracion}: "
+                f"{nuevas} acciones nuevas, {hallazgos} hallazgos",
+                {"tarea": tarea.id, "iteracion": iteracion,
+                 "acciones_nuevas": nuevas})
+            if nuevas == 0 or presupuesto_acciones[0] <= 0:
+                break
         resumen = {
             "simulacion": simulacion,
+            "iteraciones": iteraciones_hechas,
             "acciones": [
                 {"argv": r["argv"], "estado": r["estado"],
                  "codigo": r.get("codigo"),
-                 "motivo": r.get("motivo")}
+                 "motivo": r.get("motivo"),
+                 "especialista": r.get("especialista"),
+                 "iteracion": r.get("iteracion")}
                 for r in resultados],
             "hallazgos_registrados": hallazgos,
         }
@@ -179,17 +263,26 @@ class Corrida:
             encargo_id, "tarea_completada",
             f"Tarea {tarea.id} completada: "
             f"{sum(1 for r in resultados if r['estado'] in ('ejecutado', 'simulado'))}"
-            f"/{len(resultados)} acciones, {hallazgos} hallazgos",
+            f"/{len(resultados)} acciones en "
+            f"{iteraciones_hechas} iteraciones, {hallazgos} hallazgos",
             {"tarea": tarea.id})
         return {"tarea": tarea.id, "fase": tarea.fase,
                 "estado": "completada", "acciones": resultados,
-                "hallazgos": hallazgos}
+                "hallazgos": hallazgos,
+                "iteraciones": iteraciones_hechas}
 
     # -- corrida completa ---------------------------------------------------
 
     def ejecutar(self, encargo_id: int, simulacion: bool = True,
                  ruta_informe: str | Path = "informe.md",
-                 ruta_json: str | Path = "optimus-resultado.json") -> dict:
+                 ruta_json: str | Path = "optimus-resultado.json",
+                 iteraciones: int = ITERACIONES_DEFECTO,
+                 max_acciones_total: int = MAX_ACCIONES_TOTAL_DEFECTO,
+                 ) -> dict:
+        if not 1 <= iteraciones <= 10:
+            raise ValueError("iteraciones entre 1 y 10")
+        if not 1 <= max_acciones_total <= 1000:
+            raise ValueError("max_acciones_total entre 1 y 1000")
         """Corre el plan pendiente y entrega informe + JSON benchmark."""
         inicio = time.monotonic()
         encargo = self.estado.obtener_encargo(encargo_id)
@@ -203,7 +296,8 @@ class Corrida:
             "Corrida " + ("en simulación" if simulacion
                           else "real en sandbox")
             + f" del encargo {encargo_id}",
-            {"simulacion": simulacion})
+            {"simulacion": simulacion, "iteraciones": iteraciones,
+             "max_acciones_total": max_acciones_total})
         tareas = [t for t in self.estado.listar_tareas(encargo_id)
                   if t.estado in ("pendiente", "en_curso")
                   and t.fase in ("recon", "web")]
@@ -211,10 +305,17 @@ class Corrida:
         tareas.sort(key=lambda t: (orden[t.fase], t.id))
         resultados: list[dict] = []
         parcial = False
+        presupuesto_acciones = [max_acciones_total]
+        contexto_acumulado: list[dict] = []
+        ejecutadas_global: set = set()
         for tarea in tareas:
             try:
                 resultados.append(self._ejecutar_tarea(
-                    encargo_id, tarea, simulacion))
+                    encargo_id, tarea, simulacion,
+                    iteraciones=iteraciones,
+                    presupuesto_acciones=presupuesto_acciones,
+                    contexto_acumulado=contexto_acumulado,
+                    ejecutadas_global=ejecutadas_global))
             except PresupuestoAgotado as exc:
                 parcial = True
                 self.estado.actualizar_tarea(
@@ -247,6 +348,9 @@ class Corrida:
             "nombre": "Optimus Prime",
             "encargo": encargo.nombre,
             "simulacion": simulacion,
+            "iteraciones": iteraciones,
+            "acciones_totales": max_acciones_total
+                - presupuesto_acciones[0],
             "costo_usd": uso["gastado_usd"],
             "duracion_min": duracion_min,
             "hallazgos": [
@@ -267,6 +371,9 @@ class Corrida:
             "encargo_id": encargo_id,
             "simulacion": simulacion,
             "parcial": parcial,
+            "iteraciones": iteraciones,
+            "acciones_totales": max_acciones_total
+                - presupuesto_acciones[0],
             "tareas": resultados,
             "hallazgos": len(hallazgos),
             "costo_usd": uso["gastado_usd"],

@@ -1,7 +1,8 @@
 """Optimus Prime: red team profesional solo dentro del alcance autorizado.
 
-Fase 5: contrato, puerta, evidencia, sandbox, orquestador,
-modelos por niveles, benchmark honesto, MCP y ejecución en sandbox.
+Fase 6: especialistas OWASP, arsenal ampliado e iteraciones,
+sobre contrato, puerta, evidencia, sandbox, modelos por niveles,
+benchmark honesto, MCP y ejecución en sandbox.
 """
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
