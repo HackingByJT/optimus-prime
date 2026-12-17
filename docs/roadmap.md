@@ -494,3 +494,14 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   Sin exfiltración, destrucción ni persistencia real. Panel web
   intacto. Versión 0.19.0, 442 pruebas. Detalle en
   [`fase-13-post-explotacion.md`](fase-13-post-explotacion.md).
+- **README limpio + egress automático** ✅: portada ES/EN corta
+  (estado con tabla de métricas y capacidades en viñetas; el muro
+  histórico fase por fase vive en
+  [`historial.md`](historial.md) sin perderlo) y, al lanzar una
+  corrida real desde el panel o la CLI, Optimus aplica y verifica
+  el egress del contrato en el sandbox (argv fijos de Docker,
+  script por stdin, sin shell libre, host intacto) antes de gastar
+  modelo; si falla aborta con gasto cero, tareas pendientes y
+  evento visible (`egress_aplicado`/`corrida_abortada_egress`).
+  Manual equivalente: `optimus egress contrato.json --aplicar`.
+  Versión 0.19.1, 450 pruebas.

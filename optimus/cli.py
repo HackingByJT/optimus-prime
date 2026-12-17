@@ -12,7 +12,8 @@ from pathlib import Path
 
 from . import __version__
 from .contrato import ContratoInvalido, cargar_contrato
-from .egress import generar_plan, render_iptables, render_nftables
+from .egress import (EgressError, aplicar_egress_sandbox, generar_plan,
+                     render_iptables, render_nftables)
 from .especialistas import Reporte
 from .estado import Estado
 from .grafo import sincronizar_grafo, vista_grafo
@@ -168,6 +169,18 @@ def _cmd_egress(args: argparse.Namespace) -> int:
         for error in exc.errores:
             print(f"  - {error}", file=sys.stderr)
         return 1
+    if args.aplicar:
+        try:
+            resultado = aplicar_egress_sandbox(
+                contrato, contenedor=args.contenedor)
+        except EgressError as exc:
+            print(t(args.lang, "egress_error", error=exc),
+                  file=sys.stderr)
+            return 1
+        print(t(args.lang, "egress_applied",
+                contenedor=resultado["contenedor"],
+                reglas=resultado["reglas"]))
+        return 0
     plan = generar_plan(contrato)
     print(render_nftables(plan) if args.formato == "nftables"
           else render_iptables(plan), end="")
@@ -473,6 +486,10 @@ def _cmd_corrida_ejecutar(args: argparse.Namespace) -> int:
         except ValueError as exc:
             print(t(args.lang, "run_error", error=exc), file=sys.stderr)
             return 1
+    if resumen.get("egress"):
+        print(t(args.lang, "run_egress",
+                contenedor=resumen["egress"]["contenedor"],
+                reglas=resumen["egress"]["reglas"]))
     modo = t(args.lang, "run_mode_real" if args.ejecutar
              else "run_mode_simulation")
     print(t(args.lang, "run_done", modo=modo, id=args.encargo_id,
@@ -902,6 +919,12 @@ def main(argv: list[str] | None = None) -> int:
     p_egress = sub.add_parser(
         "egress", parents=[language_parent], help=t(lang, "egress_help"))
     p_egress.add_argument("archivo", help=t(lang, "contract_file_help"))
+    p_egress.add_argument("--aplicar", "--apply", dest="aplicar",
+                          action="store_true",
+                          help=t(lang, "egress_apply_help"))
+    p_egress.add_argument("--contenedor", "--container",
+                          dest="contenedor",
+                          default="optimus-sandbox")
     p_egress.add_argument("--formato", "--format", dest="formato",
                           choices=["iptables", "nftables"], default="iptables",
                           help=t(lang, "egress_format_help"))

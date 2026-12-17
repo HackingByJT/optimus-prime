@@ -1110,10 +1110,11 @@ def validar_argv(argv: object, accion: str | None = None) -> ObjetivoArgv:
         accion=(accion or _ACCION_BINARIO[binario]).strip().lower())
 
 
-def _proceso_docker(argv: list[str], timeout: float) -> tuple[int, str]:
+def _proceso_docker(argv: list[str], timeout: float,
+                    stdin: str | None = None) -> tuple[int, str]:
     try:
         hecho = subprocess.run(argv, capture_output=True, text=True,
-                               timeout=timeout)
+                               timeout=timeout, input=stdin)
     except FileNotFoundError:
         return 127, "docker no encontrado en el host"
     except subprocess.TimeoutExpired as exc:

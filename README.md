@@ -20,7 +20,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-Apache--2.0-blue" alt="Licencia Apache-2.0"></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab" alt="Python 3.11 o superior">
   <img src="https://img.shields.io/badge/estado-Fase%2013%20%C2%B7%20post-explotaci%C3%B3n-orange" alt="Estado: Fase 13, post-explotación de laboratorio">
-  <img src="https://img.shields.io/badge/pruebas-442%20OK-brightgreen" alt="Pruebas: 442 OK">
+  <img src="https://img.shields.io/badge/pruebas-450%20OK-brightgreen" alt="Pruebas: 450 OK">
   <img src="https://img.shields.io/badge/idiomas-espa%C3%B1ol%20%C2%B7%20English-red" alt="Idiomas: español e inglés">
 </p>
 
@@ -54,11 +54,11 @@ Español latinoamericano por defecto; inglés en la portada, la CLI (`--lang en`
 
 ## Estado actual
 
-**Fase 13 — post-explotación de laboratorio** (v0.19.0). El detalle fase por fase está en [`docs/historial.md`](docs/historial.md) y el plan en [`docs/roadmap.md`](docs/roadmap.md).
+**Fase 13 — post-explotación de laboratorio** (v0.19.1). El detalle fase por fase está en [`docs/historial.md`](docs/historial.md) y el plan en [`docs/roadmap.md`](docs/roadmap.md).
 
 | Métrica | Resultado medido |
 |---|---|
-| Pruebas automatizadas | **442/442 OK** |
+| Pruebas automatizadas | **450/450 OK** |
 | Benchmark web (Juice Shop, corrida 17) | Índice **94.2**, cobertura y evidencia 100 %, US$0.0218 |
 | Línea base ARTEX (mismo blanco) | Índice 91.2, ~US$1.43 |
 | Laboratorio AD real (Fase AD-Lab, Samba) | **15/15 hallazgos (100 %)** en el VPS del operador |
@@ -68,7 +68,7 @@ Español latinoamericano por defecto; inglés en la portada, la CLI (`--lang en`
 ## Capacidades
 
 - ✅ **Contrato y puerta dura**: alcance en JSON validado por código; sin contrato vigente no opera. Parada global y aprobaciones de un solo uso revalidadas contra el contrato.
-- ✅ **Sandbox Kali aislado**: egress solo al contrato, sin puertos publicados, herramientas reales tras lista blanca (nmap, curl, sqlmap acotado, ffuf, testssl…).
+- ✅ **Sandbox Kali aislado**: egress solo al contrato, aplicado y verificado automáticamente al lanzar la corrida real (web o CLI) antes de gastar modelo; si falla, aborta sin gasto. Sin puertos publicados, herramientas reales tras lista blanca (nmap, curl, sqlmap acotado, ffuf, testssl…).
 - ✅ **Web y API**: especialistas OWASP/API, detectores deterministas, cadena autenticada de laboratorio (XSS, NoSQL, SSRF, open redirect, IDOR, JWT…), forma de ataque/corrección/defensa por hallazgo.
 - ✅ **Red interna y AD**: inventario acotado al contrato, detectores SMB/LDAP/Kerberos/delegaciones/GPO, importación BloodHound/LDIF/nmap, grafo AD y rutas a Domain Admins. Laboratorio Samba AD real reproducible (Fase AD-Lab).
 - ✅ **Post-explotación de laboratorio (Fase 13)**: 16 cadenas de impacto AD/web con prueba segura y limpieza, solo con `post_explotacion` permitido en el contrato.

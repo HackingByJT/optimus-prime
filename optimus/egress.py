@@ -1,11 +1,13 @@
 """Egress solo al contrato: allowlist derivada del contrato de alcance.
 
-Genera reglas (datos) y scripts iptables/nftables en modo simulación.
-Nada aquí aplica reglas: aplicar es un paso explícito del operador
-con sandbox/aplicar-egress-sandbox.sh --aplicar, que las aplica SOLO
-dentro del namespace de red del contenedor sandbox. Aplicar el script
-generado en el host engancharía la cadena a OUTPUT del servidor y
-limitaría la salida de todo el VPS: no hacerlo.
+Genera reglas (datos) y scripts iptables/nftables en modo simulación,
+y `aplicar_egress_sandbox` las aplica y verifica SOLO dentro del
+namespace de red del contenedor sandbox (argv fijos de Docker, script
+por stdin, sin shell libre). La corrida real lo hace automáticamente
+antes de gastar modelo; el script manual
+sandbox/aplicar-egress-sandbox.sh --aplicar sigue disponible.
+Aplicar el script generado en el host engancharía la cadena a OUTPUT
+del servidor y limitaría la salida de todo el VPS: no hacerlo.
 """
 
 from __future__ import annotations
@@ -129,3 +131,90 @@ def render_nftables(plan: PlanEgress) -> str:
         lineas.append(f"    # AVISO: dominio sin resolver al generar: {d}")
     lineas += ["  }", "}"]
     return "\n".join(lineas) + "\n"
+
+
+class EgressError(RuntimeError):
+    """El egress del contrato no se pudo aplicar/verificar en el sandbox."""
+
+
+def _resolver_sistema(dominio: str) -> list[str]:
+    import socket
+    try:
+        return sorted({info[4][0] for info in
+                       socket.getaddrinfo(dominio, None)})
+    except OSError:
+        return []
+
+
+def aplicar_egress_sandbox(contrato: ContratoAlcance,
+                           contenedor: str = "optimus-sandbox",
+                           proceso=None,
+                           resolver: Resolver | None = None) -> dict:
+    """Aplica y verifica la allowlist del contrato dentro del sandbox.
+
+    Sin shell libre: argv fijos de Docker; el script iptables generado
+    desde el contrato (destinos y puertos ya validados) viaja por
+    stdin a `bash -s` dentro del contenedor, como root solo para
+    iptables en su namespace de red. El host nunca se toca.
+
+    Lanza EgressError si el contenedor no corre, un dominio del
+    contrato no resuelve, aplicar falla o la verificación (cadena
+    enganchada a OUTPUT con DROP final y cada destino presente) no
+    confirma. Quien llama debe abortar antes de gastar modelo.
+    """
+    if proceso is None:
+        from .ejecutor_sandbox import _proceso_docker
+        proceso = _proceso_docker
+    plan = generar_plan(contrato, resolver or _resolver_sistema)
+    if plan.dominios_sin_resolver:
+        raise EgressError(
+            "dominios del contrato sin resolver, egress no aplicable: "
+            + ", ".join(plan.dominios_sin_resolver))
+    if not plan.reglas:
+        raise EgressError("el contrato no produce destinos de egress")
+
+    def correr(argv, stdin=None):
+        try:
+            return proceso(argv, 30.0, stdin=stdin)
+        except TypeError:
+            return proceso(argv, 30.0)
+
+    codigo, salida = correr(
+        ["docker", "inspect", "-f", "{{.State.Running}}", contenedor])
+    if codigo != 0 or salida.strip() != "true":
+        raise EgressError(
+            f"el contenedor {contenedor} no está corriendo "
+            f"({salida.strip()[:200] or 'sin respuesta de Docker'}); "
+            "levántalo con docker compose -f "
+            "docker-compose.sandbox.yml up -d")
+    script = render_iptables(plan)
+    codigo, salida = correr(
+        ["docker", "exec", "-i", "-u", "root", contenedor,
+         "bash", "-s", "--", "--aplicar"], stdin=script)
+    if codigo != 0:
+        raise EgressError(
+            f"aplicar egress en {contenedor} falló (código {codigo}): "
+            f"{salida.strip()[:300]}")
+    codigo, salida = correr(
+        ["docker", "exec", "-u", "root", contenedor,
+         "iptables", "-C", "OUTPUT", "-j", "OPTIMUS-EGRESS"])
+    if codigo != 0:
+        raise EgressError(
+            "verificación de egress falló: la cadena OPTIMUS-EGRESS "
+            "no quedó enganchada a OUTPUT del sandbox")
+    codigo, salida = correr(
+        ["docker", "exec", "-u", "root", contenedor,
+         "iptables", "-S", "OPTIMUS-EGRESS"])
+    if codigo != 0 or "-j DROP" not in salida:
+        raise EgressError(
+            "verificación de egress falló: sin DROP final en la "
+            f"cadena OPTIMUS-EGRESS ({salida.strip()[:200]})")
+    faltan = [r.destino for r in plan.reglas if r.destino not in salida]
+    if faltan:
+        raise EgressError(
+            "verificación de egress falló: destinos del contrato "
+            f"ausentes en la cadena: {', '.join(faltan)}")
+    return {"estado": "aplicado", "contenedor": contenedor,
+            "reglas": len(plan.reglas),
+            "destinos": [r.destino for r in plan.reglas],
+            "verificado": True}

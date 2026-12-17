@@ -34,7 +34,8 @@ from .defensa import paquete_defensa
 from .detectores import detectar_lote, diagnostico_sondas
 from .grafo import sincronizar_grafo
 from .distribuidor import Distribuidor, Trabajo, acciones_seguimiento
-from .ejecutor_sandbox import EjecutorSandbox
+from .egress import EgressError, aplicar_egress_sandbox
+from .ejecutor_sandbox import EjecutorSandbox, _proceso_docker
 from .especialistas import (ESPECIALISTAS_API, ESPECIALISTAS_OWASP,
                             Reporte, Web, acciones_recon_base)
 from .modelos import PresupuestoAgotado
@@ -146,10 +147,22 @@ def _parsear_json(texto: str) -> dict:
 
 
 class Corrida:
-    def __init__(self, orquestador, ejecutor: EjecutorSandbox) -> None:
+    def __init__(self, orquestador, ejecutor: EjecutorSandbox,
+                 aplicador_egress=None) -> None:
         self.orquestador = orquestador
         self.estado = orquestador.estado
         self.ejecutor = ejecutor
+        # Egress automático en corrida real: con el proceso Docker
+        # real (web y CLI en producción) se aplica y verifica la
+        # allowlist del contrato en el sandbox antes de gastar
+        # modelo. Quien inyecta un proceso falso (pruebas) controla
+        # el entorno e inyecta también su aplicador si lo quiere.
+        if aplicador_egress is None and \
+                getattr(ejecutor, "proceso", None) is _proceso_docker:
+            contenedor = ejecutor.contenedor
+            aplicador_egress = lambda contrato: aplicar_egress_sandbox(
+                contrato, contenedor=contenedor)
+        self.aplicador_egress = aplicador_egress
         self._diagnostico_cadena: dict = {}
 
     # -- pasos ------------------------------------------------------------
@@ -720,6 +733,39 @@ class Corrida:
                 "iteraciones": iteraciones_hechas}
 
 
+    # -- egress automático del contrato ------------------------------------
+
+    def _aplicar_egress(self, encargo_id: int) -> dict:
+        """Aplica/verifica el egress del contrato; aborta sin gasto.
+
+        El sandbox recreado pierde las reglas iptables: sin esto una
+        corrida real podía salir a internet o no alcanzar el blanco
+        según el estado que dejara el operador. Si aplicar o
+        verificar falla, la corrida aborta aquí, antes del modelo,
+        con el estado visible en eventos y las tareas pendientes.
+        """
+        contrato = self.orquestador.contrato_de(encargo_id)
+        try:
+            resultado = self.aplicador_egress(contrato)
+        except EgressError as exc:
+            self.orquestador.registrar_evento(
+                encargo_id, "corrida_abortada_egress",
+                f"Egress del contrato no aplicado/verificado en el "
+                f"sandbox: {exc}; corrida abortada antes de gastar "
+                "modelo",
+                {"detalle": str(exc)})
+            raise ValueError(
+                f"egress del contrato no aplicado/verificado en el "
+                f"sandbox: {exc}; corrida abortada antes de gastar "
+                "modelo, sin gasto y con las tareas pendientes") from exc
+        self.orquestador.registrar_evento(
+            encargo_id, "egress_aplicado",
+            f"Egress del contrato aplicado y verificado en "
+            f"{resultado.get('contenedor')}: "
+            f"{resultado.get('reglas')} destino(s), resto denegado",
+            resultado)
+        return resultado
+
     # -- verificación previa del objetivo ----------------------------------
 
     def _verificar_objetivos(self, encargo_id: int, tareas) -> None:
@@ -797,6 +843,9 @@ class Corrida:
                   and t.fase in ("recon", "web")]
         orden = {"recon": 0, "web": 1}
         tareas.sort(key=lambda t: (orden[t.fase], t.id))
+        egress = None
+        if not simulacion and self.aplicador_egress is not None:
+            egress = self._aplicar_egress(encargo_id)
         if not simulacion:
             self._verificar_objetivos(encargo_id, tareas)
         resultados: list[dict] = []
@@ -862,6 +911,7 @@ class Corrida:
             "nombre": "Optimus Prime",
             "encargo": encargo.nombre,
             "simulacion": simulacion,
+            "egress": egress,
             "iteraciones": iteraciones,
             "distribuidor": distribuidor,
             "concurrencia": concurrencia if distribuidor else None,
@@ -895,6 +945,7 @@ class Corrida:
         resumen = {
             "encargo_id": encargo_id,
             "simulacion": simulacion,
+            "egress": egress,
             "parcial": parcial,
             "distribuidor": distribuidor,
             "iteraciones": iteraciones,

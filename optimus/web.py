@@ -2766,7 +2766,7 @@ class AplicacionWeb:
                 registro.update(estado="completada", resumen={
                     k: resumen.get(k) for k in
                     ("hallazgos", "costo_usd", "duracion_min", "parcial",
-                     "informe", "json")})
+                     "informe", "json", "egress")})
             except Exception as exc:  # queda visible en el panel
                 registro.update(estado="fallida", error=str(exc))
             finally:
