@@ -104,12 +104,19 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
 - Grafo web rediseñado: red SVG con formas/colores por tipo, aristas curvas con flechas, leyenda, zoom/pan, filtros por tipo/severidad, agrupación de endpoints por prefijo y panel de detalle al clic. Seguridad intacta: solo 127.0.0.1, token, CSRF, CSP sin recursos externos.
 - 239 pruebas automatizadas en verde. Detalle en [`fase-10-cuatro-clases-y-grafo.md`](fase-10-cuatro-clases-y-grafo.md). Corrida medida: índice 83.5, 30 hallazgos, cobertura 83.3 %; faltaban NoSQL y SSRF.
 
-## Fase 10.1 — Cierre NoSQL/SSRF y auditoría de máquina/PC ✅ (actual)
+## Fase 10.1 — Cierre NoSQL/SSRF y auditoría de máquina/PC ✅
 
 - NoSQL: conteo tolerante al JSON truncado a 8 000 caracteres (causa de que el diferencial track-order no disparara) y variante de payload sin espacios.
 - SSRF: diferencial de la imagen guardada antes/después con marcador de versión interna; el control SPA devolvía index.html sin error.
 - Módulo host: inventario nmap seguro contra la IP del contrato (SMBv1, firma SMB, SSH/RDP/WinRM, Telnet/FTP en claro, versiones antiguas, CVE citados) y agente local de solo lectura en la propia máquina (firewall, cifrado, antivirus, parches) con JSON `optimus-host/1` importable; CLI `host analizar/importar/agente-local` y sección web Máquina/PC. Sin explotación de terceros ni movimiento lateral no contratado.
-- 250 pruebas automatizadas en verde. Detalle en [`fase-10-1-cierre-y-host.md`](fase-10-1-cierre-y-host.md). La cobertura real la dirá la corrida 10.1 contra el 91.2.
+- 250 pruebas automatizadas en verde. Detalle en [`fase-10-1-cierre-y-host.md`](fase-10-1-cierre-y-host.md). Corrida 12 medida: índice 83.2, 31 hallazgos, cobertura 83.3 %; seguían faltando NoSQL y SSRF.
+
+## Fase 10.2 — Diagnóstico NoSQL/SSRF ✅ (actual)
+
+- SSRF: el id de usuario va anidado en `data.id` del JWT de Juice Shop; sin él las lecturas de la imagen guardada nunca se lanzaban. Arreglo con respaldo `whoami`.
+- NoSQL: la segunda variante track-order sobrescribía el conteo de la primera; ahora máximo entre inyecciones y control `[null]` = cero.
+- Diagnóstico de sondas en informe y JSON: HTTP, conteos redactados y dónde se corta la cadena. Web SaaS intacta.
+- 257 pruebas automatizadas en verde. Detalle en [`fase-10-2-diagnostico-nosql-ssrf.md`](fase-10-2-diagnostico-nosql-ssrf.md). La cobertura real la dirá la corrida 10.2 contra el 91.2.
 
 ## Futuro documentado (fuera del cierre web/API)
 
