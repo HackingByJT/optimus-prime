@@ -376,6 +376,16 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
 - 415 pruebas automatizadas en verde. Detalle en
   [`fase-ad-lab.md`](fase-ad-lab.md).
 
+## Fase L1.3 — Túnel con keepalive ✅
+
+- `scripts/optimus-tuneles.ps1` completa el keepalive SSH:
+  `ServerAliveInterval=30`, `ServerAliveCountMax=3`,
+  `TCPKeepAlive=yes` y `ExitOnForwardFailure=yes`, con la reapertura
+  automática conservada. El latido cada 30 s evita que el NAT de un
+  hotspot móvil mate el túnel sin tráfico a los pocos minutos.
+- Comandos SSH de la guía de instalación y de las fases 7/9 con las
+  mismas opciones. Versión 0.17.10, 415 pruebas.
+
 ## Fase W6 — Diseño S+ del panel ✅
 
 - Sobre `689adaf` (AD-Lab.5): solo presentación en `optimus/web.py`.

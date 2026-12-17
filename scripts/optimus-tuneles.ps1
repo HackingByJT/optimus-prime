@@ -8,7 +8,9 @@
 
   Deja esta ventana abierta. ARTEX queda en http://localhost:8787 y
   Optimus Prime en http://localhost:8790. Si la conexión se cae, el
-  script la reabre solo; Ctrl+C la detiene de verdad.
+  script la reabre solo; Ctrl+C la detiene de verdad. Lleva
+  keepalive (latido SSH cada 30 s) para que el NAT de un hotspot
+  móvil no mate el túnel sin tráfico a los pocos minutos.
 
   La contraseña la pide ssh directamente: este script no la guarda,
   no la muestra y no la recibe como parámetro.
@@ -62,6 +64,7 @@ while ($true) {
         -o ExitOnForwardFailure=yes `
         -o ServerAliveInterval=30 `
         -o ServerAliveCountMax=3 `
+        -o TCPKeepAlive=yes `
         $Servidor
     $codigo = $LASTEXITCODE
 

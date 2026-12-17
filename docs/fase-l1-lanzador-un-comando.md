@@ -74,7 +74,12 @@ Abre los dos túneles a la vez y deja la ventana abierta:
 - Optimus Prime: <http://localhost:8790>
 
 Si la conexión se cae, se reabre sola cada 5 segundos; `Ctrl+C` la cierra
-de verdad. La contraseña la pide `ssh` directamente: el script no la
+de verdad. El túnel lleva keepalive (`ServerAliveInterval=30`,
+`ServerAliveCountMax=3`, `TCPKeepAlive=yes`, `ExitOnForwardFailure=yes`):
+un latido SSH cada 30 segundos para que el NAT de un hotspot móvil no
+mate la conexión sin tráfico a los pocos minutos, y si el reenvío de
+puertos falla, `ssh` sale y el script lo reintenta en vez de quedarse
+colgado sin túnel. La contraseña la pide `ssh` directamente: el script no la
 recibe, no la guarda y no la muestra. Configurable:
 `.\optimus-tuneles.ps1 -Servidor root@85.208.156.70 -PuertoArtex 8787 -PuertoOptimus 8790`,
 y `-SinReintento` si no quieres reapertura automática.

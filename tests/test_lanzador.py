@@ -241,6 +241,8 @@ class LanzadorWindowsTest(unittest.TestCase):
         self.assertIn("8790", texto)
         self.assertIn("ExitOnForwardFailure=yes", texto)
         self.assertIn("ServerAliveInterval=30", texto)
+        self.assertIn("ServerAliveCountMax=3", texto)
+        self.assertIn("TCPKeepAlive=yes", texto)
         self.assertIn("while ($true)", texto)
         self.assertNotIn("StrictHostKeyChecking=no", texto)
         self.assertNotIn("password", texto.lower().replace(

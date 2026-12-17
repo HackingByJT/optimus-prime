@@ -90,7 +90,7 @@ Desde la PC, en otra ventana, el túnel de siempre y el navegador en
 `http://localhost:8790` pegando el token nuevo:
 
 ```bash
-ssh -L 8790:127.0.0.1:8790 root@IP-DEL-VPS
+ssh -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o TCPKeepAlive=yes -o ExitOnForwardFailure=yes -L 8790:127.0.0.1:8790 root@IP-DEL-VPS
 ```
 
 ## Límites honestos

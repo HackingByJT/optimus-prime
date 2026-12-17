@@ -98,11 +98,14 @@ muestra al arrancar. El panel nunca escucha fuera de localhost. Si
 Optimus corre en un VPS, entre por túnel SSH desde su PC:
 
 ```bash
-ssh -L 8790:127.0.0.1:8790 usuario@su-servidor
+ssh -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o TCPKeepAlive=yes -o ExitOnForwardFailure=yes -L 8790:127.0.0.1:8790 usuario@su-servidor
 ```
 
-y abra el mismo `http://127.0.0.1:8790` en su navegador. No publique el
-puerto 8790 a internet.
+y abra el mismo `http://127.0.0.1:8790` en su navegador. Las opciones
+`ServerAlive*`/`TCPKeepAlive` mandan un latido cada 30 segundos para que
+el NAT de un hotspot móvil no mate el túnel sin tráfico; en Windows,
+`scripts/optimus-tuneles.ps1` ya las lleva y reabre solo si se cae. No
+publique el puerto 8790 a internet.
 
 ## 7. Primer encargo: contrato antes que todo
 

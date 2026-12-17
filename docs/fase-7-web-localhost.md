@@ -23,7 +23,7 @@ Optimus Prime — panel local (solo 127.0.0.1)
 Desde tu PC, túnel SSH y navegador:
 
 ```bash
-ssh -L 8790:127.0.0.1:8790 root@IP-DEL-VPS
+ssh -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o TCPKeepAlive=yes -o ExitOnForwardFailure=yes -L 8790:127.0.0.1:8790 root@IP-DEL-VPS
 ```
 
 Deja esa ventana abierta y entra en `http://localhost:8790`, pegando el token de la consola. Sin token solo se sirve la pantalla de acceso; el token también se acepta por cabecera `X-Optimus-Token` o `Authorization: Bearer` para automatización local. La sesión va en cookie `HttpOnly` con `SameSite=Strict`, y los formularios llevan protección CSRF.
