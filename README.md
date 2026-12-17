@@ -19,8 +19,8 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-Apache--2.0-blue" alt="Licencia Apache-2.0"></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab" alt="Python 3.11 o superior">
-  <img src="https://img.shields.io/badge/estado-Fase%206.1%20%C2%B7%20distribuidor-orange" alt="Estado: Fase 6.1, distribuidor">
-  <img src="https://img.shields.io/badge/pruebas-150%20OK-brightgreen" alt="Pruebas: 150 OK">
+  <img src="https://img.shields.io/badge/estado-Fase%206.2%20%C2%B7%20detectores-orange" alt="Estado: Fase 6.2, detectores">
+  <img src="https://img.shields.io/badge/pruebas-170%20OK-brightgreen" alt="Pruebas: 170 OK">
   <img src="https://img.shields.io/badge/idiomas-espa%C3%B1ol%20%C2%B7%20English-red" alt="Idiomas: español e inglés">
 </p>
 
@@ -52,9 +52,9 @@ Optimus Prime ejecuta un encargo de red team como lo haría un equipo profesiona
 
 Multilingüe desde el inicio: español latinoamericano por defecto e inglés disponible en la portada y en la CLI (`--lang en` o `OPTIMUS_LANG=en`). Descripciones traducidas; comandos y código en inglés. Ver [`docs/i18n.md`](docs/i18n.md).
 
-## Estado actual: Fase 6.1 (distribuidor, plantillas, API y WiFi autorizado)
+## Estado actual: Fase 6.2 (detectores deterministas)
 
-La Fase 0 construyó la base segura, la Fase 1 el sandbox Kali (desplegado en Contabo con egress solo al contrato, verificado: objetivo 200, internet bloqueado), la Fase 2 el orquestador y la Fase 3 añadió el cerebro por niveles: DeepSeek Flash (`eco`) para recon/web, DeepSeek V4 Pro (`pro`) para planificación/reporte y Ollama local gratis de respaldo, con **tope duro de gasto por encargo**, degradación automática y contexto acotado. La clave va solo en la variable de entorno `DEEPSEEK_API_KEY`. La Fase 4 añadió el benchmark honesto y la **Fase 5 cierra el circuito**: servidor MCP propio por stdio para operar desde Claude Code o Codex CLI, ejecutor sandbox sin shell libre (lista blanca curl/nmap/dig/nc, objetivo extraído del argv y pasado por la puerta antes de ejecutar) y corrida completa plan → modelo → puerta → sandbox → hallazgos → informe + JSON para el benchmark, en simulación segura por defecto y real solo con `--ejecutar`. Su primera corrida real contra Juice Shop dio índice **45.7** (7 hallazgos, US$0.0068) frente al 91.2 de ARTEX: la **Fase 6** ataca esa brecha con seis especialistas por clase OWASP (inyección, XSS, autenticación/JWT, control de acceso/IDOR, exposición, SSRF/subida), arsenal ampliado con lista blanca estricta (whatweb, nikto, sqlmap acotado sin volcado, gobuster con wordlist pequeña, scripts NSE seguros, curl con métodos/cabeceras/cuerpo) e iteraciones múltiples por tarea (`--iteraciones`, defecto 3) con contexto acumulado y topes duros de gasto y de acciones. La **Fase 6.1** añade el distribuidor de agentes por función/técnica con concurrencia acotada y deduplicación global, 12 plantillas propias de comprobación, especialistas API REST/GraphQL, arsenal potente validado (hydra de laboratorio, ffuf con ritmo del contrato, testssl.sh), encadenado de hallazgos, módulo WiFi de auditoría autorizada sin desautenticación (agente local; el VPS no tiene adaptador) y forma de ataque/corrección por hallazgo en informe y JSON. Web y APIs se prueban ahora; móvil y escritorio/AD quedan como fases futuras documentadas.
+La Fase 0 construyó la base segura, la Fase 1 el sandbox Kali (desplegado en Contabo con egress solo al contrato, verificado: objetivo 200, internet bloqueado), la Fase 2 el orquestador y la Fase 3 añadió el cerebro por niveles: DeepSeek Flash (`eco`) para recon/web, DeepSeek V4 Pro (`pro`) para planificación/reporte y Ollama local gratis de respaldo, con **tope duro de gasto por encargo**, degradación automática y contexto acotado. La clave va solo en la variable de entorno `DEEPSEEK_API_KEY`. La Fase 4 añadió el benchmark honesto y la **Fase 5 cierra el circuito**: servidor MCP propio por stdio para operar desde Claude Code o Codex CLI, ejecutor sandbox sin shell libre (lista blanca curl/nmap/dig/nc, objetivo extraído del argv y pasado por la puerta antes de ejecutar) y corrida completa plan → modelo → puerta → sandbox → hallazgos → informe + JSON para el benchmark, en simulación segura por defecto y real solo con `--ejecutar`. Su primera corrida real contra Juice Shop dio índice **45.7** (7 hallazgos, US$0.0068) frente al 91.2 de ARTEX: la **Fase 6** ataca esa brecha con seis especialistas por clase OWASP (inyección, XSS, autenticación/JWT, control de acceso/IDOR, exposición, SSRF/subida), arsenal ampliado con lista blanca estricta (whatweb, nikto, sqlmap acotado sin volcado, gobuster con wordlist pequeña, scripts NSE seguros, curl con métodos/cabeceras/cuerpo) e iteraciones múltiples por tarea (`--iteraciones`, defecto 3) con contexto acumulado y topes duros de gasto y de acciones. La **Fase 6.1** añade el distribuidor de agentes por función/técnica con concurrencia acotada y deduplicación global, 12 plantillas propias de comprobación, especialistas API REST/GraphQL, arsenal potente validado (hydra de laboratorio, ffuf con ritmo del contrato, testssl.sh), encadenado de hallazgos, módulo WiFi de auditoría autorizada sin desautenticación (agente local; el VPS no tiene adaptador) y forma de ataque/corrección por hallazgo en informe y JSON. Web y APIs se prueban ahora; móvil y escritorio/AD quedan como fases futuras documentadas. La corrida 6.1 midió índice **43.0** (4 hallazgos, US$0.0358): el cuello de botella era convertir salidas en hallazgos. La **Fase 6.2** añade detectores deterministas que registran hallazgos desde las salidas de cada acción (cabeceras, CORS, rutas sensibles, JWT, SQLi/NoSQL, XSS, IDOR, mass assignment, GraphQL, SSRF, subida, TLS, CVE, sqlmap/hydra/nikto/gobuster/ffuf/nmap/whatweb/testssl) con evidencia y forma de ataque, sin depender del análisis del modelo, más patrones aplicados del estudio de Decepticon (Apache-2.0, diseño propio sin copiar código): salida acotada cabeza/cola, parseo JSON defensivo y reintentos solo ante errores transitorios.
 
 - ✅ Contrato de alcance en JSON con validación estricta (objetivos IP/CIDR/dominio, ventana temporal, acciones permitidas y prohibidas, límites de ritmo).
 - ✅ Puerta de seguridad que deniega cualquier objetivo o acción fuera del contrato, con parada global.
@@ -67,7 +67,8 @@ La Fase 0 construyó la base segura, la Fase 1 el sandbox Kali (desplegado en Co
 - ✅ MCP propio (`python3 -m optimus mcp`) y corrida completa con ejecución real en el sandbox tras la puerta. Ver [`docs/fase-5-mcp-y-ejecucion.md`](docs/fase-5-mcp-y-ejecucion.md).
 - ✅ Especialistas OWASP, arsenal ampliado validado e iteraciones con contexto acumulado. Ver [`docs/fase-6-especialistas.md`](docs/fase-6-especialistas.md).
 - ✅ Distribuidor por función/técnica, plantillas propias, especialistas API, WiFi autorizado sin deauth, encadenado y forma de ataque por hallazgo. Ver [`docs/fase-6-1-arsenal-y-distribuidor.md`](docs/fase-6-1-arsenal-y-distribuidor.md).
-- ✅ **150 pruebas automatizadas, todas pasando.**
+- ✅ Detectores deterministas por herramienta con control positivo/negativo y estudio aplicado de Decepticon. Ver [`docs/fase-6-2-detectores.md`](docs/fase-6-2-detectores.md).
+- ✅ **170 pruebas automatizadas, todas pasando.**
 
 Las fases siguientes están en el [`docs/roadmap.md`](docs/roadmap.md).
 
@@ -147,7 +148,7 @@ Benchmark A/B/C honesto en laboratorio propio, mismo blanco y contrato. Línea b
 | Herramienta | Blanco | Resultado |
 |---|---|---|
 | ARTEX + DeepSeek | Juice Shop | 33 hallazgos (5 críticas), cobertura ponderada 96.4%, 32/33 con evidencia, ~US$1.43, índice 91.2 |
-| Optimus Prime | Juice Shop | Primera corrida (Fase 5): 7 hallazgos, cobertura 33.3%, 7/7 con evidencia, US$0.0068, 0.518 min, índice 45.7 |
+| Optimus Prime | Juice Shop | Fase 5: 7 hallazgos, índice 45.7, US$0.0068 · Fase 6.1: 4 hallazgos, índice 43.0, US$0.0358 · Fase 6.2: corrida pendiente de medir |
 | Decepticon (fork de referencia) | Juice Shop | Sin datos: corrida pendiente |
 
 Metodología e índice en [`docs/fase-4-benchmark.md`](docs/fase-4-benchmark.md).
@@ -163,13 +164,14 @@ Metodología e índice en [`docs/fase-4-benchmark.md`](docs/fase-4-benchmark.md)
 | 4 | Benchmark honesto A/B/C | ✅ Hecha |
 | 5 | MCP para Claude Code y Codex + ejecución en sandbox | ✅ Hecha |
 | 6 | Especialistas OWASP, arsenal ampliado e iteraciones | ✅ Hecha |
-| 6.1 | Distribuidor, plantillas, API, WiFi autorizado y forma de ataque | ✅ Hecha (150 pruebas OK) |
+| 6.1 | Distribuidor, plantillas, API, WiFi autorizado y forma de ataque | ✅ Hecha |
+| 6.2 | Detectores deterministas y estudio aplicado de Decepticon | ✅ Hecha (170 pruebas OK) |
 | 7 | Interfaz web en localhost (tipo ARTEX) | Pendiente |
 | 8 | Grafo, defensa verificable y calidad medible | Pendiente |
 
 Detalle en [`docs/roadmap.md`](docs/roadmap.md).
 
-## Instalación y uso (Fase 6.1)
+## Instalación y uso (Fase 6.2)
 
 Requisitos: Python 3.11 o superior. Sin dependencias externas en esta fase.
 
@@ -210,6 +212,7 @@ python -m unittest discover -s tests -v
 - [`docs/reglas-de-enfrentamiento.md`](docs/reglas-de-enfrentamiento.md) — reglas de enfrentamiento (RoE) y formato obligatorio del contrato de alcance.
 - [`docs/flujo-cliente.md`](docs/flujo-cliente.md) — cómo se usa en un encargo real contratado, y cómo se complementa con ARTEX.
 - [`docs/fase-6-1-arsenal-y-distribuidor.md`](docs/fase-6-1-arsenal-y-distribuidor.md) — distribuidor, plantillas, API, WiFi autorizado, forma de ataque y aplicaciones.
+- [`docs/fase-6-2-detectores.md`](docs/fase-6-2-detectores.md) — detectores deterministas y estudio aplicado de Decepticon.
 - [`docs/fase-1-sandbox.md`](docs/fase-1-sandbox.md) — sandbox Kali, egress por contrato y sesiones tmux.
 - [`docs/fase-2-orquestador.md`](docs/fase-2-orquestador.md) — orquestador, estado SQLite y especialistas recon/web/reporte.
 - [`docs/fase-3-modelos.md`](docs/fase-3-modelos.md) — modelos por niveles y tope duro de gasto.
