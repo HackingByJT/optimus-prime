@@ -40,19 +40,28 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
 - Línea base real documentada: ARTEX + DeepSeek, 33 hallazgos, índice 91.2, ~US$1.43. Optimus y Decepticon, sin corrida comparable todavía.
 - 93 pruebas automatizadas en verde. Detalle en [`fase-4-benchmark.md`](fase-4-benchmark.md).
 
-## Fase 5 — MCP y ejecución real en el sandbox ✅ (actual)
+## Fase 5 — MCP y ejecución real en el sandbox ✅
 
 - Servidor MCP propio por stdio (JSON-RPC, sin dependencias): crear encargo exigiendo contrato válido, estado, parada global, acción propuesta por la puerta, presupuesto, tareas, hallazgos, informe y benchmark. Ejemplos de configuración para Claude Code y Codex CLI sin claves.
 - Ejecutor sandbox sin shell libre: lista blanca curl/nmap/dig/nc con flags acotados, objetivo extraído del argv y pasado por la puerta antes de ejecutar; fuera de alcance no se ejecuta y queda registrado.
 - Corrida completa plan → modelo → puerta → sandbox → hallazgos → informe + JSON propio para el benchmark; simulación segura por defecto, real solo con `--ejecutar`, tope duro que corta y deja la corrida parcial registrada.
 - 108 pruebas automatizadas en verde. Detalle en [`fase-5-mcp-y-ejecucion.md`](fase-5-mcp-y-ejecucion.md).
 
-## Fase 6 — Grafo de conocimiento y calidad medible
+## Fase 6 — Especialistas OWASP, arsenal ampliado e iteraciones ✅ (actual)
+
+- Primera corrida real medida: índice 45.7 (7 hallazgos, US$0.0068) frente al 91.2 de ARTEX; la brecha era lista blanca corta, 6 acciones/tarea y una sola pasada.
+- Seis especialistas por clase OWASP (inyección, XSS, autenticación/JWT, control de acceso/IDOR, exposición, SSRF/subida) con prompt propio y acciones base deterministas; recon ampliado.
+- Arsenal con lista blanca estricta por binario: whatweb, nikto, sqlmap acotado (sin volcado ni shell), gobuster con wordlist pequeña propia, scripts NSE de lista cerrada segura y curl con métodos/cabeceras/cuerpo acotados. Objetivo extraído del argv y puerta antes de ejecutar; sin exfiltración ni DoS.
+- Iteraciones múltiples por tarea (`--iteraciones`, defecto 3) con contexto acumulado entre fases, deduplicación global y topes duros de gasto y de acciones totales (`--max-acciones`, defecto 120).
+- 125 pruebas automatizadas en verde. Detalle en [`fase-6-especialistas.md`](fase-6-especialistas.md).
+
+## Fase 7 — Interfaz web en localhost
+
+- Panel web local tipo ARTEX servido solo en 127.0.0.1 (túnel SSH en el VPS): encargos, tareas, hallazgos, presupuesto, evidencia y benchmark.
+- Crear encargos con contrato, lanzar corridas y aprobar/denegar desde la web, con la misma puerta y topes del CLI/MCP.
+
+## Fase 8 — Grafo, defensa verificable y calidad medible
 
 - Grafo de activos, identidades, hallazgos y cadenas de ataque.
+- Por cada hallazgo, regla o comprobación de detección y endurecimiento asociada; ciclo atacar → defender → verificar en el laboratorio propio.
 - Comparación entre corridas (qué cambió, qué se cerró, qué sigue abierto) sobre el benchmark de la Fase 4.
-
-## Fase 7 — Defensa verificable
-
-- Por cada hallazgo, regla o comprobación de detección y endurecimiento asociada.
-- Ciclo atacar → defender → verificar en el laboratorio propio.
