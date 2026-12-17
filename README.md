@@ -20,7 +20,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-Apache--2.0-blue" alt="Licencia Apache-2.0"></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab" alt="Python 3.11 o superior">
   <img src="https://img.shields.io/badge/estado-Fase%206.1%20%C2%B7%20distribuidor-orange" alt="Estado: Fase 6.1, distribuidor">
-  <img src="https://img.shields.io/badge/pruebas-146%20OK-brightgreen" alt="Pruebas: 146 OK">
+  <img src="https://img.shields.io/badge/pruebas-150%20OK-brightgreen" alt="Pruebas: 150 OK">
   <img src="https://img.shields.io/badge/idiomas-espa%C3%B1ol%20%C2%B7%20English-red" alt="Idiomas: español e inglés">
 </p>
 
@@ -67,7 +67,7 @@ La Fase 0 construyó la base segura, la Fase 1 el sandbox Kali (desplegado en Co
 - ✅ MCP propio (`python3 -m optimus mcp`) y corrida completa con ejecución real en el sandbox tras la puerta. Ver [`docs/fase-5-mcp-y-ejecucion.md`](docs/fase-5-mcp-y-ejecucion.md).
 - ✅ Especialistas OWASP, arsenal ampliado validado e iteraciones con contexto acumulado. Ver [`docs/fase-6-especialistas.md`](docs/fase-6-especialistas.md).
 - ✅ Distribuidor por función/técnica, plantillas propias, especialistas API, WiFi autorizado sin deauth, encadenado y forma de ataque por hallazgo. Ver [`docs/fase-6-1-arsenal-y-distribuidor.md`](docs/fase-6-1-arsenal-y-distribuidor.md).
-- ✅ **146 pruebas automatizadas, todas pasando.**
+- ✅ **150 pruebas automatizadas, todas pasando.**
 
 Las fases siguientes están en el [`docs/roadmap.md`](docs/roadmap.md).
 
@@ -163,7 +163,7 @@ Metodología e índice en [`docs/fase-4-benchmark.md`](docs/fase-4-benchmark.md)
 | 4 | Benchmark honesto A/B/C | ✅ Hecha |
 | 5 | MCP para Claude Code y Codex + ejecución en sandbox | ✅ Hecha |
 | 6 | Especialistas OWASP, arsenal ampliado e iteraciones | ✅ Hecha |
-| 6.1 | Distribuidor, plantillas, API, WiFi autorizado y forma de ataque | ✅ Hecha (146 pruebas OK) |
+| 6.1 | Distribuidor, plantillas, API, WiFi autorizado y forma de ataque | ✅ Hecha (150 pruebas OK) |
 | 7 | Interfaz web en localhost (tipo ARTEX) | Pendiente |
 | 8 | Grafo, defensa verificable y calidad medible | Pendiente |
 

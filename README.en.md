@@ -20,7 +20,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache-2.0 license"></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab" alt="Python 3.11 or later">
   <img src="https://img.shields.io/badge/status-Phase%206.1%20%C2%B7%20dispatcher-orange" alt="Status: Phase 6.1, dispatcher">
-  <img src="https://img.shields.io/badge/tests-146%20OK-brightgreen" alt="Tests: 146 OK">
+  <img src="https://img.shields.io/badge/tests-150%20OK-brightgreen" alt="Tests: 150 OK">
   <img src="https://img.shields.io/badge/languages-Spanish%20%C2%B7%20English-red" alt="Languages: Spanish and English">
 </p>
 
@@ -67,7 +67,7 @@ Phase 0 built the secure base, Phase 1 the Kali sandbox (deployed on Contabo wit
 - ✅ Native MCP (`python3 -m optimus mcp`) and full runs with real sandbox execution behind the gate. See [`docs/fase-5-mcp-y-ejecucion.md`](docs/fase-5-mcp-y-ejecucion.md) (Spanish).
 - ✅ OWASP specialists, validated expanded arsenal, and iterations with accumulated context. See [`docs/fase-6-especialistas.md`](docs/fase-6-especialistas.md) (Spanish).
 - ✅ Dispatcher by function/technique, built-in templates, API specialists, authorized WiFi with no deauth, chaining, and attack steps per finding. See [`docs/fase-6-1-arsenal-y-distribuidor.md`](docs/fase-6-1-arsenal-y-distribuidor.md) (Spanish).
-- ✅ **146 automated tests, all passing.**
+- ✅ **150 automated tests, all passing.**
 
 The following phases are in [`docs/roadmap.md`](docs/roadmap.md) (currently in Spanish).
 
@@ -163,7 +163,7 @@ Methodology and index in [`docs/fase-4-benchmark.md`](docs/fase-4-benchmark.md) 
 | 4 | Honest A/B/C benchmark | ✅ Done |
 | 5 | MCP for Claude Code and Codex + sandbox execution | ✅ Done |
 | 6 | OWASP specialists, expanded arsenal, and iterations | ✅ Done |
-| 6.1 | Dispatcher, templates, API, authorized WiFi, attack steps | ✅ Done (146 tests OK) |
+| 6.1 | Dispatcher, templates, API, authorized WiFi, attack steps | ✅ Done (150 tests OK) |
 | 7 | Localhost web interface (ARTEX-style) | Pending |
 | 8 | Knowledge graph, verifiable defense, measurable quality | Pending |
 
