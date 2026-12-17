@@ -37,7 +37,10 @@ def _titulos(argv, salida):
 
 LIMPIA = ("HTTP/1.1 200 OK\r\nContent-Security-Policy: default-src "
           "'self'\r\nX-Content-Type-Options: nosniff\r\n"
-          "X-Frame-Options: DENY\r\nContent-Type: text/html\r\n\r\n"
+          "X-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\n"
+          "Permissions-Policy: camera=()\r\n"
+          "Cross-Origin-Opener-Policy: same-origin\r\n"
+          "Content-Type: text/html\r\n\r\n"
           "<html>ok</html>")
 
 
