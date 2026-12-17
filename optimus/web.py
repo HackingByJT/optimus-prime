@@ -206,7 +206,7 @@ _TEXTOS = {
         "grafo_ayuda": "Arrastra para mover · rueda o pellizca para zoom · pasa el cursor para ver el flujo · clic en un nodo para detalle · doble clic en un grupo de endpoints para expandirlo",
         "grafo_relacion": "Relación",
         "grafo_redundantes": "Mostrar servicio → hallazgo redundante",
-        "grafo_trabajando": "Corrida en curso · flujo en vivo",
+        "grafo_trabajando": "Trabajando · flujo en vivo",
         "grafo_actualizado": "El grafo creció · recargar",
         "grafo_pantalla": "Pantalla completa",
         "grafo_cerrar": "Cerrar detalle",
@@ -381,7 +381,7 @@ _TEXTOS = {
         "grafo_ayuda": "Drag to pan · wheel or pinch to zoom · hover to see the flow · click a node for detail · double-click an endpoint group to expand it",
         "grafo_relacion": "Relation",
         "grafo_redundantes": "Show redundant service → finding",
-        "grafo_trabajando": "Run in progress · live flow",
+        "grafo_trabajando": "Working · live flow",
         "grafo_actualizado": "The graph grew · reload",
         "grafo_pantalla": "Fullscreen",
         "grafo_cerrar": "Close detail",
@@ -741,6 +741,16 @@ border:1px solid var(--borde);border-radius:10px}
 .grafo-svg .arista.resaltada .base{stroke-opacity:.95;stroke-width:2.2}
 .grafo-svg .arista.resaltada .flujo,.grafo-red.trabajando .grafo-svg .arista .flujo{opacity:.95;animation:flujo-arista 1s linear infinite}
 .grafo-red.trabajando .grafo-svg .arista .base{stroke-opacity:.5}
+.grafo-red.trabajando .grafo-svg .arista:nth-child(3n) .flujo{animation-duration:1.35s}
+.grafo-red.trabajando .grafo-svg .arista:nth-child(4n+1) .flujo{animation-duration:.8s}
+.grafo-red.trabajando .grafo-svg .nodo[data-tipo="objetivo"] .forma,
+.grafo-red.trabajando .grafo-svg .nodo[data-tipo="servicio"] .forma{animation:radar 1.6s ease-out infinite}
+.grafo-red.trabajando .grafo-svg .nodo[data-tipo="endpoint"] .forma{animation:respirar 2.4s ease-in-out infinite}
+.grafo-red.trabajando .grafo-svg .nodo[data-tipo="endpoint"]:nth-child(odd) .forma{animation-delay:-1.2s}
+@keyframes radar{0%{filter:drop-shadow(0 0 0 rgba(59,130,246,.9))}60%{filter:drop-shadow(0 0 9px rgba(59,130,246,.55))}100%{filter:drop-shadow(0 0 14px rgba(59,130,246,0))}}
+@keyframes respirar{50%{filter:drop-shadow(0 0 5px rgba(139,92,246,.75));opacity:.85}}
+.grafo-recargar:not(.oculto){animation:latido-btn 1.6s ease-in-out infinite}
+@keyframes latido-btn{50%{box-shadow:0 0 0 4px color-mix(in srgb,var(--azul) 30%,transparent)}}
 .grafo-red:not(.con-redundantes) .grafo-svg .arista.redundante{display:none}
 @keyframes flujo-arista{to{stroke-dashoffset:-18}}
 .grafo-svg .nodo{animation:aparecer-nodo .5s ease-out backwards}
@@ -839,6 +849,10 @@ _JS_TEMA = r"""
 def _esc(valor: object) -> str:
     return html.escape("" if valor is None else str(valor), quote=True)
 
+
+# Ventanas para considerar que un encargo "está trabajando" (grafo animado).
+_VENTANA_ACTIVIDAD_S = 120.0
+_VENTANA_TAREA_S = 900.0
 
 class AplicacionWeb:
     """Panel local: estado, orquestador y corridas en hilo."""
@@ -1164,6 +1178,31 @@ class AplicacionWeb:
     def corrida_en_curso(self, encargo_id: int) -> bool:
         corrida = self._corridas.get(encargo_id) or {}
         return corrida.get("estado") == "en_curso"
+
+    def trabajando_ahora(self, encargo_id: int) -> bool:
+        """¿Hay trabajo en este encargo ahora mismo?
+
+        Cuenta la corrida lanzada desde el panel y también la actividad
+        registrada por otro proceso (CLI) en el mismo estado: un evento
+        reciente, o una tarea en curso con actividad en los últimos
+        minutos (herramientas largas registran poco).
+        """
+        if self.corrida_en_curso(encargo_id):
+            return True
+        eventos = self.estado.listar_eventos(encargo_id)
+        if not eventos:
+            return False
+        try:
+            ultimo = datetime.fromisoformat(eventos[-1].creado)
+        except (TypeError, ValueError):
+            return False
+        if ultimo.tzinfo is None:
+            ultimo = ultimo.replace(tzinfo=timezone.utc)
+        edad = (datetime.now(timezone.utc) - ultimo).total_seconds()
+        if edad < _VENTANA_ACTIVIDAD_S:
+            return True
+        return (edad < _VENTANA_TAREA_S and bool(
+            self.estado.listar_tareas(encargo_id, estado="en_curso")))
 
     def generar_informe(self, encargo_id: int) -> Path:
         destino = self.directorio_salida / f"informe-{encargo_id}.md"
@@ -2584,13 +2623,15 @@ _JS_GRAFO = r"""
               && recargar) {
             recargar.classList.remove("oculto");
           }
-          if (!d.trabajando) { clearInterval(temporizador); }
         })
         .catch(function () {});
     }
-    var temporizador = null;
-    if (raiz.dataset.trabajando === "1" && raiz.dataset.encargo) {
-      temporizador = setInterval(sondear, 6000);
+    // Se consulta siempre: el grafo se anima en cuanto el encargo
+    // empieza a trabajar (aunque la corrida se lance desde la CLI) y
+    // se detiene cuando deja de haber actividad.
+    if (raiz.dataset.encargo) {
+      sondear();
+      setInterval(sondear, 5000);
     }
   }
   document.querySelectorAll(".grafo-red:not([data-listo])")
@@ -3651,7 +3692,7 @@ class _Manejador(BaseHTTPRequestHandler):
                 datos = {"encargo_id": encargo_id,
                          "total_nodos": grafo["total_nodos"],
                          "total_aristas": grafo["total_aristas"],
-                         "trabajando": self.app.corrida_en_curso(
+                         "trabajando": self.app.trabajando_ahora(
                              encargo_id)}
                 self._responder(
                     HTTPStatus.OK, json.dumps(datos).encode("utf-8"),
