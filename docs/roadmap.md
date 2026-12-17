@@ -125,12 +125,19 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
 - SSRF: `imageUrl` por formulario (`--data-urlencode`) validado solo a loopback/objetivo; diagnóstico con `Location` redactado, conteos por sonda y motivo de no disparo. Web SaaS intacta.
 - 267 pruebas automatizadas en verde. Detalle en [`fase-10-3-cierre-real.md`](fase-10-3-cierre-real.md). Corrida 14 medida: índice 83.2, 31 hallazgos, cobertura 83.3 %; faltaban NoSQL y SSRF.
 
-## Fase 10.4 — Cierre de sesión de laboratorio ✅ (actual)
+## Fase 10.4 — Cierre de sesión de laboratorio ✅
 
 - Causa corrida 14: `imageUrl` urlencoded no llega a la ruta multipart de multer (302 a `/profile` sin descargar), las lecturas repetidas de la imagen guardada se deduplicaban por argv idéntico y la reseña propia se buscaba sin marcador único.
 - SSRF multipart (`curl -F`) validado solo a loopback/objetivo; lecturas con intento distinto; reseña propia por marcador único de corrida, también en JSON truncado, nunca un `_id` ajeno.
 - Reintentos acotados de login/captcha/listado y diagnóstico por paso (registro/login/captcha/whoami/reseña) sin cuerpos ni tokens. Web SaaS intacta.
-- 273 pruebas automatizadas en verde. Detalle en [`fase-10-4-cierre-sesion.md`](fase-10-4-cierre-sesion.md). La cobertura real la dirá la corrida 10.4 contra el 91.2.
+- 273 pruebas automatizadas en verde. Detalle en [`fase-10-4-cierre-sesion.md`](fase-10-4-cierre-sesion.md). Corrida 15 medida: índice 88.7, 38 hallazgos, cobertura 91.7 %; SSRF entró y NoSQL fue denegado por el validador.
+
+
+## Fase 10.5 — Validador NoSQL ✅ (actual)
+
+- Causa corrida 15: el operador `$regex` anclado a la reseña propia fue denegado por el validador antes de ejecutar y el resumen decía que no se resolvió el `_id`.
+- `$` solo dentro de cuerpo curl JSON válido como operador NoSQL acotado (`$regex` anclado, `$ne`/`$gt` con escalar seguro); rechazo intacto de `$(...)`, backticks, `;`, `|`, `>`, saltos de línea y operadores sin anclar. Diagnóstico con la denegación real. Web SaaS intacta.
+- 279 pruebas automatizadas en verde. Detalle en [`fase-10-5-nosql-validador.md`](fase-10-5-nosql-validador.md). El cierre NoSQL lo dirá la corrida 10.5 contra el 91.2.
 
 ## Futuro documentado (fuera del cierre web/API)
 
