@@ -26,6 +26,7 @@ import json
 import math
 import re
 import secrets
+import shutil
 import threading
 import time
 from collections import Counter, deque
@@ -48,6 +49,8 @@ from .defensa import clase_defensa, paquete_defensa
 from .ejecutor_sandbox import CONTENEDOR_DEFECTO, EjecutorSandbox
 from .especialistas import Reporte
 from .estado import ORDEN_SEVERIDAD, SEVERIDADES, Estado
+from .evidencia import contar_por_encargos as contar_evidencia
+from .evidencia import filtrar_encargos as filtrar_evidencia
 from .evidencia import verificar as verificar_evidencia
 from .grafo import sincronizar_grafo
 from .modelos import ErrorModelo, PerfilModelo
@@ -99,7 +102,8 @@ _TEXTOS = {
         "wifi": "WiFi",
         "host": "Máquina / PC",
         "red_ad": "Red interna / AD",
-        "ajustes": "Ajustes",
+        "empresa": '<path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/><path d="M16 9h2a2 2 0 0 1 2 2v10"/><path d="M2 21h20M8 7h2m-2 4h2m-2 4h2m4-8h0m-4 4h0"/>',
+    "ajustes": "Ajustes",
         "buscar": "Buscar hallazgos, títulos, CWE…",
         "buscar_btn": "Buscar",
         "estado_sistema": "Estado del sistema",
@@ -336,6 +340,19 @@ _TEXTOS = {
         "tema_claro": "Claro", "tema_oscuro": "Oscuro",
         "tema_medianoche": "Medianoche", "tema_esmeralda": "Esmeralda",
         "tema_contraste": "Contraste alto",
+        "empresa": "Empresa", "empresas": "Empresas",
+        "empresa_activa": "Empresa activa",
+        "empresa_ayuda": "Todo el panel muestra solo los trabajos de la empresa activa. Archivar deja el panel en cero sin destruir datos.",
+        "crear_empresa": "Crear empresa", "nombre_empresa": "Nombre de la empresa",
+        "renombrar": "Renombrar", "archivar": "Archivar",
+        "desarchivar": "Desarchivar", "archivada": "archivada",
+        "activa": "activa", "cambiar_empresa": "Cambiar de empresa",
+        "reset_empresa": "Reset de esta empresa",
+        "reset_global": "Reset global",
+        "reset_ayuda": "Antes de borrar se crea y verifica un respaldo JSON + SQLite (y copia de la evidencia) en la carpeta respaldos junto a la base. Escribe el nombre exacto para confirmar.",
+        "reset_global_ayuda": "Borra todas las empresas y encargos tras el respaldo verificado y deja Laboratorio vacía. Escribe RESET para confirmar.",
+        "confirmacion": "Confirmación", "respaldo_en": "Respaldo en",
+        "panel_cero": "Panel en cero para esta empresa.",
         "tabla_pagina": "Página", "tabla_de": "de",
         "tabla_anterior": "Anterior", "tabla_siguiente": "Siguiente",
         "tabla_por_pagina": "Por página",
@@ -597,6 +614,19 @@ _TEXTOS = {
         "tema_claro": "Light", "tema_oscuro": "Dark",
         "tema_medianoche": "Midnight", "tema_esmeralda": "Emerald",
         "tema_contraste": "High contrast",
+        "empresa": "Company", "empresas": "Companies",
+        "empresa_activa": "Active company",
+        "empresa_ayuda": "The whole panel shows only the active company's work. Archiving zeroes the panel without destroying data.",
+        "crear_empresa": "Create company", "nombre_empresa": "Company name",
+        "renombrar": "Rename", "archivar": "Archive",
+        "desarchivar": "Unarchive", "archivada": "archived",
+        "activa": "active", "cambiar_empresa": "Switch company",
+        "reset_empresa": "Reset this company",
+        "reset_global": "Global reset",
+        "reset_ayuda": "Before deleting, a verified JSON + SQLite backup (plus an evidence copy) is created in the respaldos folder next to the database. Type the exact name to confirm.",
+        "reset_global_ayuda": "Deletes every company and engagement after the verified backup and leaves an empty Laboratorio. Type RESET to confirm.",
+        "confirmacion": "Confirmation", "respaldo_en": "Backup at",
+        "panel_cero": "Panel zeroed for this company.",
         "tabla_pagina": "Page", "tabla_de": "of",
         "tabla_anterior": "Previous", "tabla_siguiente": "Next",
         "tabla_por_pagina": "Per page",
@@ -735,7 +765,18 @@ align-items:center;justify-content:center;color:var(--texto);background:transpar
 .icono-btn:hover,.boton-menu:hover{background:var(--panel2);filter:none;color:var(--texto)}
 .icono-btn svg,.boton-menu svg{width:16px;height:16px}
 .boton-menu{display:none}
-.icono-btn .sol{display:none}html.oscuro .icono-btn .sol{display:block}html.oscuro .icono-btn .luna{display:none}
+.icono-btn{color:var(--texto)}
+.icono-btn [data-icono-tema]{display:inline-flex;color:var(--texto)}
+.icono-btn [data-icono-tema][hidden]{display:none!important}
+.icono-btn svg{stroke:currentColor}
+.icono-btn:hover{background:var(--panel3);color:var(--texto)}
+.icono-btn:focus-visible{outline:2px solid var(--azul);outline-offset:2px;background:var(--panel3)}
+.selector-empresa{display:flex;align-items:center;gap:.35rem;flex:none}
+.selector-empresa select{width:auto;max-width:11rem;height:2.1rem;margin:0}
+.empresa-activa{margin:0 .4rem;padding:.45rem .6rem;border:1px solid var(--borde);border-radius:8px;background:var(--panel2);font-size:.78rem}
+.empresa-activa strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.mini .empresa-activa{display:none}
+@media(max-width:1024px){.selector-empresa select{max-width:7.5rem}}
 .buscador{position:relative;display:flex;margin-left:auto;flex:1;max-width:320px}
 .buscador svg{position:absolute;left:.65rem;top:50%;width:15px;height:15px;transform:translateY(-50%);color:var(--suave);pointer-events:none}
 .buscador input{margin:0;height:2.1rem;padding-left:2rem;background:var(--panel);box-shadow:var(--sombra)}
@@ -1327,8 +1368,8 @@ _JS_TEMA = r"""
       b.dataset.temaActual = tema;
       var sol = b.querySelector('[data-icono-tema="sol"]');
       var luna = b.querySelector('[data-icono-tema="luna"]');
-      if (sol) sol.hidden = oscuro;
-      if (luna) luna.hidden = !oscuro;
+      if (sol) sol.hidden = !oscuro;
+      if (luna) luna.hidden = oscuro;
     });
   }
   aplicar(d.dataset.tema || 'claro');
@@ -1435,6 +1476,9 @@ class AplicacionWeb:
         self._cache: dict[str, tuple[object, object]] = {}
         self._grafo_sincronizado: dict[int, tuple] = {}
         self._clase_cache: dict[tuple, str] = {}
+        # W4: empresa activa del operador único; la cookie la restaura
+        # por petición y todo el panel filtra por ella.
+        self.empresa_activa_id = estado.empresa_activa_defecto().id
 
     # -- autenticación ----------------------------------------------------
 
@@ -1449,6 +1493,91 @@ class AplicacionWeb:
     def csrf_valido(self, candidato: str | None) -> bool:
         return bool(candidato) and hmac.compare_digest(
             candidato, self.csrf())
+
+    # -- empresas (W4) ------------------------------------------------------
+
+    def empresa_activa(self):
+        try:
+            empresa = self.estado.obtener_empresa(self.empresa_activa_id)
+            if empresa.archivada:
+                raise KeyError(empresa.id)
+            return empresa
+        except KeyError:
+            empresa = self.estado.empresa_activa_defecto()
+            self.empresa_activa_id = empresa.id
+            return empresa
+
+    def fijar_empresa(self, empresa_id: int):
+        empresa = self.estado.obtener_empresa(empresa_id)
+        if empresa.archivada:
+            raise ValueError("la empresa está archivada")
+        self.empresa_activa_id = empresa.id
+        return empresa
+
+    def encargos_activos(self):
+        return self.estado.listar_encargos(self.empresa_activa().id)
+
+    def encargo_de_empresa(self, encargo_id: int):
+        encargo = self.estado.obtener_encargo(encargo_id)
+        if encargo.empresa_id != self.empresa_activa().id:
+            raise KeyError(f"encargo no existe: {encargo_id}")
+        return encargo
+
+    def reset_seguro(self, *, empresa_id: int | None,
+                     confirmacion: str) -> dict:
+        """Respaldo verificable primero; solo después borra (W4)."""
+        if empresa_id is None:
+            if confirmacion.strip() != "RESET":
+                raise ValueError("escribe RESET para confirmar")
+            ids = [e.id for e in self.encargos_activos()]
+            nombre = "global"
+        else:
+            empresa = self.estado.obtener_empresa(empresa_id)
+            if confirmacion.strip() != empresa.nombre:
+                raise ValueError(
+                    "escribe el nombre exacto de la empresa para confirmar")
+            ids = [e.id for e in
+                   self.estado.listar_encargos(empresa_id)]
+            nombre = empresa.nombre
+        en_curso = [i for i in ids if self.corrida_en_curso(i)]
+        if en_curso:
+            raise ValueError(
+                f"hay corridas en curso en encargos {en_curso}; "
+                "detenlas antes del reset")
+        if self.estado.ruta != ":memory:":
+            directorio = Path(self.estado.ruta).resolve().parent / "respaldos"
+        else:
+            directorio = self.directorio_salida / "respaldos"
+        respaldo = self.estado.crear_respaldo(directorio, empresa_id)
+        ruta_ev = self.orquestador.ruta_evidencia
+        if ruta_ev is not None and Path(ruta_ev).exists():
+            copia_ev = Path(respaldo["manifiesto"]).with_suffix(
+                ".evidencia.jsonl")
+            shutil.copyfile(ruta_ev, copia_ev)
+            origen = hashlib.sha256(Path(ruta_ev).read_bytes()).hexdigest()
+            copia = hashlib.sha256(copia_ev.read_bytes()).hexdigest()
+            if origen != copia:
+                raise OSError("copia de evidencia no verificable")
+            respaldo["evidencia"] = str(copia_ev)
+            respaldo["sha256"][copia_ev.name] = copia
+        resultado = (self.estado.reset_global() if empresa_id is None
+                     else self.estado.reset_empresa(empresa_id))
+        if ruta_ev is not None and Path(ruta_ev).exists() and ids:
+            filtrado = filtrar_evidencia(ruta_ev, set(ids))
+            self.estado.actualizar_hashes_evidencia(
+                filtrado["mapa_hashes"])
+            resultado["evidencia_eliminados"] = filtrado["eliminados"]
+            resultado["evidencia_conservados"] = filtrado["conservados"]
+        with self._lock_corridas:
+            for i in ids:
+                self._corridas.pop(i, None)
+                self._grafo_sincronizado.pop(i, None)
+        with self._cache_lock:
+            self._cache.clear()
+        self.empresa_activa_id = (
+            1 if empresa_id is None else empresa_id)
+        self.empresa_activa()
+        return {**resultado, "nombre": nombre, "respaldo": respaldo}
 
     # -- datos ------------------------------------------------------------
 
@@ -1491,9 +1620,10 @@ class AplicacionWeb:
         corridas = tuple(sorted(
             (k, (v or {}).get("estado"))
             for k, v in self._corridas.items()))
-        return (huella, stat, corridas)
+        return (huella, stat, corridas, self.empresa_activa_id)
 
     def _cacheado(self, clave: str, fabrica):
+        clave = f"{clave}:empresa:{self.empresa_activa_id}"
         huella = self._huella()
         with self._cache_lock:
             guardado = self._cache.get(clave)
@@ -1517,13 +1647,13 @@ class AplicacionWeb:
         return filas
 
     def resumen_encargo(self, encargo_id: int) -> dict:
-        encargo = self.estado.obtener_encargo(encargo_id)
-        uso = self.estado.uso_llm_por_encargo().get(encargo_id, {
+        encargo = self.encargo_de_empresa(encargo_id)
+        uso = self.estado.uso_llm_por_encargo(self.empresa_activa_id).get(encargo_id, {
             "llamadas": 0, "gastado_usd": 0.0})
         tareas = self.estado.listar_tareas(encargo_id)
         completadas = sum(1 for x in tareas if x.estado == "completada")
-        conteos = self.estado.conteos_por_encargo().get(encargo_id, {})
-        severidades = self.estado.severidades_por_encargo().get(
+        conteos = self.estado.conteos_por_encargo(self.empresa_activa_id).get(encargo_id, {})
+        severidades = self.estado.severidades_por_encargo(self.empresa_activa_id).get(
             encargo_id, {sev: 0 for sev in SEVERIDADES})
         resumen = {
             "encargo": encargo.nombre, "estado": encargo.estado,
@@ -1551,10 +1681,10 @@ class AplicacionWeb:
 
     def resumenes_encargos(self) -> list[dict]:
         """Todos los resúmenes con agregados SQL (sin N+1 por encargo)."""
-        encargos = self.estado.listar_encargos()
-        usos = self.estado.uso_llm_por_encargo()
-        conteos = self.estado.conteos_por_encargo()
-        severidades = self.estado.severidades_por_encargo()
+        encargos = self.encargos_activos()
+        usos = self.estado.uso_llm_por_encargo(self.empresa_activa_id)
+        conteos = self.estado.conteos_por_encargo(self.empresa_activa_id)
+        severidades = self.estado.severidades_por_encargo(self.empresa_activa_id)
         salida = []
         for encargo in encargos:
             uso = usos.get(encargo.id, {"llamadas": 0, "gastado_usd": 0.0})
@@ -1589,7 +1719,8 @@ class AplicacionWeb:
 
     def hallazgos_todos(self, limite: int | None = None) -> list[dict]:
         """Hallazgos con JOIN; defensa solo para lo que se devuelve."""
-        filas = self.estado.hallazgos_con_encargo(limite=limite)
+        filas = self.estado.hallazgos_con_encargo(
+            limite=limite, empresa_id=self.empresa_activa_id)
         return self._enriquecer(filas)
 
     def hallazgos_pagina(self, *, limite: int, desplazamiento: int = 0,
@@ -1600,18 +1731,19 @@ class AplicacionWeb:
         """Página filtrada en servidor; defensa solo para la página."""
         if not clase:
             conteo = self.estado.conteos_hallazgos_filtrados(
-                encargo_id=encargo_id, severidad=severidad, texto=texto)
+                encargo_id=encargo_id, severidad=severidad, texto=texto,
+                empresa_id=self.empresa_activa_id)
             pagina = self.estado.hallazgos_con_encargo(
                 limite=limite, desplazamiento=desplazamiento,
                 encargo_id=encargo_id, severidad=severidad, texto=texto,
-                orden=orden)
+                empresa_id=self.empresa_activa_id, orden=orden)
             self._enriquecer(pagina)
             return {"filas": pagina, "total": conteo["total"],
                     "por_severidad": conteo["por_severidad"],
                     "por_clase": {}}
         filas = self.estado.hallazgos_con_encargo(
             encargo_id=encargo_id, severidad=severidad, texto=texto,
-            orden=orden)
+            empresa_id=self.empresa_activa_id, orden=orden)
         self._enriquecer(filas, con_defensa=False)
         filas = [d for d in filas if d["clase"] == clase]
         total = len(filas)
@@ -1632,7 +1764,8 @@ class AplicacionWeb:
                       encargo_id: int | None = None,
                       tipo: str | None = None) -> list[dict]:
         return self.estado.eventos_recientes(
-            limite, encargo_id=encargo_id, tipo=tipo)
+            limite, encargo_id=encargo_id, tipo=tipo,
+            empresa_id=self.empresa_activa_id)
 
     def eventos_desde(self, encargo_id: int | None, desde: int,
                       limite: int = 100) -> list[dict]:
@@ -1642,10 +1775,13 @@ class AplicacionWeb:
         eventos de todos los encargos cada 0,5 s por cliente.
         """
         limite = max(1, min(limite, 500))
+        if encargo_id is not None:
+            self.encargo_de_empresa(encargo_id)
         eventos = self.estado.eventos_desde_id(
-            desde, encargo_id=encargo_id, limite=limite)
+            desde, encargo_id=encargo_id, limite=limite,
+            empresa_id=self.empresa_activa_id)
         nombres = {e.id: e.nombre
-                   for e in self.estado.listar_encargos()}
+                   for e in self.encargos_activos()}
         return [_evento_publico(ev, nombres.get(ev.encargo_id, ""))
                 for ev in eventos]
 
@@ -1659,7 +1795,7 @@ class AplicacionWeb:
                 resultados.append({"tipo": "seccion",
                                    "titulo": _TEXTOS["es"][clave],
                                    "detalle": ruta, "href": ruta})
-        for encargo in self.estado.listar_encargos():
+        for encargo in self.encargos_activos():
             titulo = f"#{encargo.id} {encargo.nombre}"
             if not q or q in (titulo + " " + encargo.estado).lower():
                 resultados.append({
@@ -1667,17 +1803,20 @@ class AplicacionWeb:
                     "detalle": encargo.estado,
                     "href": f"/encargo/{encargo.id}"})
         if q:
-            for nodo in self.estado.buscar_endpoints(q, limite=12):
+            for nodo in self.estado.buscar_endpoints(
+                    q, limite=12, empresa_id=self.empresa_activa_id):
                 resultados.append({
                     "tipo": "endpoint",
                     "titulo": _redactar(nodo["etiqueta"], 160),
                     "detalle": f"#{nodo['encargo_id']}",
                     "href": f"/activos?encargo={nodo['encargo_id']}"})
-            filas = self.estado.buscar_hallazgos(q, limite=20)
+            filas = self.estado.buscar_hallazgos(
+                    q, limite=20, empresa_id=self.empresa_activa_id)
             # La clase también es buscable sin cargar todos los títulos.
             if len(filas) < 20:
                 vistos = {d["hallazgo"].id for d in filas}
-                for d in self.estado.hallazgos_con_encargo(limite=300):
+                for d in self.estado.hallazgos_con_encargo(
+                        limite=300, empresa_id=self.empresa_activa_id):
                     if d["hallazgo"].id in vistos:
                         continue
                     if q in self.clase_hallazgo(d["hallazgo"]):
@@ -1698,8 +1837,10 @@ class AplicacionWeb:
     def trafico_evidencia(self, encargo_id: int,
                           limite: int = 100) -> list[dict]:
         """Tráfico/evidencia acotado y enlazado a hallazgos (W1/W2.1)."""
+        self.encargo_de_empresa(encargo_id)
         hallazgos = self.estado.hallazgos_con_encargo(
-            encargo_id=encargo_id, limite=limite)
+            encargo_id=encargo_id, limite=limite,
+            empresa_id=self.empresa_activa_id)
         por_tarea = {}
         items = []
         for d in hallazgos:
@@ -1716,7 +1857,8 @@ class AplicacionWeb:
         tipos = ("accion", "corrida", "denegacion", "detectores",
                  "hallazgo", "encargo_completado", "parada_global")
         for d in self.estado.eventos_recientes(
-                limite, encargo_id=encargo_id, tipos=tipos):
+                limite, encargo_id=encargo_id, tipos=tipos,
+                empresa_id=self.empresa_activa_id):
             evento = d["evento"]
             enlazado = por_tarea.get((evento.datos or {}).get("tarea_id"))
             if enlazado is None:
@@ -1774,23 +1916,24 @@ class AplicacionWeb:
 
     def grafos(self) -> list[dict]:
         """Resumen de grafos por encargo sin renderizar ni sincronizar."""
-        conteos = self.estado.conteos_por_encargo()
+        conteos = self.estado.conteos_por_encargo(self.empresa_activa_id)
         return [{"encargo_id": e.id,
                  "total_nodos": conteos.get(e.id, {}).get("nodos", 0),
                  "total_aristas": conteos.get(e.id, {}).get("aristas", 0),
                  "nodos": [], "aristas": [], "resumen": {}}
-                for e in self.estado.listar_encargos()]
+                for e in self.encargos_activos()]
 
     def kpis(self) -> dict:
         return self._cacheado("kpis", self._kpis_sin_cache)
 
     def _kpis_sin_cache(self) -> dict:
-        encargos = self.estado.listar_encargos()
-        conteo = self.estado.conteos_hallazgos()
-        filas = self.estado.hallazgos_con_encargo()
+        encargos = self.encargos_activos()
+        conteo = self.estado.conteos_hallazgos(empresa_id=self.empresa_activa_id)
+        filas = self.estado.hallazgos_con_encargo(
+            empresa_id=self.empresa_activa_id)
         por_clase = Counter(self.clase_hallazgo(d["hallazgo"])
                             for d in filas)
-        usos = self.estado.uso_llm_por_encargo()
+        usos = self.estado.uso_llm_por_encargo(self.empresa_activa_id)
         gasto = sum(u["gastado_usd"] for u in usos.values())
         tope = sum(e.presupuesto_usd or 0 for e in encargos)
         sin_tope = sum(1 for e in encargos
@@ -1806,7 +1949,7 @@ class AplicacionWeb:
             "hallazgos_total": total,
             "por_severidad": conteo["por_severidad"],
             "por_clase": dict(por_clase.most_common()),
-            "nodos": self.estado.totales_grafo()["nodos"],
+            "nodos": self.estado.totales_grafo(self.empresa_activa_id)["nodos"],
             "gasto_usd": round(gasto, 6),
             "tope_usd": round(tope, 6), "sin_tope": sin_tope,
             "costo_por_hallazgo": (gasto / total if total else None),
@@ -1820,17 +1963,11 @@ class AplicacionWeb:
         ultima = None
         manifiesto = self.manifiesto()
         if manifiesto is not None:
+            # W4: el JSON global no lleva empresa; la última corrida
+            # se deriva solo de encargos de la empresa activa.
             resultado = None
-            if self.ruta_resultado.exists():
-                try:
-                    resultado = cargar_resultado(
-                        self.ruta_resultado, nombre="Optimus Prime")
-                except Exception:
-                    resultado = None
             if resultado is None:
-                encargos = self.estado.listar_encargos()
-                if encargos:
-                    ultimo = encargos[-1]
+                for ultimo in reversed(self.encargos_activos()):
                     hallazgos = self.estado.listar_hallazgos(ultimo.id)
                     if hallazgos:
                         resultado = Resultado(
@@ -1857,8 +1994,8 @@ class AplicacionWeb:
         if manifiesto is None:
             return []
         salida = []
-        usos = self.estado.uso_llm_por_encargo()
-        for encargo in self.estado.listar_encargos():
+        usos = self.estado.uso_llm_por_encargo(self.empresa_activa_id)
+        for encargo in self.encargos_activos():
             hallazgos = self.estado.listar_hallazgos(encargo.id)
             if not hallazgos:
                 continue
@@ -1889,8 +2026,8 @@ class AplicacionWeb:
                     "ruta": str(ruta) if ruta else ""}
         ok, errores = verificar_evidencia(ruta)
         try:
-            with Path(ruta).open("rb") as fh:
-                registros = sum(1 for linea in fh if linea.strip())
+            ids = {e.id for e in self.encargos_activos()}
+            registros = contar_evidencia(ruta, ids)
         except OSError:
             registros = 0
         return {"existe": True, "ok": ok, "errores": errores,
@@ -1899,7 +2036,7 @@ class AplicacionWeb:
     def modelos(self) -> list[dict]:
         uso = {}
         if hasattr(self.estado, "uso_llm_por_nivel"):
-            for fila in self.estado.uso_llm_por_nivel():
+            for fila in self.estado.uso_llm_por_nivel(self.empresa_activa_id):
                 uso.setdefault(fila["nivel"], []).append(fila)
         salida = []
         cliente = self.orquestador.cliente_modelo
@@ -1997,10 +2134,14 @@ class AplicacionWeb:
                 "costo_usd": round(respuesta.costo_usd, 6)}
 
     def aprobaciones(self, encargo_id: int | None = None) -> list:
-        return self.orquestador.listar_aprobaciones(encargo_id)
+        if encargo_id is not None:
+            self.encargo_de_empresa(encargo_id)
+        return self.estado.listar_aprobaciones(
+            encargo_id, empresa_id=self.empresa_activa_id)
 
     def aprobaciones_pendientes(self) -> int:
-        return len(self.estado.listar_aprobaciones(estado="pendiente"))
+        return len(self.estado.listar_aprobaciones(
+            estado="pendiente", empresa_id=self.empresa_activa_id))
 
     def estado_sistema(self) -> dict:
         evidencia = self.evidencia()
@@ -2026,7 +2167,8 @@ class AplicacionWeb:
             raise ContratoInvalido(
                 [f"JSON no válido: {exc}"]) from exc
         contrato = validar_contrato(datos)  # lanza ContratoInvalido
-        encargo_id = self.orquestador.crear_encargo(contrato)
+        encargo_id = self.orquestador.crear_encargo(
+            contrato, empresa_id=self.empresa_activa().id)
         if presupuesto is not None:
             self.orquestador.fijar_presupuesto(encargo_id, presupuesto)
         return encargo_id
@@ -2034,7 +2176,7 @@ class AplicacionWeb:
     def lanzar_corrida(self, encargo_id: int, *, simulacion: bool = True,
                        iteraciones: int = 3, concurrencia: int = 2,
                        distribuidor: bool = True) -> dict:
-        self.estado.obtener_encargo(encargo_id)  # KeyError si no existe
+        self.encargo_de_empresa(encargo_id)
         with self._lock_corridas:
             actual = self._corridas.get(encargo_id)
             if actual and actual["estado"] == "en_curso":
@@ -2081,7 +2223,8 @@ class AplicacionWeb:
         if self.corrida_en_curso(encargo_id):
             return True
         recientes = self.estado.eventos_recientes(
-            1, encargo_id=encargo_id)
+            1, encargo_id=encargo_id,
+            empresa_id=self.empresa_activa_id)
         if not recientes:
             return False
         try:
@@ -2097,6 +2240,7 @@ class AplicacionWeb:
             self.estado.listar_tareas(encargo_id, estado="en_curso")))
 
     def generar_informe(self, encargo_id: int) -> Path:
+        self.encargo_de_empresa(encargo_id)
         destino = self.directorio_salida / f"informe-{encargo_id}.md"
         return Reporte(self.orquestador).guardar_informe(
             encargo_id, destino)
@@ -2215,12 +2359,29 @@ def _selector_tema(lang: str) -> str:
             f'title="{_esc(t["temas"])}">{opciones}</select></span>')
 
 
+def _selector_empresa(app: AplicacionWeb, lang: str) -> str:
+    t = _TEXTOS[lang]
+    activa = app.empresa_activa()
+    opciones = "".join(
+        f'<option value="{e.id}"'
+        f'{" selected" if e.id == activa.id else ""}>'
+        f'{_esc(e.nombre)}</option>'
+        for e in app.estado.listar_empresas(incluir_archivadas=False))
+    return f"""<form class="selector-empresa" method="post"
+ action="/empresas/activar" title="{_esc(t['cambiar_empresa'])}">
+<input type="hidden" name="csrf" value="{app.csrf}">
+{_icono('empresa')}
+<select name="empresa_id" aria-label="{_esc(t['empresa_activa'])}"
+ title="{_esc(t['empresa_activa'])}: {_esc(activa.nombre)}"
+ onchange="this.form.submit()">{opciones}</select></form>"""
+
+
 def _pagina(app: AplicacionWeb, lang: str, titulo: str, cuerpo: str,
             activa: str = "/", subtitulo: str = "",
             scripts: str = "") -> bytes:
     t = _TEXTOS[lang]
-    encargos = app.estado.listar_encargos()
-    total_hallazgos = app.estado.conteos_hallazgos()["total"]
+    encargos = app.encargos_activos()
+    total_hallazgos = app.estado.conteos_hallazgos(empresa_id=app.empresa_activa_id)["total"]
     conteos = {"/encargos": len(encargos), "/hallazgos": total_hallazgos,
                "/aprobaciones": app.aprobaciones_pendientes()}
     nav = []
@@ -2269,6 +2430,8 @@ def _pagina(app: AplicacionWeb, lang: str, titulo: str, cuerpo: str,
 <div class="marca"><img src="/assets/logo.svg" alt="Optimus Prime">
 <div><h1>OPTIMUS PRIME</h1><p>{_esc(t['lema'])}</p></div></div>
 <div class="sello">{_esc(t['solo_autorizado'])}</div>
+<div class="empresa-activa"><span class="suave">{_esc(t['empresa_activa'])}</span>
+<strong>{_esc(app.empresa_activa().nombre)}</strong></div>
 <nav class="menu" aria-label="{_esc(t['menu'])}">{''.join(nav)}</nav>
 <div class="pie"><strong>v{_esc(__version__)}</strong> ·
 {_esc(sistema['escucha'])}<br>{_esc(t['advertencia'])}</div>
@@ -2282,6 +2445,7 @@ def _pagina(app: AplicacionWeb, lang: str, titulo: str, cuerpo: str,
 <div class="titulo-pagina"><span class="miga">{_esc(seccion_activa or 'Optimus Prime')}</span>
 <span class="miga-sep" aria-hidden="true">/</span><h2>{_esc(titulo)}</h2>
 <div class="sub">{_esc(t['actualizado'])}</div></div>
+{_selector_empresa(app, lang)}
 <form class="buscador" method="get" action="/hallazgos" role="search">
 {_icono('buscar')}
 <input name="q" type="search" placeholder="{_esc(t['buscar'])}"
@@ -2589,7 +2753,7 @@ def _indicador_vivo(lang: str) -> str:
 def _actividad_por_dia(app: AplicacionWeb, dias: int = 14) -> list:
     """Últimos días UTC agregados en SQL; etiqueta dd/mm, título ISO."""
     hoy = datetime.now(timezone.utc).date()
-    conteo = dict(app.estado.actividad_por_dia(dias))
+    conteo = dict(app.estado.actividad_por_dia(dias, empresa_id=app.empresa_activa_id))
     salida = []
     for i in range(dias - 1, -1, -1):
         dia = hoy - timedelta(days=i)
@@ -2671,7 +2835,7 @@ def _resumen(app: AplicacionWeb, lang: str, mensaje: str = "",
              error: str = "") -> bytes:
     t = _TEXTOS[lang]
     kpis = app.kpis()
-    encargos = app.estado.listar_encargos()
+    encargos = app.encargos_activos()
     hallazgos = app.hallazgos_todos(limite=8)
     eventos = app.eventos_todos(14)
     costo = kpis["costo_por_hallazgo"]
@@ -2680,8 +2844,8 @@ def _resumen(app: AplicacionWeb, lang: str, mensaje: str = "",
     sev_html = _chips_severidad(kpis["por_severidad"]) or _esc(t["sin_datos"])
     # Series para las sparklines (solo datos reales del estado).
     actividad = _actividad_por_dia(app, 14)
-    usos = app.estado.uso_llm_por_encargo()
-    conteos = app.estado.conteos_por_encargo()
+    usos = app.estado.uso_llm_por_encargo(app.empresa_activa_id)
+    conteos = app.estado.conteos_por_encargo(app.empresa_activa_id)
     por_encargo = [
         (usos.get(e.id, {}).get("gastado_usd", 0.0),
          conteos.get(e.id, {}).get("hallazgos", 0)) for e in encargos]
@@ -2830,7 +2994,7 @@ def _encargos(app: AplicacionWeb, lang: str, mensaje: str = "",
     tarjetas = []
     filas_datos = []
     resumenes = {d["id"]: d for d in app.resumenes_encargos()}
-    for encargo in app.estado.listar_encargos():
+    for encargo in app.encargos_activos():
         datos = resumenes[encargo.id]
         hallazgos = sum(datos["resumen"]["hallazgos"].values())
         conteo = datos["resumen"]["hallazgos"]
@@ -2881,7 +3045,7 @@ def _encargos(app: AplicacionWeb, lang: str, mensaje: str = "",
         filas_datos, consulta)
     ids_pagina = {d["id"] for d in filas_datos}
     tarjetas = [tarjeta for tarjeta, encargo in zip(
-        tarjetas, app.estado.listar_encargos())
+        tarjetas, app.encargos_activos())
         if encargo.id in ids_pagina]
     cab = lambda campo, etiqueta: _enlace_orden(  # noqa: E731
         "/encargos", consulta, campo, etiqueta, orden, direccion, lang)
@@ -2959,7 +3123,7 @@ def _aprobaciones(app: AplicacionWeb, lang: str, consulta: dict,
     estado_sel = (consulta.get("estado") or [""])[0]
     encargo_sel = (consulta.get("encargo") or [""])[0]
     q = (consulta.get("q") or [""])[0].strip().lower()
-    nombres = {e.id: e.nombre for e in app.estado.listar_encargos()}
+    nombres = {e.id: e.nombre for e in app.encargos_activos()}
     todas = app.aprobaciones()
     filtradas = []
     for a in todas:
@@ -3115,8 +3279,8 @@ def _hallazgos(app: AplicacionWeb, lang: str, consulta: dict) -> bytes:
     clase = (consulta.get("clase") or [""])[0]
     encargo_sel = (consulta.get("encargo") or [""])[0]
     q = (consulta.get("q") or [""])[0].strip().lower()
-    encargos = app.estado.listar_encargos()
-    total_todos = app.estado.conteos_hallazgos()["total"]
+    encargos = app.encargos_activos()
+    total_todos = app.estado.conteos_hallazgos(empresa_id=app.empresa_activa_id)["total"]
     clases = sorted(app.kpis()["por_clase"])
     orden_pedido = (consulta.get("orden") or ["severidad"])[0]
     orden_sql = {"severidad": "severidad", "titulo": "titulo",
@@ -5189,7 +5353,7 @@ def _grafo_svg(grafo: dict, lang: str = "es",
 
 def _activos(app: AplicacionWeb, lang: str, consulta: dict) -> bytes:
     t = _TEXTOS[lang]
-    encargos = app.estado.listar_encargos()
+    encargos = app.encargos_activos()
     seleccionado = (consulta.get("encargo") or [""])[0]
     if not seleccionado and encargos:
         # W2.1: un solo grafo por vista (el más reciente); antes se
@@ -5474,7 +5638,7 @@ def _modelos(app: AplicacionWeb, lang: str, mensaje: str = "",
 def _evidencia(app: AplicacionWeb, lang: str) -> bytes:
     t = _TEXTOS[lang]
     eventos = app.eventos_todos(60)
-    conteos = app.estado.conteos_por_encargo()
+    conteos = app.estado.conteos_por_encargo(app.empresa_activa_id)
     denegaciones = sum(c.get("denegaciones", 0)
                        for c in conteos.values())
     total_eventos = sum(c.get("eventos", 0) for c in conteos.values())
@@ -5502,7 +5666,7 @@ def _evidencia(app: AplicacionWeb, lang: str) -> bytes:
 
 def _wifi(app: AplicacionWeb, lang: str) -> bytes:
     t = _TEXTOS[lang]
-    objetivos = app.estado.objetivos_wifi()
+    objetivos = app.estado.objetivos_wifi(app.empresa_activa_id)
     filas = "".join(
         f'<tr><td><a href="/encargo/{o["encargo_id"]}">#{o["encargo_id"]} '
         f'{_esc(o["encargo_nombre"])}</a></td>'
@@ -5510,9 +5674,10 @@ def _wifi(app: AplicacionWeb, lang: str) -> bytes:
         f'<td>{_insignia_estado(o["estado"])}</td>'
         f'<td><code>{_esc(json.dumps(o["servicios"], ensure_ascii=False))}</code></td></tr>'
         for o in objetivos)
-    candidatos = app.estado.hallazgos_con_encargo(texto="wifi", limite=100)
+    candidatos = app.estado.hallazgos_con_encargo(
+        texto="wifi", limite=100, empresa_id=app.empresa_activa_id)
     candidatos += [d for d in app.estado.hallazgos_con_encargo(
-        texto="wps", limite=100)
+        texto="wps", limite=100, empresa_id=app.empresa_activa_id)
         if d["hallazgo"].id not in {x["hallazgo"].id for x in candidatos}]
     hallazgos_wifi = app._enriquecer(candidatos[:50])
     detalle = "".join(
@@ -5541,7 +5706,8 @@ def _wifi(app: AplicacionWeb, lang: str) -> bytes:
 
 def _host(app: AplicacionWeb, lang: str) -> bytes:
     t = _TEXTOS[lang]
-    candidatos = app.estado.hallazgos_con_encargo(texto="host", limite=200)
+    candidatos = app.estado.hallazgos_con_encargo(
+        texto="host", limite=200, empresa_id=app.empresa_activa_id)
     hallazgos_host = [d for d in app._enriquecer(candidatos)
                       if d["clase"] == "host"
                       or d["hallazgo"].titulo.lower().startswith("host:")][:50]
@@ -5582,7 +5748,7 @@ def _host(app: AplicacionWeb, lang: str) -> bytes:
 def _red_ad(app: AplicacionWeb, lang: str) -> bytes:
     t = _TEXTOS[lang]
     candidatos = app.estado.hallazgos_con_encargo(
-        texto="AD:", limite=200)
+        texto="AD:", limite=200, empresa_id=app.empresa_activa_id)
     hallazgos = [d for d in app._enriquecer(candidatos)
                  if d["clase"] == "red_ad"][:50]
     detalle = "".join(
@@ -5594,7 +5760,7 @@ def _red_ad(app: AplicacionWeb, lang: str) -> bytes:
     rutas = sum(1 for d in hallazgos
                 if "ruta corta a domain admins"
                 in d["hallazgo"].titulo.lower())
-    for encargo in app.estado.listar_encargos()[:50]:
+    for encargo in app.encargos_activos()[:50]:
         nodos_ad += sum(
             1 for nodo in app.estado.listar_nodos_grafo(encargo.id)
             if nodo.tipo.startswith("ad_"))
@@ -5627,7 +5793,8 @@ python3 -m optimus red analizar ldap.ldif --objetivo 10.0.0.10 --anonimo</pre>
     return _pagina(app, lang, t["red_ad"], cuerpo, activa="/red-ad")
 
 
-def _ajustes(app: AplicacionWeb, lang: str) -> bytes:
+def _ajustes(app: AplicacionWeb, lang: str, mensaje: str = "",
+             error: str = "") -> bytes:
     t = _TEXTOS[lang]
     sistema = app.estado_sistema()
     muestras = {
@@ -5645,7 +5812,52 @@ def _ajustes(app: AplicacionWeb, lang: str) -> bytes:
                   for color in muestras[tema])
         + f'</span>{_esc(t["tema_" + tema])}</button>'
         for tema in _TEMAS)
+    activa = app.empresa_activa()
+    filas_empresas = ""
+    for empresa in app.estado.listar_empresas():
+        n = len(app.estado.listar_encargos(empresa.id))
+        filas_empresas += f"""
+<tr><td><strong>{_esc(empresa.nombre)}</strong>
+{' <span class="insignia est-ok">' + _esc(t['activa']) + '</span>' if empresa.id == activa.id else ''}
+{' <span class="insignia">' + _esc(t['archivada']) + '</span>' if empresa.archivada else ''}
+<br><span class="suave">{n} {_esc(t['encargos'].lower())}</span></td>
+<td><form method="post" action="/empresas/{empresa.id}/renombrar" class="en-linea">
+<input type="hidden" name="csrf" value="{app.csrf}">
+<input name="nombre" value="{_esc(empresa.nombre)}" maxlength="120"
+ aria-label="{_esc(t['nombre_empresa'])}">
+<button type="submit" class="secundario">{_esc(t['renombrar'])}</button></form></td>
+<td><form method="post" action="/empresas/{empresa.id}/archivar" class="en-linea">
+<input type="hidden" name="csrf" value="{app.csrf}">
+<input type="hidden" name="archivada" value="{'0' if empresa.archivada else '1'}">
+<button type="submit" class="secundario">{_esc(t['desarchivar'] if empresa.archivada else t['archivar'])}</button></form>
+<form method="post" action="/empresas/{empresa.id}/reset" class="en-linea">
+<input type="hidden" name="csrf" value="{app.csrf}">
+<input name="confirmacion" placeholder="{_esc(empresa.nombre)}"
+ aria-label="{_esc(t['confirmacion'])}" autocomplete="off">
+<button type="submit" class="peligro">{_esc(t['reset_empresa'])}</button></form></td></tr>"""
+    empresas_html = f"""
+<section class="tarjeta"><h3>{_esc(t['empresas'])}</h3>
+<p class="suave">{_esc(t['empresa_ayuda'])}</p>
+{f'<div class="ok">{_esc(mensaje)}</div>' if mensaje else ''}
+{f'<div class="error">{_esc(error)}</div>' if error else ''}
+<div class="tabla-envoltura"><table>
+<tr><th>{_esc(t['empresa'])}</th><th>{_esc(t['renombrar'])}</th>
+<th>{_esc(t['archivar'])} / Reset</th></tr>{filas_empresas}</table></div>
+<form method="post" action="/empresas/crear" class="en-linea">
+<input type="hidden" name="csrf" value="{app.csrf}">
+<label>{_esc(t['nombre_empresa'])}
+<input name="nombre" maxlength="120" required></label>
+<button type="submit">{_esc(t['crear_empresa'])}</button></form>
+<p class="suave">{_esc(t['reset_ayuda'])}</p>
+<form method="post" action="/empresas/reset-global" class="en-linea">
+<input type="hidden" name="csrf" value="{app.csrf}">
+<label>{_esc(t['reset_global_ayuda'])}
+<input name="confirmacion" placeholder="RESET"
+ aria-label="{_esc(t['confirmacion'])}" autocomplete="off"></label>
+<button type="submit" class="peligro">{_esc(t['reset_global'])}</button></form>
+</section>"""
     cuerpo = f"""
+{empresas_html}
 <section class="tarjeta"><h3>{_esc(t['temas'])}</h3>
 <p class="suave">{_esc(t['tema_ayuda'])}</p>
 <div class="temas-rejilla">{temas_html}</div></section>
@@ -5678,17 +5890,19 @@ def _detalle(app: AplicacionWeb, lang: str, encargo_id: int,
              mensaje: str = "", error: str = "") -> bytes:
     t = _TEXTOS[lang]
     datos = app.resumen_encargo(encargo_id)
-    encargo = app.estado.obtener_encargo(encargo_id)
+    encargo = app.encargo_de_empresa(encargo_id)
     objetivos = app.estado.listar_objetivos(encargo_id)
     tareas = app.estado.listar_tareas(encargo_id)
     pagina_h = app.hallazgos_pagina(limite=50, encargo_id=encargo_id)
     hallazgos = pagina_h["filas"]
     total_hallazgos = pagina_h["total"]
     denegaciones = [d["evento"] for d in app.estado.eventos_recientes(
-        50, encargo_id=encargo_id, tipo="denegacion")]
+        50, encargo_id=encargo_id, tipo="denegacion",
+        empresa_id=app.empresa_activa_id)]
     total_denegaciones = datos["resumen"]["denegaciones"]
     eventos = [d["evento"] for d in app.estado.eventos_recientes(
-        20, encargo_id=encargo_id)]
+        20, encargo_id=encargo_id,
+        empresa_id=app.empresa_activa_id)]
     corrida = datos["corrida"] or {}
     tope = datos["presupuesto_usd"]
     restante = (None if tope is None
@@ -6216,6 +6430,21 @@ class _Manejador(BaseHTTPRequestHandler):
                          keep_blank_values=True)
         return {clave: valores[0] for clave, valores in datos.items()}
 
+    def _empresa_desde_cookie(self) -> None:
+        galletas = SimpleCookie(self.headers.get("Cookie", ""))
+        if "optimus_empresa" in galletas:
+            try:
+                self.app.fijar_empresa(
+                    int(galletas["optimus_empresa"].value))
+            except (ValueError, KeyError):
+                pass  # archivada/borrada: queda la activa del servidor
+
+    @staticmethod
+    def _cookie_empresa(empresa_id: int) -> dict:
+        return {"Set-Cookie":
+                f"optimus_empresa={empresa_id}; Path=/; "
+                "HttpOnly; SameSite=Strict"}
+
     def _exigir_csrf(self, formulario: dict) -> bool:
         # Con cabecera de token no hay CSRF posible; con cookie, sí.
         if self.app.token_valido(self.headers.get("X-Optimus-Token")):
@@ -6283,6 +6512,7 @@ class _Manejador(BaseHTTPRequestHandler):
             self._responder(HTTPStatus.UNAUTHORIZED,
                             _login(self.app, lang), cabeceras=cabeceras)
             return
+        self._empresa_desde_cookie()
         mensaje = (consulta.get("mensaje") or [""])[0]
         error = (consulta.get("error") or [""])[0]
         try:
@@ -6311,10 +6541,11 @@ class _Manejador(BaseHTTPRequestHandler):
             elif ruta == "/red-ad":
                 cuerpo = _red_ad(self.app, lang)
             elif ruta == "/ajustes":
-                cuerpo = _ajustes(self.app, lang)
+                cuerpo = _ajustes(self.app, lang, mensaje, error)
             elif ruta == "/api/estado":
                 datos = {
                     "version": __version__,
+                    "empresa": vars(self.app.empresa_activa()),
                     "kpis": self.app.kpis(),
                     "encargos": self.app.resumenes_encargos(),
                     "hallazgos": [{
@@ -6339,7 +6570,7 @@ class _Manejador(BaseHTTPRequestHandler):
                 return
             elif ruta == "/api/grafo":
                 encargo_id = int((consulta.get("encargo") or ["0"])[0])
-                self.app.estado.obtener_encargo(encargo_id)  # 404
+                self.app.encargo_de_empresa(encargo_id)  # 404
                 grafo = self.app.grafo_encargo(encargo_id)
                 datos = {"encargo_id": encargo_id,
                          "total_nodos": grafo["total_nodos"],
@@ -6378,7 +6609,7 @@ class _Manejador(BaseHTTPRequestHandler):
                 encargo_txt = (consulta.get("encargo") or [""])[0]
                 encargo_id = int(encargo_txt) if encargo_txt else None
                 if encargo_id is not None:
-                    self.app.estado.obtener_encargo(encargo_id)  # 404
+                    self.app.encargo_de_empresa(encargo_id)  # 404
                 cursor_txt = (self.headers.get("Last-Event-ID")
                               or (consulta.get("desde") or ["0"])[0] or "0")
                 self._sse_eventos(encargo_id, max(0, int(cursor_txt)))
@@ -6430,7 +6661,84 @@ class _Manejador(BaseHTTPRequestHandler):
             self._responder(HTTPStatus.FORBIDDEN, b"CSRF",
                             "text/plain; charset=utf-8")
             return
+        self._empresa_desde_cookie()
         try:
+            if ruta.startswith("/empresas"):
+                try:
+                    if ruta == "/empresas/activar":
+                        empresa = self.app.fijar_empresa(
+                            int(formulario["empresa_id"]))
+                        destino = self.headers.get("Referer") or "/"
+                        destino = urlparse(destino).path or "/"
+                        if not destino.startswith("/") or \
+                                destino.startswith("//"):
+                            destino = "/"
+                        self._redirigir(
+                            destino, self._cookie_empresa(empresa.id))
+                    elif ruta == "/empresas/crear":
+                        empresa = self.app.estado.crear_empresa(
+                            formulario.get("nombre", ""))
+                        self.app.fijar_empresa(empresa.id)
+                        self._redirigir(
+                            "/ajustes?" + urlencode({"mensaje":
+                                f"{_TEXTOS[lang]['empresa']}: "
+                                f"{empresa.nombre}"}),
+                            self._cookie_empresa(empresa.id))
+                    elif ruta == "/empresas/reset-global":
+                        resultado = self.app.reset_seguro(
+                            empresa_id=None,
+                            confirmacion=formulario.get(
+                                "confirmacion", ""))
+                        self._redirigir(
+                            "/ajustes?" + urlencode({"mensaje":
+                                f"{_TEXTOS[lang]['panel_cero']} "
+                                f"{_TEXTOS[lang]['respaldo_en']} "
+                                f"{resultado['respaldo']['directorio']}"}),
+                            self._cookie_empresa(1))
+                    else:
+                        partes_emp = ruta.split("/")
+                        if len(partes_emp) != 4:
+                            raise KeyError(ruta)
+                        empresa_id = int(partes_emp[2])
+                        accion_emp = partes_emp[3]
+                        if accion_emp == "renombrar":
+                            empresa = self.app.estado.renombrar_empresa(
+                                empresa_id,
+                                formulario.get("nombre", ""))
+                            mensaje_emp = empresa.nombre
+                        elif accion_emp == "archivar":
+                            empresa = self.app.estado.archivar_empresa(
+                                empresa_id,
+                                formulario.get("archivada") == "1")
+                            if empresa.archivada and \
+                                    self.app.empresa_activa_id == empresa.id:
+                                self.app.empresa_activa_id = (
+                                    self.app.estado
+                                    .empresa_activa_defecto().id)
+                            mensaje_emp = empresa.nombre
+                        elif accion_emp == "reset":
+                            resultado = self.app.reset_seguro(
+                                empresa_id=empresa_id,
+                                confirmacion=formulario.get(
+                                    "confirmacion", ""))
+                            mensaje_emp = (
+                                f"{_TEXTOS[lang]['panel_cero']} "
+                                f"{_TEXTOS[lang]['respaldo_en']} "
+                                f"{resultado['respaldo']['directorio']}")
+                        else:
+                            raise KeyError(ruta)
+                        self._redirigir(
+                            "/ajustes?" + urlencode(
+                                {"mensaje": mensaje_emp}),
+                            self._cookie_empresa(
+                                self.app.empresa_activa().id))
+                except KeyError:
+                    self._responder(HTTPStatus.NOT_FOUND, b"404",
+                                    "text/plain; charset=utf-8")
+                except (ValueError, OSError) as exc:
+                    self._redirigir("/ajustes?" + urlencode(
+                        {"error": _redactar(str(exc), 300)}))
+                return
             if ruta == "/encargos":
                 presupuesto = formulario.get("presupuesto", "").strip()
                 encargo_id = self.app.crear_encargo(
@@ -6466,6 +6774,9 @@ class _Manejador(BaseHTTPRequestHandler):
             partes_aprob = ruta.split("/")  # ['', 'aprobaciones', id, x]
             if len(partes_aprob) == 4 and partes_aprob[1] == "aprobaciones" \
                     and partes_aprob[3] in ("aprobar", "denegar"):
+                previa = self.app.estado.obtener_aprobacion(
+                    int(partes_aprob[2]))
+                self.app.encargo_de_empresa(previa.encargo_id)
                 aprobacion = self.app.orquestador.resolver_aprobacion(
                     int(partes_aprob[2]),
                     aprobar=partes_aprob[3] == "aprobar",
@@ -6481,6 +6792,7 @@ class _Manejador(BaseHTTPRequestHandler):
             partes = ruta.split("/")  # ['', 'encargo', id, accion]
             if len(partes) == 4 and partes[1] == "encargo":
                 encargo_id = int(partes[2])
+                self.app.encargo_de_empresa(encargo_id)
                 accion = partes[3]
                 if accion == "presupuesto":
                     self.app.orquestador.fijar_presupuesto(

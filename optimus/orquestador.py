@@ -57,7 +57,8 @@ class Orquestador:
 
     # -- creación y plan --------------------------------------------------
 
-    def crear_encargo(self, contrato: ContratoAlcance | dict) -> int:
+    def crear_encargo(self, contrato: ContratoAlcance | dict,
+                      empresa_id: int | None = None) -> int:
         """Crea el encargo desde un contrato válido y genera su plan.
 
         Un dict se valida con ``validar_contrato``; si no es válido lanza
@@ -66,7 +67,8 @@ class Orquestador:
         if isinstance(contrato, dict):
             contrato = validar_contrato(contrato)
         datos = contrato.datos_crudos or self._contrato_a_dict(contrato)
-        encargo = self.estado.crear_encargo(contrato.nombre, datos)
+        encargo = self.estado.crear_encargo(
+            contrato.nombre, datos, empresa_id=empresa_id)
         for objetivo in contrato.objetivos:
             self.estado.registrar_objetivo(
                 encargo.id, objetivo.tipo, objetivo.valor,

@@ -250,7 +250,7 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   laboratorio AD real en el VPS todavía). Detalle en
   [`fase-12-red-interna-ad.md`](fase-12-red-interna-ad.md).
 
-## Fase S1 — Estabilidad ✅ (actual)
+## Fase S1 — Estabilidad ✅
 
 - Sobre `af2c9db` (Fase 12). Comando `optimus diagnostico`
   (alias `diagnostic`, `--rapido`, `--json`, `--informe`,
@@ -277,3 +277,28 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   93.4 de la corrida 16. El laboratorio AD real sigue pendiente.
   Detalle y checklist en
   [`fase-s1-estabilidad.md`](fase-s1-estabilidad.md).
+
+## Fase W4 — Empresas y reset seguro ✅ (actual)
+
+- Sobre `22fda18` (docs S1). Tabla `empresas` +
+  `encargos.empresa_id`; migración automática de encargos existentes
+  a **Laboratorio**. Selector visible, empresa activa en servidor y
+  cookie HttpOnly/SameSite=Strict, crear/renombrar/archivar en
+  Ajustes, encargo nuevo asignado a la empresa activa.
+- Aislamiento total: Resumen, Encargos, Aprobaciones, Hallazgos,
+  Activos/Grafo, Benchmark, uso en Modelos, Evidencia, WiFi, Host,
+  Red AD, Ctrl+K, API y SSE filtran por empresa activa; detalle y
+  acciones de otra empresa responden 404. Benchmark sin JSON global:
+  última corrida derivada de la empresa activa.
+- Panel en cero: empresa nueva, archivar sin destruir, o reset
+  seguro por empresa/global con confirmación escrita, CSRF y
+  respaldo previo verificable (JSON filtrado + SQLite íntegro +
+  copia de evidencia + manifiesto SHA-256 en `respaldos/`); la
+  evidencia retenida se reencadena y sigue verificando.
+- Icono sol/luna: causa raíz CSS/JS contradictoria corregida; luna
+  en claro, sol en oscuros, contraste/hover/focus en los 5 temas.
+- CLI bilingüe `empresas listar/crear/renombrar/archivar/reset` y
+  `encargo crear --empresa`. Diseño W3, velocidad W2.1 y seguridad
+  localhost intactos.
+- 359 pruebas automatizadas en verde. Detalle en
+  [`fase-w4-empresas-reset.md`](fase-w4-empresas-reset.md).

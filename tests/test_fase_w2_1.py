@@ -12,6 +12,7 @@ import unittest
 from pathlib import Path
 
 from optimus.estado import Estado
+from optimus.evidencia import registrar as registrar_evidencia
 from optimus.modelos import ClienteModelo
 from optimus.orquestador import Orquestador
 from optimus.web import AplicacionWeb, crear_servidor
@@ -120,8 +121,11 @@ class TestFaseW21(unittest.TestCase):
         primera = self.app.evidencia()
         segunda = self.app.evidencia()
         self.assertEqual(primera, segunda)
-        with self.evidencia.open("a", encoding="utf-8") as fh:
-            fh.write("{}\n")
+        # W4: el conteo de evidencia es de la empresa activa; el
+        # registro nuevo debe pertenecer a su encargo.
+        registrar_evidencia(
+            self.evidencia, "prueba", "registro de caché",
+            datos={"encargo_id": self.encargo})
         tercera = self.app.evidencia()
         self.assertNotEqual(tercera["registros"], primera["registros"])
 

@@ -117,3 +117,74 @@ def _verificar(ruta: Path) -> tuple[bool, list[str]]:
             errores.append(f"línea {numero}: hash no coincide (registro alterado)")
         previo = registro.get("hash", previo)
     return (not errores), errores
+
+
+def contar_por_encargos(ruta: str | Path,
+                        encargo_ids: set[int] | None = None) -> int:
+    """Registros de evidencia de esos encargos (None = todos)."""
+    ruta = Path(ruta)
+    if not ruta.exists():
+        return 0
+    total = 0
+    with _lock_para(ruta):
+        for linea in ruta.read_text(encoding="utf-8").splitlines():
+            if not linea.strip():
+                continue
+            try:
+                registro = json.loads(linea)
+            except json.JSONDecodeError:
+                continue
+            if encargo_ids is None or \
+                    (registro.get("datos") or {}).get("encargo_id") \
+                    in encargo_ids:
+                total += 1
+    return total
+
+
+def filtrar_encargos(ruta: str | Path,
+                     encargo_ids_excluir: set[int]) -> dict:
+    """Quita registros de esos encargos y reencadena el resto.
+
+    Debe llamarse solo tras un respaldo verificable del archivo
+    original. Devuelve mapa hash_viejo -> hash_nuevo de los registros
+    conservados para actualizar eventos.hash_evidencia en SQLite.
+    Escritura atómica vía archivo temporal en el mismo directorio.
+    """
+    ruta = Path(ruta)
+    if not ruta.exists():
+        return {"conservados": 0, "eliminados": 0, "mapa_hashes": {}}
+    with _lock_para(ruta):
+        conservados = []
+        eliminados = 0
+        for linea in ruta.read_text(encoding="utf-8").splitlines():
+            if not linea.strip():
+                continue
+            registro = json.loads(linea)
+            if (registro.get("datos") or {}).get("encargo_id") \
+                    in encargo_ids_excluir:
+                eliminados += 1
+            else:
+                conservados.append(registro)
+        previo = _HASH_GENESIS
+        mapa: dict[str, str] = {}
+        lineas = []
+        for registro in conservados:
+            evento = {k: registro.get(k)
+                      for k in ("fecha", "tipo", "detalle", "datos")}
+            nuevo = _hash_evento(previo, evento)
+            if registro.get("hash"):
+                mapa[registro["hash"]] = nuevo
+            lineas.append(json.dumps(
+                {**evento, "previo": previo, "hash": nuevo},
+                ensure_ascii=False))
+            previo = nuevo
+        temporal = ruta.with_suffix(ruta.suffix + ".tmp")
+        temporal.write_text(
+            "".join(linea + "\n" for linea in lineas), encoding="utf-8")
+        temporal.replace(ruta)
+        ok, errores = _verificar(ruta)
+        if not ok:
+            raise OSError("evidencia reencadenada no verifica: "
+                          + "; ".join(errores))
+        return {"conservados": len(conservados),
+                "eliminados": eliminados, "mapa_hashes": mapa}

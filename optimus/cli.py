@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -14,7 +16,7 @@ from .egress import generar_plan, render_iptables, render_nftables
 from .especialistas import Reporte
 from .estado import Estado
 from .grafo import sincronizar_grafo, vista_grafo
-from .evidencia import registrar, verificar
+from .evidencia import filtrar_encargos, registrar, verificar
 from .i18n import SUPPORTED_LANGUAGES, resolve_language, t
 from .benchmark import (MANIFIESTO_DEFECTO, cargar_manifiesto,
                         cargar_resultado, comparar, puntuar,
@@ -187,7 +189,14 @@ def _cmd_encargo_crear(args: argparse.Namespace) -> int:
         return 1
     estado, orquestador = _abrir_orquestador(args)
     with estado:
-        encargo_id = orquestador.crear_encargo(contrato)
+        empresa_id = None
+        if getattr(args, "empresa", None):
+            try:
+                empresa_id = int(args.empresa)
+            except ValueError:
+                empresa_id = estado.empresa_por_nombre(args.empresa).id
+        encargo_id = orquestador.crear_encargo(
+            contrato, empresa_id=empresa_id)
         tareas = estado.listar_tareas(encargo_id)
     print(t(args.lang, "engagement_created", id=encargo_id,
             nombre=contrato.nombre, tareas=len(tareas)))
@@ -675,6 +684,80 @@ def _cmd_red_analizar(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_empresas(args: argparse.Namespace) -> int:
+    lang = args.lang
+    estado = Estado(args.db)
+    try:
+        with estado:
+            if args.subcomando in ("listar", "list"):
+                for empresa in estado.listar_empresas():
+                    print(t(lang, "empresa_linea", id=empresa.id,
+                            nombre=empresa.nombre,
+                            archivada=(t(lang, "empresa_archivada")
+                                       if empresa.archivada else ""),
+                            encargos=len(estado.listar_encargos(
+                                empresa.id))))
+                return 0
+            if args.subcomando in ("crear", "create"):
+                empresa = estado.crear_empresa(args.nombre)
+                print(t(lang, "empresa_creada", id=empresa.id,
+                        nombre=empresa.nombre))
+                return 0
+            if args.subcomando in ("renombrar", "rename"):
+                empresa = estado.renombrar_empresa(
+                    args.empresa_id, args.nombre)
+                print(t(lang, "empresa_renombrada", id=empresa.id,
+                        nombre=empresa.nombre))
+                return 0
+            if args.subcomando in ("archivar", "archive"):
+                empresa = estado.archivar_empresa(
+                    args.empresa_id, not args.desarchivar)
+                print(t(lang, "empresa_archivada_ok", id=empresa.id,
+                        nombre=empresa.nombre,
+                        archivada=empresa.archivada))
+                return 0
+            # reset seguro: confirmación + respaldo verificable primero
+            if args.global_:
+                if (args.confirmacion or "").strip() != "RESET":
+                    raise ValueError("escribe RESET / type RESET")
+                empresa_id, alcance = None, "global"
+                ids = [e.id for e in estado.listar_encargos()]
+            else:
+                if args.empresa_id is None:
+                    raise ValueError("indica empresa_id o --global")
+                empresa = estado.obtener_empresa(args.empresa_id)
+                if (args.confirmacion or "").strip() != empresa.nombre:
+                    raise ValueError(
+                        "escribe el nombre exacto / type the exact name")
+                empresa_id, alcance = empresa.id, empresa.nombre
+                ids = [e.id for e in
+                       estado.listar_encargos(empresa_id)]
+            directorio = (Path(args.respaldo) if args.respaldo else
+                          Path(args.db).resolve().parent / "respaldos")
+            respaldo = estado.crear_respaldo(directorio, empresa_id)
+            ruta_ev = Path(args.evidencia)
+            if ruta_ev.exists():
+                copia = Path(respaldo["manifiesto"]).with_suffix(
+                    ".evidencia.jsonl")
+                shutil.copyfile(ruta_ev, copia)
+                if hashlib.sha256(ruta_ev.read_bytes()).hexdigest() != \
+                        hashlib.sha256(copia.read_bytes()).hexdigest():
+                    raise OSError("copia de evidencia no verificable")
+            resultado = (estado.reset_global() if empresa_id is None
+                         else estado.reset_empresa(empresa_id))
+            if ruta_ev.exists() and ids:
+                filtrado = filtrar_encargos(ruta_ev, set(ids))
+                estado.actualizar_hashes_evidencia(
+                    filtrado["mapa_hashes"])
+            print(t(lang, "empresa_reset_ok", alcance=alcance,
+                    encargos=resultado["encargos_borrados"],
+                    respaldo=respaldo["directorio"]))
+            return 0
+    except (KeyError, ValueError, OSError) as exc:
+        print(t(lang, "empresa_error", error=exc), file=sys.stderr)
+        return 1
+
+
 def _cmd_diagnostico(args: argparse.Namespace) -> int:
     resultado = ejecutar_diagnostico(
         rapido=args.rapido, db_existente=args.db,
@@ -793,6 +876,8 @@ def main(argv: list[str] | None = None) -> int:
         "crear", aliases=["create"], parents=[language_parent],
         help=t(lang, "engagement_create_help"))
     p_crear.add_argument("archivo", help=t(lang, "contract_file_help"))
+    p_crear.add_argument("--empresa", "--company", dest="empresa",
+                         help=t(lang, "empresa_opcion_help"))
     _opciones_estado(p_crear)
     p_crear.set_defaults(func=_cmd_encargo_crear)
     p_estado = sub_encargo.add_parser(
@@ -1109,6 +1194,47 @@ def main(argv: list[str] | None = None) -> int:
                                 dest="informe",
                                 help=t(lang, "app_report_help"))
     p_red_analizar.set_defaults(func=_cmd_red_analizar)
+
+    p_empresas = sub.add_parser(
+        "empresas", aliases=["companies"], parents=[language_parent],
+        help=t(lang, "empresas_help"))
+    sub_empresas = p_empresas.add_subparsers(dest="subcomando",
+                                            required=True)
+    for nombre, alias, ayuda in (
+            ("listar", "list", "empresas_listar_help"),
+            ("crear", "create", "empresas_crear_help"),
+            ("renombrar", "rename", "empresas_renombrar_help"),
+            ("archivar", "archive", "empresas_archivar_help"),
+            ("reset", "reset", "empresas_reset_help")):
+        p_emp = sub_empresas.add_parser(
+            nombre, aliases=[alias] if alias != nombre else [],
+            parents=[language_parent], help=t(lang, ayuda))
+        if nombre in ("crear", "renombrar"):
+            if nombre == "renombrar":
+                p_emp.add_argument("empresa_id", type=int,
+                                   help=t(lang, "empresa_id_help"))
+            p_emp.add_argument("nombre",
+                               help=t(lang, "empresa_nombre_help"))
+        if nombre == "archivar":
+            p_emp.add_argument("empresa_id", type=int,
+                               help=t(lang, "empresa_id_help"))
+            p_emp.add_argument("--desarchivar", "--unarchive",
+                               dest="desarchivar", action="store_true",
+                               help=t(lang, "empresa_desarchivar_help"))
+        if nombre == "reset":
+            p_emp.add_argument("empresa_id", type=int, nargs="?",
+                               help=t(lang, "empresa_id_help"))
+            p_emp.add_argument("--global", dest="global_",
+                               action="store_true",
+                               help=t(lang, "empresa_global_help"))
+            p_emp.add_argument("--confirmacion", "--confirmation",
+                               dest="confirmacion", required=True,
+                               help=t(lang,
+                                      "empresa_confirmacion_help"))
+            p_emp.add_argument("--respaldo", "--backup", dest="respaldo",
+                               help=t(lang, "empresa_respaldo_help"))
+        _opciones_estado(p_emp)
+        p_emp.set_defaults(func=_cmd_empresas)
 
     p_diagnostico = sub.add_parser(
         "diagnostico", aliases=["diagnostic"],
