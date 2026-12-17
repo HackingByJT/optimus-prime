@@ -19,8 +19,8 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache-2.0 license"></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab" alt="Python 3.11 or later">
-  <img src="https://img.shields.io/badge/status-Phase%204%20%C2%B7%20benchmark-orange" alt="Status: Phase 4, benchmark">
-  <img src="https://img.shields.io/badge/tests-93%20OK-brightgreen" alt="Tests: 93 OK">
+  <img src="https://img.shields.io/badge/status-Phase%205%20%C2%B7%20MCP%20and%20execution-orange" alt="Status: Phase 5, MCP and execution">
+  <img src="https://img.shields.io/badge/tests-108%20OK-brightgreen" alt="Tests: 108 OK">
   <img src="https://img.shields.io/badge/languages-Spanish%20%C2%B7%20English-red" alt="Languages: Spanish and English">
 </p>
 
@@ -52,9 +52,9 @@ Optimus Prime runs a red team engagement the way a professional team would, not 
 
 Multilingual by design: Spanish (Latin American) by default and English available in the README and the CLI (`--lang en` or `OPTIMUS_LANG=en`). Descriptions are translated; commands and code stay in English. See [`docs/i18n.md`](docs/i18n.md).
 
-## Current status: Phase 4 (honest A/B/C benchmark)
+## Current status: Phase 5 (MCP and sandbox execution)
 
-Phase 0 built the secure base, Phase 1 the Kali sandbox (deployed on Contabo with contract-only egress, verified: target 200, internet blocked), Phase 2 the orchestrator, and Phase 3 added the tiered brain: DeepSeek Flash (`eco`) for recon/web, DeepSeek V4 Pro (`pro`) for planning/report, and free local Ollama as fallback, with a **hard per-engagement spend cap**, automatic degradation, and bounded context. The key lives only in the `DEEPSEEK_API_KEY` environment variable. **Phase 4 adds the honest benchmark**: OWASP class manifest, ARTEX/Optimus importers, scoring with coverage, evidence, cost per finding and a transparent index, and A/B/C comparison that says "no data" when runs are missing.
+Phase 0 built the secure base, Phase 1 the Kali sandbox (deployed on Contabo with contract-only egress, verified: target 200, internet blocked), Phase 2 the orchestrator, and Phase 3 added the tiered brain: DeepSeek Flash (`eco`) for recon/web, DeepSeek V4 Pro (`pro`) for planning/report, and free local Ollama as fallback, with a **hard per-engagement spend cap**, automatic degradation, and bounded context. The key lives only in the `DEEPSEEK_API_KEY` environment variable. Phase 4 added the honest benchmark and **Phase 5 closes the loop**: a native MCP server over stdio to operate from Claude Code or Codex CLI, a sandbox executor with no free shell (curl/nmap/dig/nc allowlist, target extracted from argv and gated before execution), and a full run plan → model → gate → sandbox → findings → report + benchmark JSON, safe simulation by default and real only with `--ejecutar`.
 
 - ✅ JSON scope contract with strict validation (IP/CIDR/domain targets, time window, allowed and forbidden actions, rate limits).
 - ✅ Security gate that denies any target or action outside the contract, with a global stop.
@@ -64,7 +64,8 @@ Phase 0 built the secure base, Phase 1 the Kali sandbox (deployed on Contabo wit
 - ✅ Orchestrator with phase plan, SQLite state (engagements, targets, tasks, findings, events), gate on every action, global stop and resume. Recon (nmap XML parser, in-scope inventory only), web (findings with severity/CWE) and report (`informe.md` in Spanish) specialists. See [`docs/fase-2-orquestador.md`](docs/fase-2-orquestador.md) (Spanish).
 - ✅ Tiered models with a hard budget, eco/pro/local degradation, and an LLM executor whose actions pass through the gate. See [`docs/fase-3-modelos.md`](docs/fase-3-modelos.md).
 - ✅ A/B/C benchmark with a Juice Shop manifest and a documented real ARTEX + DeepSeek baseline. See [`docs/fase-4-benchmark.md`](docs/fase-4-benchmark.md) (Spanish).
-- ✅ **93 automated tests, all passing.**
+- ✅ Native MCP (`python3 -m optimus mcp`) and full runs with real sandbox execution behind the gate. See [`docs/fase-5-mcp-y-ejecucion.md`](docs/fase-5-mcp-y-ejecucion.md) (Spanish).
+- ✅ **108 automated tests, all passing.**
 
 The following phases are in [`docs/roadmap.md`](docs/roadmap.md) (currently in Spanish).
 
@@ -157,14 +158,14 @@ Methodology and index in [`docs/fase-4-benchmark.md`](docs/fase-4-benchmark.md) 
 | 1 | Kali sandbox and isolated lab on Contabo | ✅ Prepared locally; deployment pending |
 | 2 | Orchestrator and agents by phase | ✅ Done |
 | 3 | Tiered models and spend cap | ✅ Done |
-| 4 | Honest A/B/C benchmark | ✅ Done (93 tests OK) |
-| 5 | MCP for Claude Code and Codex | Pending |
+| 4 | Honest A/B/C benchmark | ✅ Done |
+| 5 | MCP for Claude Code and Codex + sandbox execution | ✅ Done (108 tests OK) |
 | 6 | Knowledge graph and measurable quality | Pending |
 | 7 | Verifiable defense: attack → defend → verify | Pending |
 
 Detail in [`docs/roadmap.md`](docs/roadmap.md) (currently in Spanish).
 
-## Installation and use (Phase 4)
+## Installation and use (Phase 5)
 
 Requirements: Python 3.11 or later. No external dependencies in this phase.
 
