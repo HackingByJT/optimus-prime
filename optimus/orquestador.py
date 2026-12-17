@@ -58,7 +58,10 @@ class Orquestador:
     # -- creación y plan --------------------------------------------------
 
     def crear_encargo(self, contrato: ContratoAlcance | dict,
-                      empresa_id: int | None = None) -> int:
+                      empresa_id: int | None = None,
+                      descripcion: str = "",
+                      configuracion: dict | None = None,
+                      nombre: str | None = None) -> int:
         """Crea el encargo desde un contrato válido y genera su plan.
 
         Un dict se valida con ``validar_contrato``; si no es válido lanza
@@ -68,7 +71,9 @@ class Orquestador:
             contrato = validar_contrato(contrato)
         datos = contrato.datos_crudos or self._contrato_a_dict(contrato)
         encargo = self.estado.crear_encargo(
-            contrato.nombre, datos, empresa_id=empresa_id)
+            (nombre or contrato.nombre)[:160], datos,
+            empresa_id=empresa_id, descripcion=descripcion,
+            configuracion=configuracion)
         for objetivo in contrato.objetivos:
             self.estado.registrar_objetivo(
                 encargo.id, objetivo.tipo, objetivo.valor,
@@ -80,7 +85,9 @@ class Orquestador:
             encargo.id, "encargo_creado",
             f"Encargo creado: {contrato.nombre}",
             {"autorizacion": contrato.autorizacion_referencia,
-             "objetivos": [o.valor for o in contrato.objetivos]},
+             "objetivos": [o.valor for o in contrato.objetivos],
+             "descripcion": descripcion,
+             "configuracion": configuracion or {}},
         )
         self.generar_plan(encargo.id)
         return encargo.id
@@ -122,7 +129,26 @@ class Orquestador:
         if existentes:
             return existentes
         contrato = self.contrato_de(encargo_id)
+        encargo = self.estado.obtener_encargo(encargo_id)
+        config = encargo.configuracion or {}
         tareas: list[Tarea] = []
+        if encargo.descripcion or config.get("objetivo"):
+            tareas.append(self.estado.crear_tarea(
+                encargo_id, "planificacion", "planificador",
+                "Meta y criterio de cobertura del encargo",
+                _ACCION_FASE.get("planificacion", "reporte"),
+                descripcion=(
+                    f"Descripción: {encargo.descripcion} "
+                    f"Objetivo/meta: {config.get('objetivo', '')} "
+                    f"Categoría: {config.get('categoria', '')}. "
+                    f"Modo: {config.get('modo', 'equilibrado')}; "
+                    f"cobertura de activos: "
+                    f"{config.get('cobertura_activos', 100)}%; "
+                    f"tiempo límite: "
+                    f"{config.get('tiempo_limite_min', 0)} min; "
+                    f"modelo: {config.get('modelo', 'eco')}. "
+                    "Priorizar el plan según esta meta, sin salir "
+                    "del contrato de alcance.")))
         for objetivo in contrato.objetivos:
             if objetivo.tipo == "wifi":
                 continue

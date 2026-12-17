@@ -48,6 +48,21 @@ CREATE TABLE IF NOT EXISTS encargos (
     creado TEXT NOT NULL,
     actualizado TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS plantillas_encargo (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    empresa_id INTEGER NOT NULL REFERENCES empresas(id),
+    nombre TEXT NOT NULL,
+    descripcion TEXT NOT NULL DEFAULT '',
+    contrato_json TEXT NOT NULL,
+    presupuesto_usd REAL,
+    concurrencia INTEGER NOT NULL DEFAULT 2,
+    iteraciones INTEGER NOT NULL DEFAULT 3,
+    modelo TEXT NOT NULL DEFAULT 'eco',
+    configuracion_json TEXT NOT NULL DEFAULT '{}',
+    creado TEXT NOT NULL,
+    actualizado TEXT NOT NULL,
+    UNIQUE(empresa_id, nombre COLLATE NOCASE)
+);
 CREATE TABLE IF NOT EXISTS objetivos (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     encargo_id INTEGER NOT NULL REFERENCES encargos(id),
@@ -183,6 +198,24 @@ class Encargo:
     actualizado: str
     presupuesto_usd: float | None = None
     empresa_id: int = 1
+    descripcion: str = ''
+    configuracion: dict = None
+
+
+@dataclass
+class PlantillaEncargo:
+    id: int
+    empresa_id: int
+    nombre: str
+    descripcion: str
+    contrato: dict
+    presupuesto_usd: float | None
+    concurrencia: int
+    iteraciones: int
+    modelo: str
+    creado: str
+    actualizado: str
+    configuracion: dict = None
 
 
 @dataclass
@@ -306,6 +339,20 @@ class Estado:
         if "presupuesto_usd" not in columnas:
             self._db.execute(
                 "ALTER TABLE encargos ADD COLUMN presupuesto_usd REAL")
+        if "descripcion" not in columnas:
+            self._db.execute(
+                "ALTER TABLE encargos ADD COLUMN descripcion"
+                " TEXT NOT NULL DEFAULT ''")
+        if "configuracion_json" not in columnas:
+            self._db.execute(
+                "ALTER TABLE encargos ADD COLUMN configuracion_json"
+                " TEXT NOT NULL DEFAULT '{}'")
+        columnas_p = {f["name"] for f in self._db.execute(
+            "PRAGMA table_info(plantillas_encargo)")}
+        if "configuracion_json" not in columnas_p:
+            self._db.execute(
+                "ALTER TABLE plantillas_encargo ADD COLUMN"
+                " configuracion_json TEXT NOT NULL DEFAULT '{}'")
         if "empresa_id" not in columnas:
             self._db.execute(
                 "ALTER TABLE encargos ADD COLUMN empresa_id INTEGER"
@@ -322,6 +369,9 @@ class Estado:
         self._db.execute(
             "CREATE INDEX IF NOT EXISTS idx_encargos_empresa"
             " ON encargos(empresa_id, id)")
+        self._db.execute(
+            "CREATE INDEX IF NOT EXISTS idx_plantillas_empresa"
+            " ON plantillas_encargo(empresa_id, id)")
         self._db.commit()
 
     def __getattribute__(self, nombre):
@@ -351,7 +401,9 @@ class Estado:
     # -- encargos ---------------------------------------------------------
 
     def crear_encargo(self, nombre: str, contrato: dict,
-                      empresa_id: int | None = None) -> Encargo:
+                      empresa_id: int | None = None,
+                      descripcion: str = "",
+                      configuracion: dict | None = None) -> Encargo:
         empresa = self.obtener_empresa(
             empresa_id if empresa_id is not None
             else self.empresa_activa_defecto().id)
@@ -360,10 +412,13 @@ class Estado:
         ahora = _ahora()
         cur = self._db.execute(
             "INSERT INTO encargos"
-            " (empresa_id, nombre, contrato_json, creado, actualizado)"
-            " VALUES (?, ?, ?, ?, ?)",
-            (empresa.id, nombre,
-             json.dumps(contrato, ensure_ascii=False), ahora, ahora),
+            " (empresa_id, nombre, descripcion, contrato_json,"
+            " configuracion_json, creado, actualizado)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (empresa.id, nombre, str(descripcion or "")[:4000],
+             json.dumps(contrato, ensure_ascii=False),
+             json.dumps(configuracion or {}, ensure_ascii=False),
+             ahora, ahora),
         )
         self._db.commit()
         return self.obtener_encargo(cur.lastrowid)
@@ -381,6 +436,8 @@ class Estado:
             actualizado=fila["actualizado"],
             presupuesto_usd=fila["presupuesto_usd"],
             empresa_id=fila["empresa_id"] or 1,
+            descripcion=fila["descripcion"] or "",
+            configuracion=json.loads(fila["configuracion_json"] or "{}"),
         )
 
     def listar_encargos(
@@ -398,7 +455,10 @@ class Estado:
             detenido=bool(f["detenido"]), creado=f["creado"],
             actualizado=f["actualizado"],
             presupuesto_usd=f["presupuesto_usd"],
-            empresa_id=f["empresa_id"] or 1) for f in filas]
+            empresa_id=f["empresa_id"] or 1,
+            descripcion=f["descripcion"] or "",
+            configuracion=json.loads(f["configuracion_json"] or "{}"))
+            for f in filas]
 
     def actualizar_encargo(self, encargo_id: int, *, estado: str | None = None,
                            detenido: bool | None = None) -> Encargo:
@@ -414,6 +474,92 @@ class Estado:
         )
         self._db.commit()
         return self.obtener_encargo(encargo_id)
+
+    # -- plantillas de encargo (por empresa) -------------------------------
+
+    @staticmethod
+    def _plantilla(fila: sqlite3.Row) -> PlantillaEncargo:
+        return PlantillaEncargo(
+            id=fila["id"], empresa_id=fila["empresa_id"],
+            nombre=fila["nombre"], descripcion=fila["descripcion"] or "",
+            contrato=json.loads(fila["contrato_json"]),
+            presupuesto_usd=fila["presupuesto_usd"],
+            concurrencia=fila["concurrencia"],
+            iteraciones=fila["iteraciones"], modelo=fila["modelo"],
+            creado=fila["creado"], actualizado=fila["actualizado"],
+            configuracion=json.loads(
+                fila["configuracion_json"] or "{}"))
+
+    def guardar_plantilla(self, empresa_id: int, nombre: str,
+                          descripcion: str, contrato: dict,
+                          presupuesto_usd: float | None = None,
+                          concurrencia: int = 2, iteraciones: int = 3,
+                          modelo: str = "eco",
+                          configuracion: dict | None = None
+                          ) -> PlantillaEncargo:
+        empresa = self.obtener_empresa(empresa_id)
+        if empresa.archivada:
+            raise ValueError("la empresa está archivada")
+        limpio = " ".join(str(nombre or "").split())
+        if not limpio or len(limpio) > 120:
+            raise ValueError("nombre de plantilla no válido")
+        if presupuesto_usd is not None and (
+                not math.isfinite(presupuesto_usd)
+                or presupuesto_usd <= 0):
+            raise ValueError("tope de plantilla no válido")
+        if modelo not in ("eco", "pro", "local"):
+            raise ValueError("modelo de plantilla no válido")
+        ahora = _ahora()
+        self._db.execute(
+            "INSERT INTO plantillas_encargo (empresa_id, nombre,"
+            " descripcion, contrato_json, presupuesto_usd, concurrencia,"
+            " iteraciones, modelo, configuracion_json, creado,"
+            " actualizado)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+            " ON CONFLICT(empresa_id, nombre COLLATE NOCASE) DO UPDATE SET"
+            " descripcion=excluded.descripcion,"
+            " contrato_json=excluded.contrato_json,"
+            " presupuesto_usd=excluded.presupuesto_usd,"
+            " concurrencia=excluded.concurrencia,"
+            " iteraciones=excluded.iteraciones, modelo=excluded.modelo,"
+            " configuracion_json=excluded.configuracion_json,"
+            " actualizado=excluded.actualizado",
+            (empresa.id, limpio, str(descripcion or "")[:4000],
+             json.dumps(contrato, ensure_ascii=False), presupuesto_usd,
+             max(1, min(8, int(concurrencia))),
+             max(1, min(10, int(iteraciones))), modelo,
+             json.dumps(configuracion or {}, ensure_ascii=False),
+             ahora, ahora))
+        self._db.commit()
+        fila = self._db.execute(
+            "SELECT * FROM plantillas_encargo WHERE empresa_id = ?"
+            " AND nombre = ? COLLATE NOCASE",
+            (empresa.id, limpio)).fetchone()
+        return self._plantilla(fila)
+
+    def listar_plantillas(self, empresa_id: int) -> list[PlantillaEncargo]:
+        filas = self._db.execute(
+            "SELECT * FROM plantillas_encargo WHERE empresa_id = ?"
+            " ORDER BY nombre COLLATE NOCASE", (empresa_id,)).fetchall()
+        return [self._plantilla(f) for f in filas]
+
+    def obtener_plantilla(self, plantilla_id: int,
+                          empresa_id: int) -> PlantillaEncargo:
+        fila = self._db.execute(
+            "SELECT * FROM plantillas_encargo WHERE id = ?"
+            " AND empresa_id = ?", (plantilla_id, empresa_id)).fetchone()
+        if fila is None:
+            raise KeyError(f"plantilla no existe: {plantilla_id}")
+        return self._plantilla(fila)
+
+    def eliminar_plantilla(self, plantilla_id: int,
+                           empresa_id: int) -> None:
+        cur = self._db.execute(
+            "DELETE FROM plantillas_encargo WHERE id = ?"
+            " AND empresa_id = ?", (plantilla_id, empresa_id))
+        self._db.commit()
+        if cur.rowcount == 0:
+            raise KeyError(f"plantilla no existe: {plantilla_id}")
 
     # -- empresas (Fase W4) ------------------------------------------------
 
@@ -601,6 +747,10 @@ class Estado:
         empresa = self.obtener_empresa(empresa_id)
         ids = self._ids_encargos_empresa(empresa_id)
         self._borrar_encargos(ids)
+        self._db.execute(
+            "DELETE FROM plantillas_encargo WHERE empresa_id = ?",
+            (empresa_id,))
+        self._db.commit()
         return {"empresa_id": empresa.id, "empresa": empresa.nombre,
                 "encargos_borrados": len(ids), "encargo_ids": ids}
 
@@ -608,6 +758,7 @@ class Estado:
         """Borra todo y deja solo Laboratorio vacía."""
         ids = self._ids_encargos_empresa(None)
         self._borrar_encargos(ids)
+        self._db.execute("DELETE FROM plantillas_encargo")
         self._db.execute("DELETE FROM empresas")
         ahora = _ahora()
         self._db.execute(

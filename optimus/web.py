@@ -1958,6 +1958,9 @@ class AplicacionWeb:
         # W4: empresa activa del operador único; la cookie la restaura
         # por petición y todo el panel filtra por ella.
         self.empresa_activa_id = estado.empresa_activa_defecto().id
+        # W8: contraseñas de cuentas de prueba solo en memoria de la
+        # sesión del panel; nunca en SQLite, plantillas ni evidencia.
+        self._cuentas_sesion: dict[int, list[dict]] = {}
 
     # -- autenticación ----------------------------------------------------
 
@@ -2637,8 +2640,43 @@ class AplicacionWeb:
 
     # -- acciones -----------------------------------------------------------
 
+    @staticmethod
+    def _configuracion_formulario(formulario: dict) -> dict:
+        def entero(clave, defecto, minimo, maximo):
+            try:
+                return max(minimo, min(maximo, int(
+                    formulario.get(clave) or defecto)))
+            except (TypeError, ValueError):
+                return defecto
+        modo = (formulario.get("modo") or "equilibrado").strip()
+        if modo not in ("meta", "cobertura", "equilibrado"):
+            modo = "equilibrado"
+        modelo = (formulario.get("modelo") or "eco").strip()
+        if modelo not in ("eco", "pro", "local"):
+            modelo = "eco"
+        cuentas = []
+        usuario = (formulario.get("cuenta_usuario") or "").strip()[:120]
+        if usuario:
+            cuentas.append({
+                "usuario": usuario,
+                "rol": (formulario.get("cuenta_rol") or "").strip()[:80]})
+        return {
+            "nombre_encargo": (formulario.get("nombre_encargo") or "").strip()[:160],
+            "categoria": (formulario.get("categoria") or "").strip()[:80],
+            "objetivo": (formulario.get("objetivo") or "").strip()[:2000],
+            "tiempo_limite_min": entero("tiempo_limite_min", 0, 0, 1440),
+            "modo": modo,
+            "cobertura_activos": entero("cobertura_activos", 100, 1, 100),
+            "concurrencia": entero("concurrencia", 2, 1, 8),
+            "iteraciones": entero("iteraciones", 3, 1, 10),
+            "modelo": modelo,
+            "cuentas_prueba": cuentas,
+        }
+
     def crear_encargo(self, contrato_texto: str,
-                      presupuesto: float | None = None) -> int:
+                      presupuesto: float | None = None,
+                      descripcion: str = "",
+                      formulario: dict | None = None) -> int:
         """Contrato pegado/subido: inválido no crea nada."""
         try:
             datos = json.loads(contrato_texto)
@@ -2646,11 +2684,50 @@ class AplicacionWeb:
             raise ContratoInvalido(
                 [f"JSON no válido: {exc}"]) from exc
         contrato = validar_contrato(datos)  # lanza ContratoInvalido
+        formulario = formulario or {}
+        configuracion = self._configuracion_formulario(formulario)
         encargo_id = self.orquestador.crear_encargo(
-            contrato, empresa_id=self.empresa_activa().id)
+            contrato, empresa_id=self.empresa_activa().id,
+            descripcion=descripcion, configuracion=configuracion,
+            nombre=(formulario.get("nombre_encargo") or "").strip()
+            or None)
+        clave_cuenta = formulario.get("cuenta_clave") or ""
+        if clave_cuenta and configuracion["cuentas_prueba"]:
+            cuenta = dict(configuracion["cuentas_prueba"][0])
+            cuenta["clave"] = clave_cuenta
+            self._cuentas_sesion[encargo_id] = [cuenta]
         if presupuesto is not None:
             self.orquestador.fijar_presupuesto(encargo_id, presupuesto)
         return encargo_id
+
+    def plantillas(self) -> list:
+        return self.estado.listar_plantillas(self.empresa_activa().id)
+
+    def plantilla(self, plantilla_id: int):
+        return self.estado.obtener_plantilla(
+            plantilla_id, self.empresa_activa().id)
+
+    def guardar_plantilla(self, formulario: dict):
+        try:
+            datos = json.loads(formulario.get("contrato", ""))
+        except (json.JSONDecodeError, TypeError) as exc:
+            raise ContratoInvalido([f"JSON no válido: {exc}"]) from exc
+        contrato = validar_contrato(datos)
+        presupuesto = (formulario.get("presupuesto") or "").strip()
+        return self.estado.guardar_plantilla(
+            self.empresa_activa().id,
+            formulario.get("plantilla_nombre", ""),
+            formulario.get("descripcion", ""),
+            contrato.datos_crudos or datos,
+            float(presupuesto) if presupuesto else None,
+            int(formulario.get("concurrencia") or 2),
+            int(formulario.get("iteraciones") or 3),
+            (formulario.get("modelo") or "eco").strip(),
+            self._configuracion_formulario(formulario))
+
+    def eliminar_plantilla(self, plantilla_id: int) -> None:
+        self.estado.eliminar_plantilla(
+            plantilla_id, self.empresa_activa().id)
 
     def lanzar_corrida(self, encargo_id: int, *, simulacion: bool = True,
                        iteraciones: int = 3, concurrencia: int = 2,
@@ -2691,6 +2768,15 @@ class AplicacionWeb:
 
         threading.Thread(target=_correr, daemon=True,
                          name=f"optimus-corrida-{encargo_id}").start()
+        limite = (self.estado.obtener_encargo(encargo_id)
+                  .configuracion or {}).get("tiempo_limite_min") or 0
+        if limite:
+            def _parar_por_tiempo():
+                if self.corrida_en_curso(encargo_id):
+                    self.orquestador.parada_global(encargo_id)
+            temporizador = threading.Timer(limite * 60, _parar_por_tiempo)
+            temporizador.daemon = True
+            temporizador.start()
         return registro
 
     def corrida_en_curso(self, encargo_id: int) -> bool:
@@ -3801,23 +3887,142 @@ def _resumen(app: AplicacionWeb, lang: str, mensaje: str = "",
 _dashboard = _resumen
 
 
-def _formulario_nuevo_encargo(app: AplicacionWeb, lang: str) -> str:
+def _plantillas_html(app: AplicacionWeb, lang: str) -> str:
     t = _TEXTOS[lang]
+    tarjetas = []
+    for p in app.plantillas():
+        tope = (f"US${p.presupuesto_usd:.2f}"
+                if p.presupuesto_usd is not None else _esc(t["sin_tope"]))
+        tarjetas.append(f"""
+<article class="encargo-card">
+<h3>{_esc(p.nombre)}</h3>
+<p class="suave">{_esc(p.descripcion)}</p>
+<div class="metrica-fila"><span>{_esc(t['tope'])}</span>
+<strong>{tope}</strong></div>
+<div class="metrica-fila"><span>{_esc(t['lbl_concurrencia'])} ·
+{_esc(t['lbl_iteraciones'])} · {_esc(t['modelo'])}</span>
+<strong>{p.concurrencia} · {p.iteraciones} · {_esc(p.modelo)}</strong></div>
+<div class="pie-card">
+<a class="boton secundario" href="/encargos?plantilla={p.id}#nuevo">
+{_esc(t['plantilla_aplicar'])}</a>
+<form method="post" action="/plantillas/{p.id}/eliminar"
+ onsubmit="return confirm('{_esc(t['plantilla_confirmar'])}')">
+<input type="hidden" name="csrf" value="{app.csrf()}">
+<input type="hidden" name="confirmar" value="1">
+<button type="submit" class="secundario">
+{_esc(t['plantilla_eliminar'])}</button></form>
+</div></article>""")
+    cuerpo = ("".join(tarjetas) or
+              f'<p class="suave">{_esc(t["sin_plantillas"])}</p>')
+    return f"""
+<section class="tarjeta" id="plantillas"><h3>{_esc(t['plantillas'])}</h3>
+<p class="suave">{_esc(t['plantillas_ayuda'])}</p>
+<div class="tarjetas-encargo">{cuerpo}</div></section>"""
+
+
+def _formulario_nuevo_encargo(app: AplicacionWeb, lang: str,
+                              plantilla=None) -> str:
+    t = _TEXTOS[lang]
+    config = (plantilla.configuracion or {}) if plantilla else {}
+    contrato_txt = (json.dumps(plantilla.contrato, ensure_ascii=False,
+                                indent=2) if plantilla else "")
+    descripcion = plantilla.descripcion if plantilla else ""
+    presupuesto = (f"{plantilla.presupuesto_usd:.2f}"
+                   if plantilla and plantilla.presupuesto_usd is not None
+                   else "")
+    concurrencia = plantilla.concurrencia if plantilla else 2
+    iteraciones = plantilla.iteraciones if plantilla else 3
+    modelo = plantilla.modelo if plantilla else "eco"
+    nombre_p = plantilla.nombre if plantilla else ""
+    cuentas = config.get("cuentas_prueba") or [{}]
+    cuenta = cuentas[0] if cuentas else {}
+    opciones_modelo = "".join(
+        f'<option value="{m}"{" selected" if m == modelo else ""}>{m}'
+        "</option>" for m in ("eco", "pro", "local"))
+    modo = config.get("modo", "equilibrado")
+    opciones_modo = "".join(
+        f'<option value="{m}"{" selected" if m == modo else ""}>'
+        f"{_esc(t['modo_' + m])}</option>"
+        for m in ("equilibrado", "meta", "cobertura"))
+    opciones_plantilla = "".join(
+        f'<option value="{p.id}"'
+        f'{" selected" if plantilla and p.id == plantilla.id else ""}>'
+        f"{_esc(p.nombre)}</option>" for p in app.plantillas())
     return f"""
 <section class="tarjeta" id="nuevo"><h3>{_esc(t['nuevo_encargo'])}</h3>
 <p class="suave">{_esc(t['contrato_ayuda'])}</p>
+<div class="fila-form"><div>
+<label for="sel-plantilla">{_esc(t['plantillas'])}</label>
+<select id="sel-plantilla" onchange="if(this.value)
+ location.href='/encargos?plantilla='+this.value+'#nuevo'">
+<option value="">{_esc(t['plantilla_elegir'])}</option>
+{opciones_plantilla}</select></div>
+<div><a class="boton secundario" href="#plantillas">
+{_esc(t['plantillas_gestionar'])}</a></div></div>
 <form method="post" action="/encargos">
 <input type="hidden" name="csrf" value="{app.csrf()}">
+<div class="fila-form"><div>
+<label for="nombre_encargo">{_esc(t['nombre_encargo'])}</label>
+<input id="nombre_encargo" name="nombre_encargo" maxlength="160"
+ value="{_esc(config.get('nombre_encargo', ''))}"></div>
+<div><label for="categoria">{_esc(t['categoria'])}</label>
+<input id="categoria" name="categoria" maxlength="80"
+ value="{_esc(config.get('categoria', ''))}"
+ placeholder="{_esc(t['categoria_ayuda'])}"></div></div>
+<label for="descripcion">{_esc(t['descripcion'])}</label>
+<textarea id="descripcion" name="descripcion" maxlength="4000"
+ placeholder="{_esc(t['descripcion_ayuda'])}">{_esc(descripcion)}</textarea>
+<label for="objetivo">{_esc(t['objetivo_meta'])}</label>
+<textarea id="objetivo" name="objetivo" maxlength="2000"
+ placeholder="{_esc(t['objetivo_ayuda'])}"
+>{_esc(config.get('objetivo', ''))}</textarea>
 <label for="archivo">{_esc(t['subir'])}</label>
 <input id="archivo" type="file" accept=".json,application/json">
 <label for="contrato">{_esc(t['lbl_contrato_json'])}</label>
 <textarea id="contrato" name="contrato" required
- placeholder='{{"nombre": "...", "autorizacion": {{...}}, "objetivos": [...]}}'></textarea>
+ placeholder='{{"nombre": "...", "autorizacion": {{...}}, "objetivos": [...]}}'
+>{_esc(contrato_txt)}</textarea>
 <div class="fila-form"><div>
 <label for="presupuesto">{_esc(t['fijar'])}</label>
 <input id="presupuesto" name="presupuesto" type="number" step="0.01"
- min="0.01" placeholder="0.50"></div>
-<div><button type="submit">{_icono('mas')} {_esc(t['crear'])}</button></div></div>
+ min="0.01" placeholder="0.50" value="{presupuesto}"></div>
+<div><label for="modelo">{_esc(t['modelo'])}</label>
+<select id="modelo" name="modelo">{opciones_modelo}</select></div>
+<div><label for="concurrencia">{_esc(t['lbl_concurrencia'])}</label>
+<input id="concurrencia" name="concurrencia" type="number" min="1" max="8"
+ value="{concurrencia}"></div>
+<div><label for="iteraciones">{_esc(t['lbl_iteraciones'])}</label>
+<input id="iteraciones" name="iteraciones" type="number" min="1" max="10"
+ value="{iteraciones}"></div></div>
+<details><summary>{_esc(t['config_avanzada'])}</summary>
+<div class="fila-form"><div>
+<label for="tiempo_limite_min">{_esc(t['tiempo_limite'])}</label>
+<input id="tiempo_limite_min" name="tiempo_limite_min" type="number"
+ min="0" max="1440" value="{config.get('tiempo_limite_min', 0)}"></div>
+<div><label for="modo">{_esc(t['modo'])}</label>
+<select id="modo" name="modo">{opciones_modo}</select></div>
+<div><label for="cobertura_activos">{_esc(t['cobertura_activos'])}</label>
+<input id="cobertura_activos" name="cobertura_activos" type="number"
+ min="1" max="100" value="{config.get('cobertura_activos', 100)}"></div></div>
+<div class="fila-form"><div>
+<label for="cuenta_usuario">{_esc(t['cuenta_usuario'])}</label>
+<input id="cuenta_usuario" name="cuenta_usuario" maxlength="120"
+ autocomplete="off" value="{_esc(cuenta.get('usuario', ''))}"></div>
+<div><label for="cuenta_rol">{_esc(t['cuenta_rol'])}</label>
+<input id="cuenta_rol" name="cuenta_rol" maxlength="80"
+ value="{_esc(cuenta.get('rol', ''))}"></div>
+<div><label for="cuenta_clave">{_esc(t['cuenta_clave'])}</label>
+<input id="cuenta_clave" name="cuenta_clave" type="password"
+ autocomplete="new-password"></div></div>
+<p class="suave">{_esc(t['cuenta_aviso'])}</p>
+</details>
+<div class="fila-form"><div>
+<button type="submit">{_icono('mas')} {_esc(t['crear'])}</button></div>
+<div><label for="plantilla_nombre">{_esc(t['plantilla_nombre'])}</label>
+<input id="plantilla_nombre" name="plantilla_nombre" maxlength="120"
+ value="{_esc(nombre_p)}"></div>
+<div><button type="submit" class="secundario" formaction="/plantillas">
+{_esc(t['guardar_plantilla'])}</button></div></div>
 </form></section>
 <script>
 document.getElementById('archivo').addEventListener('change', function (e) {{
@@ -3857,6 +4062,7 @@ def _encargos(app: AplicacionWeb, lang: str, mensaje: str = "",
 </div>
 <h3><a href="/encargo/{encargo.id}">#{encargo.id}
 {_esc(encargo.nombre)}</a></h3>
+{f'<p class="suave">{_esc(encargo.descripcion)}</p>' if encargo.descripcion else ''}
 <p>{_chips_severidad(conteo) or f'<span class="tenue">{_esc(t["sin_datos"])}</span>'}</p>
 <div class="metrica-fila"><span>{_esc(t['progreso'])}</span>
 <strong>{datos['tareas_completadas']}/{datos['tareas_total']} {_esc(t['tareas'].lower())}</strong></div>
@@ -3900,6 +4106,13 @@ def _encargos(app: AplicacionWeb, lang: str, mensaje: str = "",
         f'<td>{d["tope_html"]}</td>'
         f'<td>US${d["gastado"]:.4f}</td>'
         f'<td>{d["denegaciones"]}</td></tr>' for d in filas_datos]
+    plantilla = None
+    plantilla_id = (consulta.get("plantilla") or [""])[0]
+    if plantilla_id:
+        try:
+            plantilla = app.plantilla(int(plantilla_id))
+        except (ValueError, KeyError):
+            error = error or t["sin_plantillas"]
     cuerpo = f"""
 {_mensajes(mensaje, error)}
 <div class="aviso" role="note">{_icono('alerta')}<span>{_esc(t['advertencia'])}</span></div>
@@ -3917,7 +4130,8 @@ def _encargos(app: AplicacionWeb, lang: str, mensaje: str = "",
 {''.join(filas)}</table></div>
 {_paginacion_html('/encargos', consulta, pagina, paginas, total_filas, por_pagina, lang)}
 </section>
-{_formulario_nuevo_encargo(app, lang)}"""
+{_plantillas_html(app, lang)}
+{_formulario_nuevo_encargo(app, lang, plantilla)}"""
     return _pagina(app, lang, t["encargos"], cuerpo, activa="/encargos")
 
 
@@ -7121,9 +7335,9 @@ def _detalle(app: AplicacionWeb, lang: str, encargo_id: int,
 <option value="simulacion">{_esc(t['simulacion'])}</option>
 <option value="real">{_esc(t['real'])}</option></select></div>
 <div><label>{_esc(t['lbl_iteraciones'])}</label>
-<input name="iteraciones" type="number" min="1" max="10" value="3"></div>
+<input name="iteraciones" type="number" min="1" max="10" value="{(encargo.configuracion or {}).get('iteraciones', 3)}"></div>
 <div><label>{_esc(t['lbl_concurrencia'])}</label>
-<input name="concurrencia" type="number" min="1" max="8" value="2"></div>
+<input name="concurrencia" type="number" min="1" max="8" value="{(encargo.configuracion or {}).get('concurrencia', 2)}"></div>
 </div>
 <div class="fila-acciones" style="justify-content:space-between">
 <label><input type="checkbox" name="distribuidor" value="1" checked
@@ -7172,6 +7386,7 @@ def _detalle(app: AplicacionWeb, lang: str, encargo_id: int,
 {trafico_html or f'<p class="suave">{_esc(t["sin_trafico"])}</p>'}
 </section></div>
 <div data-panel="activos" role="tabpanel" hidden>
+{f'<section class="tarjeta"><h3>{_esc(t["descripcion"])}</h3><p>{_esc(encargo.descripcion)}</p></section>' if encargo.descripcion else ''}
 {grafo_html}
 </div>
 <div data-panel="presupuesto" role="tabpanel" hidden>
@@ -7882,8 +8097,36 @@ class _Manejador(BaseHTTPRequestHandler):
                 presupuesto = formulario.get("presupuesto", "").strip()
                 encargo_id = self.app.crear_encargo(
                     formulario.get("contrato", ""),
-                    float(presupuesto) if presupuesto else None)
+                    float(presupuesto) if presupuesto else None,
+                    formulario.get("descripcion", ""), formulario)
                 self._redirigir(f"/encargo/{encargo_id}")
+                return
+            if ruta == "/plantillas":
+                try:
+                    plantilla = self.app.guardar_plantilla(formulario)
+                except Exception as exc:
+                    self._redirigir("/encargos?" + urlencode(
+                        {"error": _redactar(str(exc), 300)}))
+                    return
+                self._redirigir("/encargos?" + urlencode(
+                    {"mensaje": f"{_TEXTOS[lang]['plantilla_guardada']}"
+                                f": {plantilla.nombre}"}))
+                return
+            partes_pla = ruta.split("/")
+            if len(partes_pla) == 4 and partes_pla[1] == "plantillas" \
+                    and partes_pla[3] == "eliminar":
+                if formulario.get("confirmar") != "1":
+                    self._responder(HTTPStatus.BAD_REQUEST, b"400",
+                                    "text/plain; charset=utf-8")
+                    return
+                try:
+                    self.app.eliminar_plantilla(int(partes_pla[2]))
+                except (ValueError, KeyError):
+                    self._responder(HTTPStatus.NOT_FOUND, b"404",
+                                    "text/plain; charset=utf-8")
+                    return
+                self._redirigir("/encargos?" + urlencode(
+                    {"mensaje": _TEXTOS[lang]["plantilla_eliminada"]}))
                 return
             if ruta in ("/modelos/perfil", "/modelos/cadena",
                         "/modelos/probar"):

@@ -431,3 +431,11 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   Compose 0400 de `operador` (uid 1000 fijo); antes el bind mount
   600 de root dejaba a `ldapsearch` con «Permission denied».
   Versión 0.17.11, 416 pruebas.
+
+- **Fase W8 plantillas guardadas** ✅: en Encargos se guarda una
+  plantilla por empresa (nombre, descripción, contrato JSON, tope
+  USD, concurrencia, iteraciones y modelo), se aplica para rellenar
+  el formulario de nuevo encargo y se elimina con CSRF y
+  confirmación. La descripción queda visible en la tarjeta y el
+  detalle del encargo creado. Aislamiento total por empresa y
+  textos en los seis idiomas. Versión 0.18.0, 420 pruebas.
