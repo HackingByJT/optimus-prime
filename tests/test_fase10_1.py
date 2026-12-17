@@ -102,8 +102,7 @@ class TestSSRFDiferencialSubida(unittest.TestCase):
     def test_cadena_orden_control_antes_que_interna(self):
         acciones = acciones_autenticadas(BASE, TOKEN, usuario_id=42)
         urls = [a[-1] for a in acciones]
-        cuerpos = [a[a.index("-d") + 1] if "-d" in a else ""
-                   for a in acciones]
+        cuerpos = [" ".join(a) for a in acciones]
         i_control = next(i for i, c in enumerate(cuerpos)
                          if "optimus-inexistente" in c)
         i_version = next(i for i, c in enumerate(cuerpos)
