@@ -34,6 +34,10 @@ from .aplicaciones import (ErrorAplicacion, analizar_escritorio,
                            analizar_movil, informe_markdown)
 from .diagnostico import ejecutar_diagnostico
 from .diagnostico import informe_markdown as informe_diagnostico
+from .post_explotacion import (ErrorPostExplotacion,
+                               benchmark_sintetico,
+                               informe_markdown as informe_post,
+                               plan_post_explotacion, registrar_plan)
 from .red_ad import (ErrorRedAD, acciones_red_interna,
                      analizar_importado, informe_markdown as informe_red,
                      registrar_resultado)
@@ -684,6 +688,48 @@ def _cmd_red_analizar(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_post(args: argparse.Namespace) -> int:
+    try:
+        contrato = cargar_contrato(args.contrato)
+        if args.subcomando in ("benchmark",):
+            resultado = benchmark_sintetico(contrato)
+            print(json.dumps(resultado, ensure_ascii=False, indent=2))
+            return 0 if not resultado["faltantes"] else 1
+        datos = json.loads(Path(args.archivo).read_text(
+            encoding="utf-8", errors="replace"))
+        if isinstance(datos, list):
+            datos = {"hallazgos": datos}
+        plan = plan_post_explotacion(contrato, datos)
+    except FileNotFoundError as exc:
+        print(t(args.lang, "file_not_found", archivo=exc.filename),
+              file=sys.stderr)
+        return 2
+    except (ContratoInvalido, ErrorPostExplotacion, ValueError) as exc:
+        print(t(args.lang, "post_error", error=exc), file=sys.stderr)
+        return 1
+    print(t(args.lang, "post_summary", cadenas=len(plan["cadenas"]),
+            rutas=len(plan["rutas"]), hash=plan["evidencia_sha256"][:16]))
+    for cadena in plan["cadenas"]:
+        print(f"  [{cadena['severidad']}] {cadena['titulo']}")
+    if args.encargo_id is not None:
+        with Estado(args.db) as estado:
+            try:
+                registrar_plan(estado, args.encargo_id, plan)
+            except KeyError:
+                print(t(args.lang, "engagement_not_found",
+                        id=args.encargo_id), file=sys.stderr)
+                return 1
+    if args.json:
+        Path(args.json).write_text(json.dumps(
+            plan, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(t(args.lang, "app_written", ruta=args.json))
+    if args.informe:
+        Path(args.informe).write_text(informe_post(plan),
+                                      encoding="utf-8")
+        print(t(args.lang, "app_written", ruta=args.informe))
+    return 0
+
+
 def _cmd_empresas(args: argparse.Namespace) -> int:
     lang = args.lang
     estado = Estado(args.db)
@@ -1194,6 +1240,30 @@ def main(argv: list[str] | None = None) -> int:
                                 dest="informe",
                                 help=t(lang, "app_report_help"))
     p_red_analizar.set_defaults(func=_cmd_red_analizar)
+
+    p_post = sub.add_parser(
+        "post-explotacion", aliases=["post-exploitation", "postexplotacion"],
+        parents=[language_parent], help=t(lang, "post_help"))
+    sub_post = p_post.add_subparsers(dest="subcomando", required=True)
+    p_post_plan = sub_post.add_parser(
+        "plan", parents=[language_parent], help=t(lang, "post_plan_help"))
+    p_post_plan.add_argument("contrato", help=t(lang, "red_contract_help"))
+    p_post_plan.add_argument("archivo", help=t(lang, "red_file_help"))
+    p_post_plan.add_argument("--encargo", "--engagement",
+                             dest="encargo_id", type=int,
+                             help=t(lang, "red_engagement_help"))
+    _opciones_estado(p_post_plan)
+    p_post_plan.add_argument("--json", dest="json",
+                             help=t(lang, "app_json_help"))
+    p_post_plan.add_argument("--informe", "--report", dest="informe",
+                             help=t(lang, "app_report_help"))
+    p_post_plan.set_defaults(func=_cmd_post)
+    p_post_bench = sub_post.add_parser(
+        "benchmark", parents=[language_parent],
+        help=t(lang, "post_bench_help"))
+    p_post_bench.add_argument("contrato", help=t(lang, "red_contract_help"))
+    p_post_bench.set_defaults(func=_cmd_post, archivo=None,
+                              encargo_id=None, json=None, informe=None)
 
     p_empresas = sub.add_parser(
         "empresas", aliases=["companies"], parents=[language_parent],

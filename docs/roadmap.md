@@ -481,3 +481,16 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   sandbox exit 127 en el VPS. Fuera el bounding-set; al bajar a
   operador las efectivas quedan en 0 y no-new-privileges impide
   recuperarlas. Versión 0.18.5, 434 pruebas.
+
+- **AD-Lab benchmark real** ✅: corrida del operador en su VPS
+  (2026-12-17, AD-Lab.15 v0.18.5): **15/15 (100%)**, DC sano,
+  egress solo al contrato, sandbox sin internet, EXIT:0.
+- **Fase 13 post-explotación de laboratorio** ✅: cadenas de
+  impacto deterministas AD/web desde hallazgos, rutas de escalada
+  y movimiento lateral, pruebas seguras con marcador/limpieza,
+  puerta dura por contrato (`post_explotacion` + prohibir
+  exfiltración/destrucción), evidencia SHA-256, CLI
+  `post-explotacion plan|benchmark`, benchmark sintético 16/16.
+  Sin exfiltración, destrucción ni persistencia real. Panel web
+  intacto. Versión 0.19.0, 442 pruebas. Detalle en
+  [`fase-13-post-explotacion.md`](fase-13-post-explotacion.md).
