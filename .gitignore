@@ -12,6 +12,19 @@ build/
 evidencia/
 datos/
 *.log
+/estado.db
+/estado.db-journal
+/estado.db-wal
+/estado.db-shm
+/evidencia.jsonl
+/informe.md
+/informe-*.md
+/optimus-resultado.json
+/movil.json
+/movil.md
+/escritorio.json
+/escritorio.md
+/optimus-host.json
 
 # Secretos y entorno
 .env

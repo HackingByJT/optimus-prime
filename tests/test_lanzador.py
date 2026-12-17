@@ -88,9 +88,51 @@ class LanzadorVpsTest(unittest.TestCase):
         r = self._correr()
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("cambios locales", r.stderr)
+        self.assertIn("optimus/cli.py", r.stderr)
         self.assertFalse(self.registro.exists())
         self.assertEqual((self.repo / "optimus" / "cli.py").read_text(),
                          "# cambio local\n")
+
+    def _con_origen(self) -> Path:
+        """Clon con origin bare: el lanzador puede fetch/pull de verdad."""
+        base = Path(self.tmp.name)
+        origen = base / "origen.git"
+        _git(base, "init", "-q", "--bare", "-b", "project", str(origen))
+        _git(self.repo, "remote", "add", "origin", str(origen))
+        _git(self.repo, "push", "-q", "origin", "project")
+        clon = base / "clon"
+        _git(base, "clone", "-q", "-b", "project", str(origen), str(clon))
+        return clon
+
+    def test_runtime_sin_rastrear_no_bloquea_actualizar(self) -> None:
+        clon = self._con_origen()
+        for nombre in ("estado.db", "estado.db-wal", "evidencia.jsonl",
+                       "informe.md", "informe-16.md",
+                       "optimus-resultado.json", "notas-operador.txt"):
+            (clon / nombre).write_text("runtime\n", encoding="utf-8")
+        env = {**self.env, "OPTIMUS_DIR": str(clon)}
+        r = self._correr(env=env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(self.registro.exists())
+        # Nada se borró: los datos de operación siguen ahí.
+        self.assertEqual((clon / "estado.db").read_text(), "runtime\n")
+
+    def test_sin_rastrear_que_choca_con_el_pull_bloquea_y_lista(self) -> None:
+        clon = self._con_origen()
+        # La actualización trae archivo-nuevo.txt…
+        (self.repo / "archivo-nuevo.txt").write_text("remoto\n",
+                                                     encoding="utf-8")
+        _git(self.repo, "add", "archivo-nuevo.txt")
+        _git(self.repo, "commit", "-qm", "nuevo")
+        _git(self.repo, "push", "-q", "origin", "project")
+        # …y en el VPS ya existe sin rastrear: pisarlo sería perder datos.
+        (clon / "archivo-nuevo.txt").write_text("local\n", encoding="utf-8")
+        env = {**self.env, "OPTIMUS_DIR": str(clon)}
+        r = self._correr(env=env)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("archivo-nuevo.txt", r.stderr)
+        self.assertFalse(self.registro.exists())
+        self.assertEqual((clon / "archivo-nuevo.txt").read_text(), "local\n")
 
     def test_proceso_ajeno_en_el_puerto_no_se_mata(self) -> None:
         ajeno = subprocess.Popen(["sleep", "30"])

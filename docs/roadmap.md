@@ -204,7 +204,7 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   322/322 pruebas, rutas 2–13 ms. Detalle en
   [`fase-w3-pulido-visual.md`](fase-w3-pulido-visual.md).
 
-## Fase L1 — Lanzador de un comando ✅ (actual)
+## Fase L1.1 — Lanzador de un comando ✅ (actual)
 
 - Sobre `5a8aaeb` (diseño Claude intacto). En el VPS, `optimus-abrir`
   actualiza con `git pull --ff-only` sin pisar cambios locales, detiene
@@ -215,5 +215,9 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
 - En Windows, `scripts/optimus-tuneles.ps1` abre los túneles ARTEX 8787
   y Optimus 8790 a la vez, con reapertura automática y sin guardar la
   contraseña. Servidor y puertos configurables.
-- 329 pruebas automatizadas en verde. Detalle en
+- L1.1: el runtime del VPS (`estado.db`, evidencia, informes,
+  resultados) ya no bloquea actualizar; solo bloquean cambios en
+  archivos rastreados o sin rastrear que choquen con rutas del pull,
+  listados en el error. `.gitignore` cubre ese runtime.
+- 331 pruebas automatizadas en verde. Detalle en
   [`fase-l1-lanzador-un-comando.md`](fase-l1-lanzador-un-comando.md).

@@ -1,4 +1,4 @@
-# Fase L1 — Lanzador de un comando
+# Fase L1.1 — Lanzador de un comando
 
 Sobre `5a8aaeb` (pulido visual W3 de Claude Code, intacto). Se acabó pegar
 cuatro comandos en el VPS y otro en PowerShell cada vez: un comando por lado.
@@ -37,7 +37,12 @@ optimus-abrir
 Hace todo esto, en orden:
 
 1. Entra en `/opt/optimus-prime` (configurable con `--dir` o `OPTIMUS_DIR`).
-2. Si hay cambios locales sin guardar, **se detiene sin pisar nada**.
+2. Si hay cambios locales en archivos **rastreados**, se detiene sin
+   pisar nada y los lista. Los datos de operación del VPS
+   (`estado.db`, `evidencia.jsonl`, `informe*.md`,
+   `optimus-resultado.json`) viven sin rastrear y **no bloquean**;
+   un archivo sin rastrear solo bloquea si la actualización trae esa
+   misma ruta y podría pisarlo, y también se lista.
 3. Actualiza con `git pull --ff-only origin project`: si no puede avanzar
    limpio, avisa y el panel anterior queda intacto.
 4. Detiene solo el panel anterior del puerto 8790, y únicamente si el
@@ -75,4 +80,6 @@ y `-SinReintento` si no quieres reapertura automática.
 - Nada de matar procesos a ciegas por puerto: se verifica el proceso antes
   de detenerlo, y un servicio ajeno se respeta.
 - La clave DeepSeek vive solo en el entorno del proceso del panel.
-- `git pull` es `--ff-only` y con cambios locales no se ejecuta.
+- `git pull` es `--ff-only`; con cambios en archivos rastreados no se
+  ejecuta. El runtime de operación está en `.gitignore` y nunca se
+  borra al actualizar.

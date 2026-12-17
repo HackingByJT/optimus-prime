@@ -72,8 +72,35 @@ if [ "$ACTUALIZAR" -eq 1 ]; then
   RAMA_ACTUAL="$(git symbolic-ref --quiet --short HEAD 2>/dev/null || true)"
   [ "$RAMA_ACTUAL" = "$RAMA" ] || \
     error "el repo está en la rama '${RAMA_ACTUAL:-desconocida}', no en '$RAMA'; no toco nada"
-  if [ -n "$(git status --porcelain --untracked-files=normal)" ]; then
-    error "hay cambios locales sin guardar en $DIR; no actualizo ni piso nada. Guárdalos o usa --sin-actualizar"
+  # Bloquean solo los cambios en archivos rastreados. Los datos de
+  # operación del VPS (estado.db, evidencia, informes, resultados) viven
+  # sin rastrear dentro del repo y nunca deben impedir actualizar.
+  CAMBIOS_RASTREADOS="$(git status --porcelain --untracked-files=no)"
+  if [ -n "$CAMBIOS_RASTREADOS" ]; then
+    printf 'Error: hay cambios locales en archivos rastreados de %s; no actualizo ni piso nada:\n%s\nGuárdalos (commit o stash) o usa --sin-actualizar.\n' \
+      "$DIR" "$CAMBIOS_RASTREADOS" >&2
+    exit 1
+  fi
+  # Traer primero para saber qué rutas vienen: un archivo sin rastrear
+  # solo bloquea si el pull traería esa misma ruta y podría pisarlo.
+  git fetch --quiet origin "$RAMA" || \
+    error "no pude consultar origin/$RAMA; el panel anterior quedó intacto"
+  declare -A VIENEN=()
+  while IFS= read -r -d '' ruta; do
+    [ -n "$ruta" ] && VIENEN["$ruta"]=1
+  done < <(git diff --name-only -z "HEAD...FETCH_HEAD" 2>/dev/null)
+  BLOQUEANTES=""
+  while IFS= read -r -d '' ruta; do
+    [ -n "$ruta" ] || continue
+    if [ -n "${VIENEN[$ruta]:-}" ]; then
+      BLOQUEANTES="${BLOQUEANTES}  ?? ${ruta}
+"
+    fi
+  done < <(git ls-files --others --exclude-standard -z)
+  if [ -n "$BLOQUEANTES" ]; then
+    printf 'Error: estos archivos sin rastrear chocan con rutas que trae la actualización; no piso nada:\n%sMuévelos o renómbralos y vuelve a correr optimus-abrir.\n' \
+      "$BLOQUEANTES" >&2
+    exit 1
   fi
   printf 'Actualizando Optimus Prime (%s, solo fast-forward)…\n' "$RAMA"
   git pull --ff-only origin "$RAMA" || \
