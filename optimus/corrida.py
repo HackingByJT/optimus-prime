@@ -22,13 +22,14 @@ from pathlib import Path
 
 from .ataque import forma_de_ataque
 from .cadena import (accion_captcha, accion_login, accion_registro,
+                     accion_whoami,
                      acciones_autenticadas, acciones_sin_sesion,
                      extraer_captcha, extraer_id_usuario,
                      extraer_token)
 from .especialistas import _base_url
 from .evidencia import redactar, redactar_argv
 from .defensa import paquete_defensa
-from .detectores import detectar_lote
+from .detectores import detectar_lote, diagnostico_sondas
 from .grafo import sincronizar_grafo
 from .distribuidor import Distribuidor, Trabajo, acciones_seguimiento
 from .ejecutor_sandbox import EjecutorSandbox
@@ -147,6 +148,7 @@ class Corrida:
         self.orquestador = orquestador
         self.estado = orquestador.estado
         self.ejecutor = ejecutor
+        self._diagnostico_cadena: dict = {}
 
     # -- pasos ------------------------------------------------------------
 
@@ -317,6 +319,18 @@ class Corrida:
             if captcha_res is not None:
                 captcha = extraer_captcha(
                     captcha_res.get("salida", ""))
+        if token and usuario_id is None and not simulacion:
+            # Fase 10.2: respaldo whoami si registro/JWT no dieron id.
+            identidad = _correr(accion_whoami(base, token))
+            if identidad is not None:
+                usuario_id = extraer_id_usuario(
+                    identidad.get("salida", ""), token)
+        self._diagnostico_cadena = {
+            "token_presente": bool(token),
+            "usuario_id_presente": usuario_id is not None,
+            "captcha_presente": captcha is not None,
+            "simulacion": simulacion,
+        }
         if token:
             for argv in acciones_autenticadas(
                     base, token, usuario_id=usuario_id,
@@ -731,6 +745,15 @@ class Corrida:
                     f"Corrida parcial por tope de gasto: {exc}",
                     {"tarea": tarea.id})
                 break
+        # Fase 10.2: diagnóstico de sondas NoSQL/SSRF en informe/JSON.
+        todas = [a for r in resultados for a in r.get("acciones", [])]
+        diagnostico = diagnostico_sondas(todas)
+        self.orquestador.registrar_evento(
+            encargo_id, "diagnostico_sondas",
+            "Diagnóstico de sondas NoSQL/SSRF (Fase 10.2): "
+            f"{len(diagnostico)} entradas",
+            {"sondas": diagnostico,
+             "cadena": self._diagnostico_cadena})
         # Reporte: informe + JSON propio, también en simulación.
         informe = Reporte(self.orquestador).guardar_informe(
             encargo_id, ruta_informe)
@@ -773,6 +796,8 @@ class Corrida:
                      "titulo": h.titulo, "severidad": h.severidad,
                      "cwe": h.cwe})}
                 for h in hallazgos],
+            "diagnostico_sondas": diagnostico,
+            "diagnostico_cadena": self._diagnostico_cadena,
             "grafo": sincronizar_grafo(self.estado, encargo_id),
         }
         destino_json = Path(ruta_json)

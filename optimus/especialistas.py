@@ -397,6 +397,23 @@ class Reporte:
                 "Sin hallazgos registrados. Esto no prueba ausencia de "
                 "vulnerabilidades: prueba lo que se comprobó en el alcance."
             )
+        # Fase 10.2: diagnóstico de sondas NoSQL/SSRF.
+        diagnosticos = self.estado.listar_eventos(
+            encargo_id, "diagnostico_sondas")
+        if diagnosticos:
+            datos = diagnosticos[-1].datos or {}
+            cadena = datos.get("cadena") or {}
+            lineas += ["", "## Diagnóstico de sondas NoSQL/SSRF", "",
+                       f"- Cadena: token presente "
+                       f"{cadena.get('token_presente')}, id de usuario "
+                       f"presente {cadena.get('usuario_id_presente')}, "
+                       f"captcha presente "
+                       f"{cadena.get('captcha_presente')}", ""]
+            for sonda in datos.get("sondas", []):
+                detalle = ", ".join(
+                    f"{k}={v}" for k, v in sonda.items()
+                    if v is not None)
+                lineas.append(f"- {detalle}")
         # Fase 8: grafo de activos sincronizado desde el estado.
         try:
             from .grafo import sincronizar_grafo, vista_grafo

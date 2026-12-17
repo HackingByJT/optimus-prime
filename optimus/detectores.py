@@ -974,11 +974,14 @@ def _conteo_datos(cuerpo: str) -> int | None:
     except (json.JSONDecodeError, TypeError):
         datos = None
     if isinstance(datos, dict) and isinstance(datos.get("data"), list):
-        return len(datos["data"])
+        # Fase 10.2: control inexistente puede venir como [null].
+        return sum(1 for x in datos["data"] if x)
+    if isinstance(datos, dict) and isinstance(datos.get("data"), dict):
+        return 1 if datos["data"] else 0
     if isinstance(datos, list):
-        return len(datos)
+        return sum(1 for x in datos if x)
     texto = cuerpo or ""
-    if re.search(r'"data"\s*:\s*\[\s*\]', texto):
+    if re.search(r'"data"\s*:\s*\[\s*(?:\]|null\s*\])', texto):
         return 0
     if re.search(r'"data"\s*:\s*\[\s*\{', texto):
         conteo = len(re.findall(r'"(?:orderId|_id)"\s*:', texto))
@@ -1015,9 +1018,15 @@ def _detectar_diferenciales_lote(resultados, host, puerto):
             if conteo is None:
                 continue
             if "optimus-inexistente" in ruta:
-                control_pedidos = conteo
+                control_pedidos = conteo if control_pedidos is None \
+                    else min(control_pedidos, conteo)
             elif "%7c%7c" in ruta.lower() or "||" in unquote(ruta):
-                inyeccion_pedidos = conteo
+                # Fase 10.2: hay dos variantes (con/sin espacios);
+                # la última sobrescribía a la primera y si esa
+                # devolvía 0 el diferencial moría (corrida 12).
+                inyeccion_pedidos = conteo \
+                    if inyeccion_pedidos is None else max(
+                        inyeccion_pedidos, conteo)
         if ruta.rstrip("/").lower() == "/profile/image/url":
             peticion = _cuerpo_peticion(argv)
             if "robots.txt" in peticion or "application-version" in peticion:
@@ -1048,8 +1057,12 @@ def _detectar_diferenciales_lote(resultados, host, puerto):
     _marcador = re.compile(
         r'(user-agent\s*:|disallow\s*:|"version"\s*:\s*"\d)',
         re.IGNORECASE)
-    if len(subidas) >= 2 and not _marcador.search(subidas[0]) and \
-            any(_marcador.search(c) for c in subidas[1:]):
+    control_no_sobrescribio = ssrf_control is not None and not (
+        200 <= ssrf_control["estado"] < 400)
+    if len(subidas) >= 2 and any(
+            _marcador.search(c) for c in subidas[1:]) and (
+            not _marcador.search(subidas[0])
+            or control_no_sobrescribio):
         hallazgos.append(_hallazgo(
             "SSRF autenticado: diferencial de descarga interna",
             "alta", "CWE-918", "ssrf",
@@ -1085,6 +1098,78 @@ def _detectar_diferenciales_lote(resultados, host, puerto):
                 f"{ssrf_control['estado']}",
                 host, puerto))
     return hallazgos
+
+
+def diagnostico_sondas(resultados: list[dict]) -> list[dict]:
+    """Fase 10.2: qué sondas NoSQL/SSRF corrieron y dónde se corta.
+
+    Solo estados HTTP, conteos y marcadores redactados: nunca cuerpos,
+    pedidos ni tokens. Va al informe y al JSON de la corrida.
+    """
+    entradas: list[dict] = []
+    vistos: set[tuple] = set()
+    for resultado in resultados:
+        argv = [str(a) for a in resultado.get("argv", [])]
+        url = _url_de_argv(argv)
+        ruta = urlparse(url).path if url else ""
+        peticion = _cuerpo_peticion(argv)
+        clase = sonda = None
+        if "/rest/track-order/" in ruta:
+            clase = "inyeccion-nosql"
+            sonda = ("control-inexistente"
+                     if "optimus-inexistente" in ruta
+                     else "inyeccion-booleana")
+        elif ruta.rstrip("/").lower() == "/profile/image/url":
+            clase = "ssrf"
+            sonda = ("descarga-interna" if "robots.txt" in peticion
+                     or "application-version" in peticion
+                     else "control-inexistente"
+                     if "optimus-inexistente" in peticion
+                     else "imageUrl")
+        elif "/assets/public/images/uploads/" in ruta.lower():
+            clase, sonda = "ssrf", "lectura-imagen-guardada"
+        if clase is None:
+            continue
+        http = parsear_http(str(resultado.get("salida", "") or ""))
+        entrada = {
+            "clase": clase, "sonda": sonda,
+            "autenticada": any("authorization:" in a.lower()
+                               or "cookie: token=" in a.lower()
+                               for a in argv),
+            "estado_ejecucion": resultado.get("estado"),
+            "http": http["estado"] if http else None,
+            "motivo": resultado.get("motivo"),
+        }
+        if clase == "inyeccion-nosql" and http:
+            entrada["conteo_pedidos"] = _conteo_datos(http["cuerpo"])
+            entrada["salida_truncada"] = bool(
+                resultado.get("truncada"))
+        if sonda == "lectura-imagen-guardada" and http:
+            entrada["marcador_interno"] = bool(re.search(
+                r'(user-agent\s*:|disallow\s*:|"version"\s*:\s*"\d)',
+                http["cuerpo"], re.IGNORECASE))
+        clave = tuple(sorted(entrada.items()))
+        if clave not in vistos:
+            vistos.add(clave)
+            entradas.append(entrada)
+    # Cortes explícitos: lo que no corrió también se dice.
+    if not any(e["clase"] == "ssrf" and e["autenticada"]
+               for e in entradas):
+        entradas.append({
+            "clase": "ssrf", "sonda": "cadena-autenticada",
+            "autenticada": False, "estado_ejecucion": "no_ejecutada",
+            "http": None,
+            "motivo": "sin sonda SSRF autenticada: revisar token de "
+                      "login, id de usuario y presupuesto de acciones"})
+    if not any(e["sonda"] == "lectura-imagen-guardada"
+               for e in entradas):
+        entradas.append({
+            "clase": "ssrf", "sonda": "lectura-imagen-guardada",
+            "autenticada": False, "estado_ejecucion": "no_ejecutada",
+            "http": None,
+            "motivo": "sin lectura de imagen guardada: id de usuario "
+                      "no resuelto o cadena sin sesión"})
+    return entradas
 
 
 def detectar_lote(resultados: list[dict], host: str,

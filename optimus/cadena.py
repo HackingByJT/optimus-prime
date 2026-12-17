@@ -73,9 +73,16 @@ def extraer_id_usuario(salida: str, token: str | None = None) -> int | None:
             try:
                 carga = json.loads(base64.urlsafe_b64decode(
                     partes[1] + "=" * (-len(partes[1]) % 4)))
-                if isinstance(carga, dict) and isinstance(
-                        carga.get("id"), int):
-                    return carga["id"]
+                # Fase 10.2: Juice Shop anida el id en data.id del
+                # JWT. Con la cuenta ya existente el registro no
+                # devuelve id y el payload plano era None: usuario_id
+                # quedaba None y las lecturas SSRF nunca se lanzaban
+                # (corrida 12 sin SSRF pese a XSS autenticado OK).
+                if isinstance(carga, dict):
+                    for candidato in (carga, carga.get("data")):
+                        if isinstance(candidato, dict) and isinstance(
+                                candidato.get("id"), int):
+                            return candidato["id"]
             except (ValueError, json.JSONDecodeError):
                 pass
     return None
@@ -126,6 +133,13 @@ def accion_login(base: str) -> list[str]:
     cuerpo = json.dumps({"email": EMAIL_LAB, "password": CLAVE_LAB})
     return _curl(f"{base}/rest/user/login", "-X", "POST",
                  "-H", "Content-Type: application/json", "-d", cuerpo)
+
+
+def accion_whoami(base: str, token: str) -> list[str]:
+    """Identidad de la sesión de laboratorio (respaldo del id)."""
+    return _curl(f"{base}/rest/user/whoami",
+                 "-H", f"Authorization: Bearer {token}",
+                 "-H", f"Cookie: token={token}")
 
 
 def accion_captcha(base: str) -> list[str]:
