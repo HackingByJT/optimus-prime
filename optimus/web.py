@@ -19,12 +19,14 @@ import hashlib
 import hmac
 import html
 import json
+import math
 import os
 import secrets
 import threading
 import time
-from collections import Counter
+from collections import Counter, deque
 from collections.abc import Callable
+from datetime import datetime, timedelta, timezone
 from http import HTTPStatus
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -61,12 +63,12 @@ LINEA_BASE_ARTEX = {
 }
 
 _COLORES_SEV = {
-    "critica": "#ff3b30", "alta": "#ff7a1a", "media": "#ffb020",
-    "baja": "#2f7bff", "informativa": "#8fa3bf",
+    "critica": "#ef4444", "alta": "#f97316", "media": "#eab308",
+    "baja": "#3b82f6", "informativa": "#94a3b8",
 }
 _COLORES_NODO = {
-    "objetivo": "#2f7bff", "servicio": "#00c2a8", "endpoint": "#7c5cff",
-    "hallazgo": "#ff7a1a", "credencial_laboratorio": "#ff3b30",
+    "objetivo": "#3b82f6", "servicio": "#10b981", "endpoint": "#8b5cf6",
+    "hallazgo": "#ec4899", "credencial_laboratorio": "#f59e0b",
 }
 
 _TEXTOS = {
@@ -189,6 +191,25 @@ _TEXTOS = {
         "con_evidencia": "Con evidencia",
         "metodologia": "Índice transparente 0-100: cobertura ponderada 60, evidencia 25, profundidad crítica/alta 15. Sin datos no se inventa ganador.",
         "historial": "Índice por encargo",
+        "seccion_operacion": "Operación",
+        "seccion_analisis": "Análisis",
+        "seccion_sistema": "Sistema",
+        "menu": "Menú",
+        "en_vivo": "En vivo",
+        "pausado": "En pausa",
+        "actividad_dias": "Actividad (14 días)",
+        "total": "total",
+        "tendencia": "Tendencia por encargo",
+        "leyenda": "Leyenda",
+        "tipos": "Tipos",
+        "detalle_nodo": "Detalle del nodo",
+        "selecciona_nodo": "Haz clic en un nodo para ver su detalle y sus conexiones.",
+        "conexiones": "Conexiones",
+        "acercar": "Acercar",
+        "alejar": "Alejar",
+        "restablecer": "Restablecer vista",
+        "ayuda_grafo": "Rueda: zoom · Arrastrar: desplazar · Clic: detalle",
+        "sin_grafo": "Sin nodos todavía: el grafo se construye al registrar objetivos, acciones y hallazgos.",
     },
     "en": {
         "titulo": "Optimus Prime — local panel",
@@ -309,150 +330,345 @@ _TEXTOS = {
         "con_evidencia": "With evidence",
         "metodologia": "Transparent 0-100 index: weighted coverage 60, evidence 25, critical/high depth 15. No data, no invented winner.",
         "historial": "Index by engagement",
+        "seccion_operacion": "Operations",
+        "seccion_analisis": "Analysis",
+        "seccion_sistema": "System",
+        "menu": "Menu",
+        "en_vivo": "Live",
+        "pausado": "Paused",
+        "actividad_dias": "Activity (14 days)",
+        "total": "total",
+        "tendencia": "Trend per engagement",
+        "leyenda": "Legend",
+        "tipos": "Types",
+        "detalle_nodo": "Node detail",
+        "selecciona_nodo": "Click a node to see its detail and connections.",
+        "conexiones": "Connections",
+        "acercar": "Zoom in",
+        "alejar": "Zoom out",
+        "restablecer": "Reset view",
+        "ayuda_grafo": "Wheel: zoom · Drag: pan · Click: detail",
+        "sin_grafo": "No nodes yet: the graph is built as targets, actions and findings are recorded.",
     },
 }
 
 # Iconos SVG propios (trazo, currentColor), sin recursos externos.
 _ICONOS = {
-    "resumen": '<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/>',
+    "resumen": '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
     "encargos": '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/>',
-    "hallazgos": '<path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17.5v.5"/>',
-    "activos": '<circle cx="6" cy="6" r="3"/><circle cx="18" cy="8" r="3"/><circle cx="9" cy="18" r="3"/><path d="M8.5 7.5 15 8M7.5 8.8 8.5 15M16 10.5 11 16"/>',
-    "benchmark": '<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
-    "modelos": '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
+    "hallazgos": '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+    "activos": '<circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M10.9 7.2 6.2 15.8M13.1 7.2l4.7 8.6M7.5 18h9"/>',
+    "benchmark": '<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-7"/>',
+    "modelos": '<rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
     "evidencia": '<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6l7-3z"/><path d="m9 12 2 2 4-4"/>',
     "wifi": '<path d="M2 9c6-5 14-5 20 0M5 13c4-3.5 10-3.5 14 0M8.5 16.5c2-1.7 5-1.7 7 0"/><circle cx="12" cy="20" r="1" fill="currentColor"/>',
-    "ajustes": '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/>',
+    "ajustes": '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+    "buscar": '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    "menu": '<path d="M4 6h16M4 12h16M4 18h16"/>',
+    "rayo": '<path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/>',
+    "dinero": '<circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .9-3 2s1.3 1.7 3 2 3 .9 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6v2M12 16v2"/>',
+    "diana": '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
+    "mas": '<path d="M12 5v14M5 12h14"/>',
+    "menos": '<path d="M5 12h14"/>',
+    "reiniciar": '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
 }
 
-_NAV = (
-    ("/", "resumen"), ("/encargos", "encargos"),
-    ("/hallazgos", "hallazgos"), ("/activos", "activos"),
-    ("/benchmark", "benchmark"), ("/modelos", "modelos"),
-    ("/evidencia", "evidencia"), ("/wifi", "wifi"),
-    ("/ajustes", "ajustes"),
+_NAV_SECCIONES = (
+    ("seccion_operacion", (("/", "resumen"), ("/encargos", "encargos"),
+                           ("/hallazgos", "hallazgos"),
+                           ("/activos", "activos"))),
+    ("seccion_analisis", (("/benchmark", "benchmark"),
+                          ("/modelos", "modelos"),
+                          ("/evidencia", "evidencia"))),
+    ("seccion_sistema", (("/wifi", "wifi"), ("/ajustes", "ajustes"))),
 )
+_NAV = tuple(item for _, items in _NAV_SECCIONES for item in items)
 
 _CSS = """
-:root{--fondo:#070d1a;--fondo2:#0a1326;--panel:#0e1930;--panel2:#12213e;
---borde:#1e3260;--borde2:#2a4478;--texto:#e9effa;--suave:#93a7c9;
---tenue:#64789c;--azul:#2f7bff;--cian:#00c2a8;--rojo:#ff4d4d;
---ambar:#ffb020;--verde:#2ecc71;--critica:#ff3b30;--alta:#ff7a1a;
---media:#ffb020;--baja:#2f7bff;--informativa:#8fa3bf;
---sombra:0 10px 30px rgba(0,0,0,.45)}
-*{box-sizing:border-box}html{scrollbar-color:#2a4478 #070d1a}
-body{margin:0;background:radial-gradient(1100px 520px at 85% -10%,#14305e 0,transparent 55%),radial-gradient(800px 420px at -10% 0,#3a0d1c 0,transparent 50%),var(--fondo);
-color:var(--texto);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.45}
-a{color:#82b4ff;text-decoration:none}a:hover{text-decoration:underline}
-.disposicion{display:grid;grid-template-columns:252px minmax(0,1fr);min-height:100vh}
-.lateral{position:sticky;top:0;height:100vh;overflow:auto;padding:1.1rem .9rem;
-background:linear-gradient(180deg,rgba(10,22,45,.96),rgba(7,13,26,.98));
-border-right:1px solid var(--borde);display:flex;flex-direction:column;gap:1rem}
-.marca{display:flex;gap:.75rem;align-items:center;padding:.2rem .3rem}
-.marca img{height:52px;width:auto;filter:drop-shadow(0 4px 14px rgba(47,123,255,.45))}
-.marca h1{margin:0;font-size:1.12rem;letter-spacing:.09em;line-height:1.1}
-.marca p{margin:.2rem 0 0;color:var(--suave);font-size:.76rem}
-.sello{display:inline-block;margin-top:.35rem;padding:.08rem .5rem;border-radius:999px;
-border:1px solid #6b4a08;background:#2a1c05;color:#ffcf6b;font-size:.7rem;font-weight:700}
-nav.menu{display:flex;flex-direction:column;gap:.25rem}
-nav.menu a{display:flex;align-items:center;gap:.65rem;padding:.58rem .7rem;border-radius:10px;
-color:var(--suave);font-weight:600;border:1px solid transparent}
-nav.menu a svg{width:19px;height:19px;flex:none}
-nav.menu a:hover{background:var(--panel2);color:var(--texto);text-decoration:none}
-nav.menu a.activo{background:linear-gradient(90deg,rgba(47,123,255,.28),rgba(0,194,168,.14));
-border-color:var(--borde2);color:#fff}
-nav.menu .conteo{margin-left:auto;background:#0d1730;border:1px solid var(--borde);
-border-radius:999px;padding:0 .45rem;font-size:.74rem;color:var(--suave)}
-.lateral .pie{margin-top:auto;color:var(--tenue);font-size:.78rem;padding:0 .3rem}
+:root{--fondo:#080d19;--fondo2:#0b1222;--panel:#0f172a;--panel2:#131d34;--panel3:#18243f;
+--borde:rgba(148,163,184,.12);--borde2:rgba(148,163,184,.2);--borde3:rgba(148,163,184,.3);
+--texto:#e5eaf3;--suave:#97a3ba;--tenue:#64748b;
+--azul:#3b82f6;--azul2:#60a5fa;--verde:#10b981;--verde2:#34d399;--cian:#22d3ee;
+--violeta:#8b5cf6;--rojo:#ef4444;--ambar:#f59e0b;
+--critica:#ef4444;--alta:#f97316;--media:#eab308;--baja:#3b82f6;--informativa:#94a3b8;
+--radio:14px;--sombra:0 1px 2px rgba(0,0,0,.35),0 10px 28px -12px rgba(2,6,23,.6);
+--fuente:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}html{scrollbar-color:#24324f transparent;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--fondo);color:var(--texto);font-family:var(--fuente);
+font-size:14.5px;line-height:1.5;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;
+background:radial-gradient(900px 480px at 100% -10%,rgba(59,130,246,.13),transparent 60%),
+radial-gradient(700px 420px at 0% 110%,rgba(16,185,129,.08),transparent 60%)}
+a{color:var(--azul2);text-decoration:none}a:hover{color:#93c5fd}
+h1,h2,h3,h4{letter-spacing:-.01em}h4{margin:.2rem 0 .6rem;font-size:.92rem;color:var(--suave);font-weight:600}
+::selection{background:rgba(59,130,246,.35)}
+:focus-visible{outline:2px solid var(--azul2);outline-offset:2px}
+.disposicion{display:grid;grid-template-columns:260px minmax(0,1fr);min-height:100vh}
+/* ---- barra lateral ---- */
+.lateral{position:sticky;top:0;height:100vh;overflow-y:auto;padding:1.15rem .85rem 1rem;
+background:linear-gradient(180deg,#0b1324,#080e1b);border-right:1px solid var(--borde);
+display:flex;flex-direction:column;gap:1.1rem;z-index:40}
+.marca{display:flex;gap:.7rem;align-items:center;padding:.15rem .45rem .2rem}
+.marca img{height:38px;width:auto;filter:drop-shadow(0 4px 12px rgba(59,130,246,.4))}
+.marca h1{margin:0;font-size:.98rem;letter-spacing:.12em;font-weight:800;line-height:1.1}
+.marca p{margin:.15rem 0 0;color:var(--tenue);font-size:.72rem;line-height:1.3}
+.sello{display:flex;align-items:center;gap:.45rem;margin:0 .35rem;padding:.45rem .65rem;
+border-radius:10px;border:1px solid rgba(245,158,11,.25);background:rgba(245,158,11,.07);
+color:#fcd34d;font-size:.74rem;font-weight:650}
+.sello::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ambar);flex:none}
+nav.menu{display:flex;flex-direction:column;gap:.15rem}
+nav.menu .seccion{color:var(--tenue);font-size:.68rem;font-weight:700;text-transform:uppercase;
+letter-spacing:.11em;padding:.85rem .7rem .35rem}
+nav.menu .seccion:first-child{padding-top:.1rem}
+nav.menu a{position:relative;display:flex;align-items:center;gap:.7rem;padding:.52rem .7rem;
+border-radius:9px;color:var(--suave);font-weight:550;font-size:.9rem;transition:background .15s,color .15s}
+nav.menu a svg{width:18px;height:18px;flex:none;opacity:.85}
+nav.menu a:hover{background:rgba(148,163,184,.07);color:var(--texto)}
+nav.menu a.activo{background:linear-gradient(90deg,rgba(59,130,246,.18),rgba(59,130,246,.04));color:#fff}
+nav.menu a.activo svg{color:var(--azul2);opacity:1}
+nav.menu a.activo::before{content:"";position:absolute;left:-.85rem;top:.45rem;bottom:.45rem;
+width:3px;border-radius:0 3px 3px 0;background:linear-gradient(180deg,var(--azul),var(--verde))}
+nav.menu .conteo{margin-left:auto;background:rgba(148,163,184,.1);border-radius:999px;
+padding:0 .5rem;font-size:.72rem;color:var(--suave);font-variant-numeric:tabular-nums}
+nav.menu a.activo .conteo{background:rgba(59,130,246,.25);color:#dbeafe}
+.lateral .pie{margin-top:auto;color:var(--tenue);font-size:.74rem;padding:.8rem .5rem 0;
+border-top:1px solid var(--borde);line-height:1.45}
+.lateral .pie strong{color:var(--suave);font-weight:600}
+.cubierta{display:none}
+#menu-movil{position:absolute;opacity:0;pointer-events:none}
+/* ---- barra superior ---- */
 .principal{min-width:0;display:flex;flex-direction:column}
-.barra-superior{position:sticky;top:0;z-index:5;display:flex;gap:1rem;align-items:center;
-flex-wrap:wrap;padding:.8rem 1.4rem;background:rgba(7,13,26,.86);
-backdrop-filter:blur(10px);border-bottom:1px solid var(--borde)}
-.barra-superior h2{margin:0;font-size:1.28rem}
-.barra-superior .sub{color:var(--suave);font-size:.84rem}
-.buscador{display:flex;gap:.45rem;margin-left:auto;flex:1;max-width:460px}
-.buscador input{margin:0}
-.estado-pill{display:inline-flex;align-items:center;gap:.4rem;border:1px solid var(--borde);
-background:var(--panel);border-radius:999px;padding:.32rem .7rem;font-size:.8rem;color:var(--suave)}
-.punto{width:8px;height:8px;border-radius:50%;background:var(--verde);box-shadow:0 0 8px var(--verde)}
-.punto.malo{background:var(--rojo);box-shadow:0 0 8px var(--rojo)}
-.idiomas a{margin-left:.55rem;font-weight:600}
-main{padding:1.3rem 1.4rem 2rem;max-width:1440px;width:100%;margin:auto}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:1rem;margin:0 0 1rem}
-.kpi{background:linear-gradient(160deg,var(--panel2),var(--panel));border:1px solid var(--borde);
-border-radius:16px;padding:1rem 1.1rem;box-shadow:var(--sombra)}
-.kpi .etiqueta{color:var(--suave);font-size:.8rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
-.kpi .numero{font-size:2.15rem;font-weight:850;line-height:1.15;margin:.25rem 0}
-.kpi .detalle{color:var(--suave);font-size:.86rem}
-.rejilla{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1rem}
-.rejilla.ancha{grid-template-columns:repeat(auto-fit,minmax(430px,1fr))}
-.tarjeta{background:linear-gradient(170deg,rgba(18,33,62,.72),rgba(14,25,48,.96));
-border:1px solid var(--borde);border-radius:16px;padding:1.05rem 1.15rem;
-margin:0 0 1rem;box-shadow:var(--sombra)}
-.tarjeta h3,.tarjeta h2{margin:.05rem 0 .8rem;font-size:1.05rem}
-.tarjeta .cab{display:flex;align-items:center;gap:.7rem}.tarjeta .cab a{margin-left:auto;font-size:.86rem}
-.suave{color:var(--suave)}.tenue{color:var(--tenue)}.numero{font-size:2rem;font-weight:850}
-.tabla-envoltura{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:.92rem}
-th,td{text-align:left;padding:.5rem .55rem;border-bottom:1px solid rgba(30,50,96,.75);vertical-align:top}
-th{color:var(--suave);font-size:.76rem;text-transform:uppercase;letter-spacing:.05em}
-tr:hover td{background:rgba(47,123,255,.05)}
-.insignia{display:inline-block;padding:.1rem .55rem;border-radius:999px;font-size:.76rem;
-font-weight:800;color:#0a1120;background:var(--suave);white-space:nowrap}
-.sev-critica{background:var(--critica);color:#fff}.sev-alta{background:var(--alta)}
-.sev-media{background:var(--media)}.sev-baja{background:var(--baja);color:#fff}
-.sev-informativa{background:var(--informativa)}
-.chip{display:inline-block;border:1px solid var(--borde2);background:#0d1730;color:var(--suave);
-border-radius:999px;padding:.12rem .6rem;margin:.12rem .2rem .12rem 0;font-size:.8rem}
-button,.boton{background:linear-gradient(120deg,#2f7bff,#1c5fe0);color:#fff;border:0;border-radius:9px;
-padding:.56rem 1rem;font-weight:750;cursor:pointer;display:inline-block;text-decoration:none}
-button:hover,.boton:hover{filter:brightness(1.12);text-decoration:none}
-button.peligro{background:linear-gradient(120deg,#ff4d4d,#c81e2b)}
-button.secundario{background:var(--panel2);border:1px solid var(--borde2);color:var(--texto)}
-input,select,textarea{background:#0a152c;color:var(--texto);border:1px solid var(--borde2);
-border-radius:9px;padding:.56rem;width:100%;margin:.3rem 0 .7rem}
-input:focus,select:focus,textarea:focus{outline:2px solid rgba(47,123,255,.55);border-color:var(--azul)}
-textarea{min-height:150px;font-family:ui-monospace,Consolas,monospace;font-size:.85rem}
-label{font-weight:650;font-size:.9rem}.fila-form{display:flex;gap:.7rem;flex-wrap:wrap;align-items:end}
-.fila-form>div{flex:1;min-width:140px}
-.aviso{background:#2a1c05;border:1px solid #6b4a08;color:#ffe1a1;border-radius:12px;
-padding:.72rem 1rem;margin:0 0 1rem}
-.error{background:#2c0d12;border:1px solid var(--rojo);border-radius:12px;padding:.72rem 1rem;margin:0 0 1rem}
-.ok{background:#0c2a1a;border:1px solid var(--verde);border-radius:12px;padding:.72rem 1rem;margin:0 0 1rem}
-.barra{background:#0a152c;border:1px solid rgba(30,50,96,.7);border-radius:999px;height:13px;overflow:hidden}
-.barra>i{display:block;height:100%;background:linear-gradient(90deg,var(--azul),var(--cian),var(--verde))}
-.barra.gasto>i{background:linear-gradient(90deg,var(--cian),var(--ambar))}
-details{border:1px solid var(--borde);border-radius:12px;padding:.65rem .85rem;margin:.5rem 0;background:rgba(10,21,44,.72)}
-summary{cursor:pointer;font-weight:700}summary:hover{color:#fff}
-code{background:#0a152c;padding:.1rem .35rem;border-radius:6px;word-break:break-all}
-pre{white-space:pre-wrap;word-break:break-word;background:#081126;border:1px solid rgba(30,50,96,.65);
-border-radius:10px;padding:.75rem;overflow-x:auto}
-.feed{list-style:none;margin:0;padding:0}.feed li{display:flex;gap:.7rem;padding:.55rem 0;
-border-bottom:1px solid rgba(30,50,96,.6)}.feed li:last-child{border-bottom:0}
-.feed .cuando{color:var(--tenue);font-size:.78rem;white-space:nowrap;padding-top:.15rem}
-.feed .tipo{font-weight:800;color:#9fc2ff}
-.tarjetas-encargo{display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:1rem}
-.encargo-card{background:linear-gradient(165deg,var(--panel2),var(--panel));border:1px solid var(--borde);
-border-radius:16px;padding:1rem;box-shadow:var(--sombra)}
-.encargo-card h3{margin:.1rem 0 .4rem}.encargo-card .meta{color:var(--suave);font-size:.88rem}
-.grafico{width:100%;height:auto;display:block}
-.grafico text{fill:var(--suave);font-size:12px}
-.grafico .valor{fill:var(--texto);font-weight:800}
-.grafo-svg{width:100%;height:auto;background:rgba(8,17,38,.65);border:1px solid rgba(30,50,96,.7);border-radius:14px}
-.grafo-svg text{fill:var(--texto);font-size:11px}
-.grafo-svg .tipo-nodo{fill:var(--suave);font-size:11px;font-weight:800;text-transform:uppercase}
-footer{color:var(--tenue);text-align:center;padding:1.2rem;font-size:.86rem}
-.acceso-envoltura{min-height:100vh;display:grid;place-items:center;padding:1rem}
-.acceso{width:min(460px,100%);background:linear-gradient(165deg,var(--panel2),var(--panel));
-border:1px solid var(--borde2);border-radius:20px;padding:1.6rem;box-shadow:var(--sombra);text-align:left}
-.acceso img{height:76px}.acceso h1{letter-spacing:.08em;margin:.5rem 0 .2rem}
-@media(max-width:980px){.disposicion{grid-template-columns:1fr}
-.lateral{position:static;height:auto;border-right:0;border-bottom:1px solid var(--borde)}
-nav.menu{flex-direction:row;flex-wrap:wrap}nav.menu a{padding:.45rem .6rem}
-nav.menu .conteo{display:none}.lateral .pie{display:none}
-.barra-superior{top:0}.buscador{max-width:none;order:3;flex-basis:100%}
-main{padding:1rem}.rejilla.ancha{grid-template-columns:1fr}}
-@media(max-width:560px){.kpi .numero{font-size:1.7rem}table{font-size:.84rem}
-.marca img{height:42px}.barra-superior{padding:.7rem 1rem}}
+.barra-superior{position:sticky;top:0;z-index:20;display:flex;gap:.9rem;align-items:center;
+padding:.85rem 1.75rem;background:rgba(8,13,25,.78);backdrop-filter:blur(14px) saturate(140%);
+-webkit-backdrop-filter:blur(14px) saturate(140%);border-bottom:1px solid var(--borde)}
+.titulo-pagina{min-width:0}
+.titulo-pagina h2{margin:0;font-size:1.2rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.barra-superior .sub{color:var(--tenue);font-size:.78rem}
+.boton-menu{display:none;width:38px;height:38px;border-radius:10px;border:1px solid var(--borde2);
+align-items:center;justify-content:center;color:var(--suave);cursor:pointer;flex:none}
+.boton-menu svg{width:20px;height:20px}
+.buscador{position:relative;display:flex;margin-left:auto;flex:1;max-width:420px}
+.buscador svg{position:absolute;left:.75rem;top:50%;width:16px;height:16px;transform:translateY(-50%);color:var(--tenue);pointer-events:none}
+.buscador input{margin:0;padding-left:2.2rem;border-radius:10px;background:rgba(15,23,42,.8)}
+.buscador button{position:absolute;opacity:0;width:1px;height:1px;padding:0;pointer-events:none}
+.estado-pill{display:inline-flex;align-items:center;gap:.45rem;border:1px solid var(--borde2);
+background:rgba(15,23,42,.8);border-radius:999px;padding:.34rem .75rem;font-size:.78rem;color:var(--suave);white-space:nowrap}
+.punto{width:8px;height:8px;border-radius:50%;background:var(--verde);box-shadow:0 0 0 3px rgba(16,185,129,.18);flex:none}
+.punto.malo{background:var(--rojo);box-shadow:0 0 0 3px rgba(239,68,68,.2)}
+.idiomas{display:flex;border:1px solid var(--borde2);border-radius:9px;overflow:hidden;flex:none}
+.idiomas a{padding:.3rem .55rem;font-size:.74rem;font-weight:700;color:var(--suave)}
+.idiomas a.activo{background:rgba(59,130,246,.2);color:#fff}
+.avatar{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none;
+background:linear-gradient(135deg,var(--azul),var(--verde));color:#fff;font-weight:800;font-size:.78rem}
+main{padding:1.6rem 1.75rem 2.4rem;max-width:1520px;width:100%;margin:0 auto}
+footer{color:var(--tenue);text-align:center;padding:1.4rem;font-size:.78rem;border-top:1px solid var(--borde)}
+/* ---- KPI ---- */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:1.1rem;margin:0 0 1.25rem}
+.kpi{position:relative;overflow:hidden;background:var(--panel);border:1px solid var(--borde);
+border-radius:var(--radio);padding:1.05rem 1.15rem 1rem;box-shadow:var(--sombra);
+transition:border-color .2s,transform .2s}
+.kpi:hover{border-color:var(--borde3);transform:translateY(-1px)}
+.kpi::after{content:"";position:absolute;inset:0 0 auto 0;height:2px;background:var(--acento,var(--azul));opacity:.75}
+.kpi.verde{--acento:var(--verde)}.kpi.violeta{--acento:var(--violeta)}.kpi.ambar{--acento:var(--ambar)}
+.kpi.cian{--acento:var(--cian)}.kpi.rojo{--acento:var(--rojo)}
+.kpi-cab{display:flex;align-items:center;gap:.6rem}
+.kpi-icono{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;flex:none;
+color:var(--acento,var(--azul));background:color-mix(in srgb,var(--acento,var(--azul)) 14%,transparent)}
+.kpi-icono svg{width:17px;height:17px}
+.kpi .etiqueta{color:var(--suave);font-size:.76rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+.kpi .numero{font-size:1.85rem;font-weight:750;line-height:1.1;margin:.7rem 0 .35rem;
+font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.kpi-pie{display:flex;align-items:flex-end;justify-content:space-between;gap:.6rem}
+.kpi .detalle{color:var(--suave);font-size:.8rem;min-width:0}
+.kpi .chips{display:flex;flex-wrap:wrap;gap:.25rem;margin:.1rem 0 .45rem}
+.sparkline{width:96px;height:34px;flex:none;display:block}
+/* ---- tarjetas ---- */
+.rejilla{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.1rem}
+.rejilla.ancha{grid-template-columns:repeat(auto-fit,minmax(440px,1fr))}
+.rejilla.dos-uno{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.rejilla.uno-dos{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+.tarjeta{background:var(--panel);border:1px solid var(--borde);border-radius:var(--radio);
+padding:1.15rem 1.25rem;margin:0 0 1.1rem;box-shadow:var(--sombra);min-width:0}
+.rejilla>.tarjeta,.rejilla>div>.tarjeta{margin-bottom:0}
+.rejilla{margin-bottom:1.1rem}
+.tarjeta h3,.tarjeta h2{margin:0 0 .95rem;font-size:.98rem;font-weight:650}
+.tarjeta .cab{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin-bottom:.95rem}
+.tarjeta .cab h3{margin:0}.tarjeta .cab>a,.tarjeta .cab .derecha{margin-left:auto;font-size:.82rem}
+.suave{color:var(--suave)}.tenue{color:var(--tenue)}
+.numero{font-size:1.85rem;font-weight:750;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+/* ---- tablas ---- */
+.tabla-envoltura{overflow-x:auto;margin:0 -.2rem}
+table{width:100%;border-collapse:collapse;font-size:.875rem}
+th,td{text-align:left;padding:.62rem .7rem;border-bottom:1px solid var(--borde);vertical-align:middle}
+th{color:var(--tenue);font-size:.7rem;font-weight:650;text-transform:uppercase;letter-spacing:.07em;
+background:rgba(148,163,184,.035)}
+tr:last-child td{border-bottom:0}
+tbody tr:hover td,table tr:hover td{background:rgba(59,130,246,.04)}
+td code{font-size:.8rem}
+.tabla-kv td:first-child{color:var(--suave);width:34%}
+.tabla-kv .insignia{white-space:normal}.tabla-kv td{word-break:break-word}
+/* ---- insignias ---- */
+.insignia{display:inline-flex;align-items:center;gap:.35rem;padding:.12rem .55rem;border-radius:999px;
+font-size:.72rem;font-weight:650;white-space:nowrap;border:1px solid;line-height:1.5;
+color:var(--c,#94a3b8);background:color-mix(in srgb,var(--c,#94a3b8) 13%,transparent);
+border-color:color-mix(in srgb,var(--c,#94a3b8) 32%,transparent)}
+.insignia::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.sev-critica{--c:var(--critica)}.sev-alta{--c:var(--alta)}.sev-media{--c:var(--media)}
+.sev-baja{--c:var(--baja)}.sev-informativa,.sev-info{--c:var(--informativa)}
+.est-ok{--c:var(--verde)}.est-curso{--c:var(--azul2)}.est-mal{--c:var(--rojo)}.est-neutro{--c:#94a3b8}
+.chip{display:inline-flex;align-items:center;gap:.3rem;border:1px solid var(--borde2);background:rgba(148,163,184,.06);
+color:var(--suave);border-radius:999px;padding:.12rem .6rem;margin:.12rem .2rem .12rem 0;font-size:.76rem}
+/* ---- formularios ---- */
+button,.boton{background:var(--azul);color:#fff;border:1px solid rgba(255,255,255,.08);border-radius:9px;
+padding:.55rem 1rem;font:inherit;font-weight:600;font-size:.86rem;cursor:pointer;display:inline-flex;
+align-items:center;gap:.4rem;text-decoration:none;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:filter .15s,background .15s}
+button:hover,.boton:hover{filter:brightness(1.1);color:#fff}
+button.peligro{background:var(--rojo)}
+button.secundario,.boton.secundario{background:var(--panel3);border-color:var(--borde2);color:var(--texto)}
+button.exito{background:var(--verde)}
+button svg,.boton svg{width:16px;height:16px;flex:none}
+button,.boton{white-space:nowrap}
+input,select,textarea{background:#0a1121;color:var(--texto);border:1px solid var(--borde2);
+border-radius:9px;padding:.55rem .7rem;width:100%;margin:.3rem 0 .75rem;font:inherit;font-size:.875rem}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--azul);box-shadow:0 0 0 3px rgba(59,130,246,.2)}
+textarea{min-height:160px;font-family:var(--mono);font-size:.8rem}
+label{font-weight:600;font-size:.8rem;color:var(--suave)}
+.fila-form{display:flex;gap:.75rem;flex-wrap:wrap;align-items:end}
+.fila-form>div,.fila-form>form{flex:1;min-width:150px}
+.fila-acciones{display:flex;gap:.6rem;flex-wrap:wrap;align-items:end}
+.fila-acciones form{margin:0}
+/* ---- avisos ---- */
+.aviso,.error,.ok{display:flex;gap:.6rem;align-items:flex-start;border-radius:12px;padding:.75rem 1rem;margin:0 0 1.1rem;font-size:.86rem}
+.aviso{background:rgba(245,158,11,.07);border:1px solid rgba(245,158,11,.22);color:#fde68a}
+.error{background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.35);color:#fecaca}
+.ok{background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.35);color:#a7f3d0}
+/* ---- barras de progreso ---- */
+.barra{background:rgba(148,163,184,.1);border-radius:999px;height:7px;overflow:hidden;margin:.3rem 0}
+.barra>i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--azul),var(--verde))}
+.barra.gasto>i{background:linear-gradient(90deg,var(--verde),var(--ambar))}
+/* ---- detalle plegable ---- */
+details{border:1px solid var(--borde);border-radius:12px;padding:.7rem .95rem;margin:.55rem 0;background:rgba(10,17,33,.6)}
+details[open]{border-color:var(--borde2);background:rgba(10,17,33,.9)}
+summary{cursor:pointer;font-weight:600;font-size:.9rem;display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid var(--tenue);
+border-bottom:2px solid var(--tenue);transform:rotate(45deg);transition:transform .2s}
+details[open]>summary::after{transform:rotate(225deg)}
+summary .suave{font-weight:400;font-size:.8rem}
+details h4{color:var(--texto);margin-top:1rem}
+code{font-family:var(--mono);font-size:.82em;background:rgba(148,163,184,.1);padding:.1rem .38rem;border-radius:6px;word-break:break-all}
+pre{font-family:var(--mono);font-size:.8rem;white-space:pre-wrap;word-break:break-word;background:#070c18;
+border:1px solid var(--borde);border-radius:10px;padding:.8rem;overflow-x:auto}
+/* ---- feed de actividad ---- */
+.feed{list-style:none;margin:0;padding:0;position:relative}
+.feed li{position:relative;display:flex;gap:.8rem;padding:.6rem 0 .6rem 1.35rem;border-bottom:1px solid var(--borde);font-size:.86rem}
+.feed li::before{content:"";position:absolute;left:.2rem;top:1.02rem;width:8px;height:8px;border-radius:50%;
+background:var(--cian);box-shadow:0 0 0 3px rgba(34,211,238,.15)}
+.feed li.denegacion::before{background:var(--rojo);box-shadow:0 0 0 3px rgba(239,68,68,.15)}
+.feed li.hallazgo::before{background:var(--alta);box-shadow:0 0 0 3px rgba(249,115,22,.15)}
+.feed li.corrida::before,.feed li.accion::before{background:var(--verde);box-shadow:0 0 0 3px rgba(16,185,129,.15)}
+.feed li:last-child{border-bottom:0}
+.feed li.nuevo{animation:entrar .6s ease-out}
+@keyframes entrar{from{background:rgba(59,130,246,.15);opacity:0;transform:translateY(-4px)}to{opacity:1}}
+.feed .cuando{color:var(--tenue);font-size:.74rem;white-space:nowrap;padding-top:.1rem;font-variant-numeric:tabular-nums;order:2;margin-left:auto}
+.feed .tipo{font-weight:650;color:var(--azul2)}
+.feed-scroll{max-height:420px;overflow-y:auto;padding-right:.3rem}
+.vivo{display:inline-flex;align-items:center;gap:.4rem;font-size:.72rem;font-weight:700;color:var(--verde2);
+text-transform:uppercase;letter-spacing:.08em}
+.vivo i{width:7px;height:7px;border-radius:50%;background:var(--verde);animation:latido 1.8s infinite}
+.vivo.pausa{color:var(--tenue)}.vivo.pausa i{background:var(--tenue);animation:none}
+@keyframes latido{0%{box-shadow:0 0 0 0 rgba(16,185,129,.6)}70%{box-shadow:0 0 0 7px rgba(16,185,129,0)}100%{box-shadow:0 0 0 0 rgba(16,185,129,0)}}
+/* ---- encargos ---- */
+.tarjetas-encargo{display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:1.1rem;margin-bottom:1.1rem}
+.encargo-card{background:var(--panel);border:1px solid var(--borde);border-radius:var(--radio);
+padding:1.1rem 1.15rem;box-shadow:var(--sombra);display:flex;flex-direction:column;gap:.35rem;transition:border-color .2s}
+.encargo-card:hover{border-color:var(--borde3)}
+.encargo-card h3{margin:0 0 .2rem;font-size:1rem}.encargo-card h3 a{color:var(--texto)}
+.encargo-card .meta{color:var(--suave);font-size:.82rem;margin:.15rem 0}
+.encargo-card p{margin:.2rem 0}
+.encargo-card .pie-card{margin-top:auto;padding-top:.6rem}
+.metrica-fila{display:flex;justify-content:space-between;font-size:.8rem;color:var(--suave);margin-top:.35rem}
+.metrica-fila strong{color:var(--texto);font-weight:600;font-variant-numeric:tabular-nums}
+/* ---- gráficas ---- */
+.grafico{width:100%;height:auto;display:block;overflow:visible}
+.grafico text{fill:var(--suave);font-size:12px;font-family:var(--fuente)}
+.grafico .valor{fill:var(--texto);font-weight:700}
+.grafico .eje{stroke:rgba(148,163,184,.12)}
+.grafico .col:hover{filter:brightness(1.25)}
+.donut-envoltura{display:flex;align-items:center;gap:1.4rem;flex-wrap:wrap}
+.donut-envoltura .grafico{width:170px;flex:none}
+.donut-centro{fill:var(--texto)!important;font-size:26px!important;font-weight:750}
+.donut-sub{fill:var(--tenue)!important;font-size:9.5px!important;text-transform:uppercase;letter-spacing:.05em}
+.leyenda{list-style:none;margin:0;padding:0;display:grid;gap:.45rem;flex:1;min-width:150px}
+.leyenda li{display:flex;align-items:center;gap:.55rem;font-size:.84rem;color:var(--suave)}
+.leyenda li b{margin-left:auto;color:var(--texto);font-weight:650;font-variant-numeric:tabular-nums}
+.leyenda i{width:10px;height:10px;border-radius:3px;flex:none}
+.gauge-num{font-size:2.3rem;font-weight:800;letter-spacing:-.03em}
+.comparativa{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:1.2rem}
+.comparativa .bloque{background:rgba(148,163,184,.04);border:1px solid var(--borde);border-radius:12px;padding:1rem}
+/* ---- grafo / red ---- */
+.red{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:1rem}
+.red-lienzo{position:relative;min-width:0}
+.grafo-svg{width:100%;height:560px;display:block;cursor:grab;touch-action:none;user-select:none;
+background:radial-gradient(circle at 50% 50%,rgba(59,130,246,.07),transparent 65%),
+repeating-linear-gradient(0deg,transparent 0 31px,rgba(148,163,184,.04) 31px 32px),
+repeating-linear-gradient(90deg,transparent 0 31px,rgba(148,163,184,.04) 31px 32px),#070c18;
+border:1px solid var(--borde);border-radius:12px}
+.grafo-svg.arrastrando{cursor:grabbing}
+.grafo-svg text{fill:var(--suave);font-size:10.5px;font-family:var(--fuente);pointer-events:none}
+.grafo-svg .anillo{fill:none;stroke:rgba(148,163,184,.07);stroke-dasharray:3 5}
+.grafo-svg .arista{stroke:rgba(148,163,184,.32);stroke-width:1.3;fill:none;transition:opacity .2s,stroke .2s}
+.grafo-svg .arista.resaltada{stroke:var(--azul2);stroke-width:2;opacity:1}
+.grafo-svg .nodo{cursor:pointer;transition:opacity .2s}
+.grafo-svg .nodo circle.cuerpo{stroke:#0b1222;stroke-width:2.5;transition:r .15s}
+.grafo-svg .nodo:hover circle.cuerpo{stroke:#fff}
+.grafo-svg .nodo .halo{fill:none;stroke-width:2.5}
+.grafo-svg .nodo.seleccionado circle.cuerpo{stroke:#fff;stroke-width:3}
+.grafo-svg .nodo.seleccionado text,.grafo-svg .nodo:hover text{fill:var(--texto)}
+.grafo-svg.enfocado .nodo:not(.vecino):not(.seleccionado),.grafo-svg.enfocado .arista:not(.resaltada){opacity:.15}
+.grafo-svg .oculto{display:none}
+.controles-zoom{position:absolute;top:.7rem;right:.7rem;display:flex;flex-direction:column;gap:.3rem}
+.controles-zoom button{width:32px;height:32px;padding:0;justify-content:center;background:rgba(19,29,52,.92);
+border:1px solid var(--borde2);color:var(--texto)}
+.controles-zoom svg{width:15px;height:15px}
+.ayuda-grafo{position:absolute;left:.8rem;bottom:.6rem;font-size:.72rem;color:var(--tenue);pointer-events:none}
+.red-lado{display:flex;flex-direction:column;gap:.9rem;min-width:0}
+.panel-lado{background:rgba(148,163,184,.04);border:1px solid var(--borde);border-radius:12px;padding:.85rem .95rem}
+.panel-lado h4{margin:0 0 .6rem;color:var(--texto);font-size:.82rem;text-transform:uppercase;letter-spacing:.07em}
+.filtros{display:flex;flex-direction:column;gap:.3rem}
+.filtros label{display:flex;align-items:center;gap:.5rem;font-weight:500;font-size:.84rem;color:var(--suave);cursor:pointer}
+.filtros input{width:auto;margin:0;accent-color:var(--azul)}
+.filtros .muestra{width:11px;height:11px;border-radius:50%;flex:none}
+.filtros .cuenta{margin-left:auto;color:var(--tenue);font-variant-numeric:tabular-nums;font-size:.76rem}
+.detalle-nodo{font-size:.84rem;min-height:120px}
+.detalle-nodo dl{display:grid;grid-template-columns:auto 1fr;gap:.3rem .7rem;margin:.5rem 0}
+.detalle-nodo dt{color:var(--tenue)}.detalle-nodo dd{margin:0;word-break:break-word}
+.detalle-nodo ul{margin:.3rem 0 0;padding-left:1.1rem;color:var(--suave)}
+.detalle-nodo .titulo-nodo{font-weight:650;font-size:.92rem;margin:.35rem 0;word-break:break-word}
+/* ---- acceso ---- */
+.acceso-envoltura{min-height:100vh;display:grid;place-items:center;padding:1.2rem}
+.acceso{width:min(440px,100%);background:var(--panel);border:1px solid var(--borde2);border-radius:18px;
+padding:2rem;box-shadow:0 30px 60px -20px rgba(2,6,23,.8)}
+.acceso img{height:56px}.acceso h1{letter-spacing:.12em;margin:.8rem 0 .2rem;font-size:1.3rem}
+.acceso h2{font-size:1.05rem;margin:1.4rem 0 .4rem}
+.acceso button{width:100%;justify-content:center;padding:.7rem}
+/* ---- responsive ---- */
+@media(max-width:1200px){.red{grid-template-columns:1fr}.red-lado{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.rejilla.dos-uno,.rejilla.uno-dos{grid-template-columns:1fr}}
+@media(max-width:1024px){.disposicion{grid-template-columns:1fr}
+.lateral{position:fixed;left:0;top:0;bottom:0;width:272px;transform:translateX(-102%);
+transition:transform .25s ease;box-shadow:20px 0 40px rgba(0,0,0,.5)}
+#menu-movil:checked~.disposicion .lateral{transform:none}
+#menu-movil:checked~.disposicion .cubierta{display:block;position:fixed;inset:0;background:rgba(2,6,23,.6);z-index:30}
+.boton-menu{display:inline-flex}
+.barra-superior{flex-wrap:wrap;padding:.75rem 1rem}
+.buscador{order:5;flex-basis:100%;max-width:none}
+main{padding:1.1rem 1rem 2rem}.rejilla.ancha{grid-template-columns:1fr}}
+@media(max-width:640px){.kpi .numero{font-size:1.55rem}table{font-size:.82rem}
+.estado-pill .texto,.avatar{display:none}.grafo-svg{height:420px}
+.rejilla{grid-template-columns:1fr}.donut-envoltura{justify-content:center}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 """
 
 
@@ -797,54 +1013,77 @@ def _icono(nombre: str) -> str:
             f'{_ICONOS.get(nombre, "")}</svg>')
 
 
+def _json_en_html(datos: object) -> str:
+    """JSON seguro dentro de <script type="application/json">."""
+    return (json.dumps(datos, ensure_ascii=False, default=str)
+            .replace("&", "\\u0026").replace("<", "\\u003c")
+            .replace(">", "\\u003e"))
+
+
 def _pagina(app: AplicacionWeb, lang: str, titulo: str, cuerpo: str,
-            activa: str = "/", subtitulo: str = "") -> bytes:
+            activa: str = "/", subtitulo: str = "",
+            scripts: str = "") -> bytes:
     t = _TEXTOS[lang]
     encargos = app.estado.listar_encargos()
     total_hallazgos = sum(
         len(app.estado.listar_hallazgos(e.id)) for e in encargos)
     conteos = {"/encargos": len(encargos), "/hallazgos": total_hallazgos}
-    nav = "".join(
-        f'<a href="{ruta}" class="{"activo" if ruta == activa else ""}">'
-        f'{_icono(clave)}<span>{_esc(t[clave])}</span>'
-        + (f'<span class="conteo">{conteos[ruta]}</span>'
-           if ruta in conteos else "")
-        + "</a>"
-        for ruta, clave in _NAV)
+    nav = []
+    for seccion, items in _NAV_SECCIONES:
+        nav.append(f'<div class="seccion">{_esc(t[seccion])}</div>')
+        for ruta, clave in items:
+            nav.append(
+                f'<a href="{ruta}" class="{"activo" if ruta == activa else ""}"'
+                + (' aria-current="page"' if ruta == activa else "")
+                + f'>{_icono(clave)}<span>{_esc(t[clave])}</span>'
+                + (f'<span class="conteo">{conteos[ruta]}</span>'
+                   if ruta in conteos else "")
+                + "</a>")
     sistema = app.estado_sistema()
     evidencia_ok = sistema["evidencia"]["ok"]
     punto = "punto" if evidencia_ok is not False else "punto malo"
+    idiomas = "".join(
+        f'<a href="{_esc(activa)}?lang={codigo}"'
+        f' class="{"activo" if codigo == lang else ""}"'
+        f' hreflang="{codigo}">{nombre}</a>'
+        for codigo, nombre in (("es", "ES"), ("en", "EN")))
     documento = f"""<!DOCTYPE html>
 <html lang="{lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
 <title>{_esc(titulo)} · Optimus Prime</title>
 <link rel="icon" href="/assets/logo.svg">
 <style>{_CSS}</style></head><body>
+<input type="checkbox" id="menu-movil" aria-hidden="true" tabindex="-1">
 <div class="disposicion">
+<label class="cubierta" for="menu-movil"></label>
 <aside class="lateral">
 <div class="marca"><img src="/assets/logo.svg" alt="Optimus Prime">
-<div><h1>OPTIMUS<br>PRIME</h1><p>{_esc(t['lema'])}</p>
-<span class="sello">{_esc(t['solo_autorizado'])}</span></div></div>
-<nav class="menu">{nav}</nav>
-<div class="pie">v{_esc(__version__)} · {_esc(t['actualizado'])}<br>
-{_esc(t['advertencia'])}</div>
+<div><h1>OPTIMUS PRIME</h1><p>{_esc(t['lema'])}</p></div></div>
+<div class="sello">{_esc(t['solo_autorizado'])}</div>
+<nav class="menu" aria-label="{_esc(t['menu'])}">{''.join(nav)}</nav>
+<div class="pie"><strong>v{_esc(__version__)}</strong> ·
+{_esc(sistema['escucha'])}<br>{_esc(t['advertencia'])}</div>
 </aside>
 <div class="principal">
 <header class="barra-superior">
-<div><h2>{_esc(titulo)}</h2>
+<label class="boton-menu" for="menu-movil" title="{_esc(t['menu'])}">{_icono('menu')}</label>
+<div class="titulo-pagina"><h2>{_esc(titulo)}</h2>
 <div class="sub">{_esc(subtitulo or t['actualizado'])}</div></div>
-<form class="buscador" method="get" action="/hallazgos">
+<form class="buscador" method="get" action="/hallazgos" role="search">
+{_icono('buscar')}
 <input name="q" type="search" placeholder="{_esc(t['buscar'])}"
  aria-label="{_esc(t['buscar'])}">
 <button type="submit">{_esc(t['buscar_btn'])}</button></form>
-<span class="estado-pill"><span class="{punto}"></span>
-{_esc(t['estado_sistema'])}</span>
-<nav class="idiomas"><a href="{_esc(activa)}?lang=es">Español</a>
-<a href="{_esc(activa)}?lang=en">English</a></nav>
+<a class="estado-pill" href="/evidencia"><span class="{punto}"></span>
+<span class="texto">{_esc(t['estado_sistema'])}</span></a>
+<nav class="idiomas" aria-label="{_esc(t['idioma'])}">{idiomas}</nav>
+<span class="avatar" aria-hidden="true">OP</span>
 </header>
 <main>{cuerpo}</main>
-<footer>{_esc(t['advertencia'])}</footer>
+<footer>Optimus Prime v{_esc(__version__)} · {_esc(t['advertencia'])}</footer>
 </div></div>
+{scripts}
 </body></html>"""
     return documento.encode("utf-8")
 
@@ -854,26 +1093,30 @@ def _login(app: AplicacionWeb, lang: str, error: str = "") -> bytes:
     documento = f"""<!DOCTYPE html>
 <html lang="{lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
 <title>{_esc(t['acceso'])} · Optimus Prime</title>
 <link rel="icon" href="/assets/logo.svg">
 <style>{_CSS}</style></head><body>
 <div class="acceso-envoltura"><section class="acceso">
 <img src="/assets/logo.svg" alt="Optimus Prime">
 <h1>OPTIMUS PRIME</h1>
-<p class="suave">{_esc(t['lema'])} · {_esc(t['solo_autorizado'])}</p>
+<p class="suave">{_esc(t['lema'])}</p>
+<div class="sello" style="margin:0">{_esc(t['solo_autorizado'])}</div>
 <h2>{_esc(t['acceso'])}</h2>
 {f'<div class="error">{_esc(error)}</div>' if error else ''}
 <p class="suave">{_esc(t['token_ayuda'])}</p>
 <form method="post" action="/login">
 <label for="token">Token</label>
 <input id="token" name="token" type="password"
- autocomplete="current-password" required>
+ autocomplete="current-password" required autofocus>
 <button type="submit">{_esc(t['entrar'])}</button>
 </form>
-<p class="tenue">{_esc(t['advertencia'])}</p>
+<p class="tenue" style="font-size:.78rem">{_esc(t['advertencia'])}</p>
 </section></div></body></html>"""
     return documento.encode("utf-8")
 
+
+# ------------------------------------------------------- gráficas SVG propias
 
 def _barra(indice: float | None, clase: str = "") -> str:
     ancho = 0 if indice is None else max(0.0, min(100.0, indice))
@@ -881,31 +1124,175 @@ def _barra(indice: float | None, clase: str = "") -> str:
             f'<i style="width:{ancho:.1f}%"></i></div>')
 
 
+def _sparkline(valores: list, color: str = "#3b82f6") -> str:
+    """Mini tendencia SVG (línea + área), sin librerías."""
+    serie = [float(v or 0) for v in valores][-24:]
+    if not serie:
+        serie = [0.0]
+    if len(serie) == 1:
+        serie = serie * 2
+    ancho, alto, margen = 110, 34, 3
+    minimo, maximo = min(serie), max(serie)
+    rango = maximo - minimo
+    puntos = []
+    for i, valor in enumerate(serie):
+        x = i * ancho / (len(serie) - 1)
+        y = (alto / 2 if not rango else
+             alto - margen - (valor - minimo) / rango * (alto - 2 * margen))
+        puntos.append((x, y))
+    linea = " ".join(f"{x:.1f},{y:.1f}" for x, y in puntos)
+    area = (f"M0,{alto} L" + " L".join(f"{x:.1f},{y:.1f}" for x, y in puntos)
+            + f" L{ancho},{alto} Z")
+    ux, uy = puntos[-1]
+    return (f'<svg class="sparkline" viewBox="0 0 {ancho} {alto}" '
+            f'preserveAspectRatio="none" aria-hidden="true">'
+            f'<path d="{area}" fill="{_esc(color)}" fill-opacity=".12"/>'
+            f'<polyline points="{linea}" fill="none" stroke="{_esc(color)}" '
+            f'stroke-width="1.8" stroke-linejoin="round" '
+            f'stroke-linecap="round" vector-effect="non-scaling-stroke"/>'
+            f'<circle cx="{ux:.1f}" cy="{uy:.1f}" r="2.4" '
+            f'fill="{_esc(color)}"/></svg>')
+
+
 def _grafico_barras(datos: list[tuple[str, float, str]]) -> str:
-    """Gráfica de barras horizontales SVG propia, sin librerías."""
+    """Barras horizontales SVG propias, sin librerías."""
     if not datos or all(valor == 0 for _, valor, _ in datos):
         return '<p class="suave">—</p>'
     maximo = max(valor for _, valor, _ in datos) or 1
-    alto_fila = 30
-    alto = alto_fila * len(datos) + 8
+    alto_fila = 32
+    alto = alto_fila * len(datos) + 4
     filas = []
     for i, (etiqueta, valor, color) in enumerate(datos):
-        y = 6 + i * alto_fila
-        ancho = 300 * (valor / maximo)
+        y = 4 + i * alto_fila
+        ancho = 190 * (valor / maximo)
         filas.append(
-            f'<text x="0" y="{y + 15}">{_esc(etiqueta[:34])}</text>'
-            f'<rect x="185" y="{y + 3}" width="300" height="14" rx="7" '
-            f'fill="#0a152c"/>'
-            f'<rect x="185" y="{y + 3}" width="{ancho:.1f}" height="14" '
-            f'rx="7" fill="{_esc(color)}"/>'
-            f'<text class="valor" x="493" y="{y + 15}">{valor:g}</text>')
-    return (f'<svg class="grafico" viewBox="0 0 530 {alto}" '
+            f'<g><title>{_esc(etiqueta)}: {valor:g}</title>'
+            f'<text x="0" y="{y + 16}">{_esc(etiqueta[:20])}</text>'
+            f'<rect x="135" y="{y + 6}" width="190" height="11" rx="5.5" '
+            f'fill="rgba(148,163,184,.08)"/>'
+            f'<rect class="col" x="135" y="{y + 6}" width="{max(ancho, 3):.1f}" '
+            f'height="11" rx="5.5" fill="{_esc(color)}"/>'
+            f'<text class="valor" x="336" y="{y + 16}">{valor:g}</text></g>')
+    return (f'<svg class="grafico" viewBox="0 0 370 {alto}" '
             f'role="img">{"".join(filas)}</svg>')
 
+
+def _grafico_columnas(datos: list[tuple[str, float]],
+                      color: str = "#3b82f6") -> str:
+    """Columnas verticales SVG con rejilla, sin librerías."""
+    if not datos:
+        return '<p class="suave">—</p>'
+    ancho, alto, base, arriba, izquierda = 560, 190, 160, 12, 30
+    maximo = max(v for _, v in datos) or 1
+    paso = (ancho - izquierda) / len(datos)
+    ancho_col = paso * 0.58
+    id_grad = "gc" + "".join(c for c in color if c.isalnum())
+    piezas = [
+        f'<defs><linearGradient id="{id_grad}" x1="0" y1="0" x2="0" y2="1">'
+        f'<stop offset="0" stop-color="{_esc(color)}"/>'
+        f'<stop offset="1" stop-color="{_esc(color)}" stop-opacity=".35"/>'
+        f'</linearGradient></defs>']
+    for fraccion in (0, .5, 1):
+        y = base - (base - arriba) * fraccion
+        piezas.append(
+            f'<line class="eje" x1="{izquierda}" y1="{y:.1f}" x2="{ancho}" '
+            f'y2="{y:.1f}"/><text x="{izquierda - 6}" y="{y + 4:.1f}" '
+            f'text-anchor="end">{maximo * fraccion:g}</text>')
+    salto = max(1, round(len(datos) / 7))
+    for i, (etiqueta, valor) in enumerate(datos):
+        x = izquierda + i * paso + (paso - ancho_col) / 2
+        h = (base - arriba) * (valor / maximo)
+        piezas.append(
+            f'<g><title>{_esc(etiqueta)}: {valor:g}</title>'
+            f'<rect class="col" x="{x:.1f}" y="{base - max(h, 2):.1f}" '
+            f'width="{ancho_col:.1f}" height="{max(h, 2):.1f}" rx="4" '
+            f'fill="url(#{id_grad})"/></g>')
+        if i % salto == 0 or i == len(datos) - 1:
+            piezas.append(
+                f'<text x="{x + ancho_col / 2:.1f}" y="{base + 20}" '
+                f'text-anchor="middle">{_esc(etiqueta)}</text>')
+    return (f'<svg class="grafico" viewBox="0 0 {ancho} {alto}" '
+            f'role="img">{"".join(piezas)}</svg>')
+
+
+def _grafico_donut(datos: list[tuple[str, float, str]], centro: str,
+                   sub: str = "") -> str:
+    """Donut SVG con leyenda, sin librerías."""
+    total = sum(v for _, v, _ in datos)
+    radio = 52
+    circ = 2 * math.pi * radio
+    piezas = [f'<circle cx="70" cy="70" r="{radio}" fill="none" '
+              f'stroke="rgba(148,163,184,.1)" stroke-width="16"/>']
+    acumulado = 0.0
+    if total:
+        for etiqueta, valor, color in datos:
+            if not valor:
+                continue
+            largo = circ * valor / total
+            visible = max(largo - (2 if largo > 6 else 0), 0.5)
+            piezas.append(
+                f'<circle cx="70" cy="70" r="{radio}" fill="none" '
+                f'stroke="{_esc(color)}" stroke-width="16" '
+                f'stroke-dasharray="{visible:.2f} {circ - visible:.2f}" '
+                f'stroke-dashoffset="{-acumulado:.2f}" '
+                f'transform="rotate(-90 70 70)"><title>{_esc(etiqueta)}: '
+                f'{valor:g}</title></circle>')
+            acumulado += largo
+    piezas.append(
+        f'<text class="donut-centro" x="70" y="74" text-anchor="middle">'
+        f'{_esc(centro)}</text>'
+        f'<text class="donut-sub" x="70" y="92" text-anchor="middle">'
+        f'{_esc(sub)}</text>')
+    leyenda = "".join(
+        f'<li><i style="background:{_esc(color)}"></i>{_esc(etiqueta)}'
+        f'<b>{valor:g}</b><span class="tenue">'
+        f'{(100 * valor / total if total else 0):.0f}%</span></li>'
+        for etiqueta, valor, color in datos)
+    return (f'<div class="donut-envoltura"><svg class="grafico" '
+            f'viewBox="0 0 140 140" role="img">{"".join(piezas)}</svg>'
+            f'<ul class="leyenda">{leyenda}</ul></div>')
+
+
+def _medidor(valor: float | None, color: str = "#3b82f6") -> str:
+    """Anillo de 0 a 100 con el valor al centro."""
+    radio = 46
+    circ = 2 * math.pi * radio
+    fraccion = 0 if valor is None else max(0.0, min(100.0, valor)) / 100
+    texto = "—" if valor is None else f"{valor:.1f}"
+    return (f'<svg class="grafico" viewBox="0 0 120 120" role="img" '
+            f'style="width:120px;flex:none">'
+            f'<circle cx="60" cy="60" r="{radio}" fill="none" '
+            f'stroke="rgba(148,163,184,.1)" stroke-width="10"/>'
+            f'<circle cx="60" cy="60" r="{radio}" fill="none" '
+            f'stroke="{_esc(color)}" stroke-width="10" stroke-linecap="round" '
+            f'stroke-dasharray="{circ * fraccion:.2f} {circ:.2f}" '
+            f'transform="rotate(-90 60 60)"/>'
+            f'<text class="donut-centro" x="60" y="66" '
+            f'text-anchor="middle">{texto}</text>'
+            f'<text class="donut-sub" x="60" y="84" '
+            f'text-anchor="middle">/ 100</text></svg>')
+
+
+# ------------------------------------------------------------ componentes
 
 def _insignia_sev(severidad: str) -> str:
     return (f'<span class="insignia sev-{_esc(severidad)}">'
             f'{_esc(severidad)}</span>')
+
+
+def _insignia_estado(estado: str) -> str:
+    valor = (estado or "").lower()
+    if valor in ("completada", "completado", "confirmado", "ok",
+                 "terminado", "cerrado"):
+        clase = "est-ok"
+    elif valor in ("en_curso", "creado", "pendiente", "activo"):
+        clase = "est-curso"
+    elif valor in ("fallida", "fallido", "detenido", "denegada",
+                   "cancelada", "error"):
+        clase = "est-mal"
+    else:
+        clase = "est-neutro"
+    return f'<span class="insignia {clase}">{_esc(estado)}</span>'
 
 
 def _chips_severidad(conteo: dict) -> str:
@@ -919,30 +1306,98 @@ def _mensajes(mensaje: str, error: str) -> str:
             + (f'<div class="error">{_esc(error)}</div>' if error else ""))
 
 
+def _kpi(etiqueta: str, numero: str, detalle: str = "",
+         icono: str = "resumen", color: str = "",
+         spark: str = "", extra: str = "") -> str:
+    return (f'<div class="kpi {color}"><div class="kpi-cab">'
+            f'<span class="kpi-icono">{_icono(icono)}</span>'
+            f'<span class="etiqueta">{_esc(etiqueta)}</span></div>'
+            f'<div class="numero">{numero}</div>{extra}'
+            f'<div class="kpi-pie"><div class="detalle">{detalle}</div>'
+            f'{spark}</div></div>')
+
+
+_COLORES_SPARK = {"": "#3b82f6", "verde": "#10b981", "violeta": "#8b5cf6",
+                  "ambar": "#f59e0b", "cian": "#22d3ee", "rojo": "#ef4444"}
+_TIPOS_FEED = {"denegacion", "hallazgo", "corrida", "accion"}
+
+
+def _item_feed(dato: dict, largo: int = 180, completo: bool = False) -> str:
+    evento = dato["evento"]
+    clase = evento.tipo if evento.tipo in _TIPOS_FEED else ""
+    detalle = evento.detalle if completo else evento.detalle[:largo]
+    hash_html = (f'<br><code>{_esc(evento.hash_evidencia[:24])}…</code>'
+                 if completo and evento.hash_evidencia else "")
+    return (f'<li class="{clase}">'
+            f'<span class="cuando">{_esc(evento.creado[:16].replace("T", " "))}</span>'
+            f'<span><span class="tipo">{_esc(evento.tipo)}</span> · '
+            f'<a href="/encargo/{dato["encargo_id"]}">#{dato["encargo_id"]}'
+            f'{" " + _esc(dato["encargo_nombre"]) if completo else ""}</a> '
+            f'{"<br>" if completo else ""}{_esc(detalle)}{hash_html}</span></li>')
+
+
+def _feed_vivo(app: AplicacionWeb, lang: str, eventos: list[dict],
+               maximo: int = 14, completo: bool = False) -> str:
+    t = _TEXTOS[lang]
+    ultimo = max((d["evento"].id for d in eventos), default=0)
+    items = "".join(_item_feed(d, completo=completo) for d in eventos) or (
+        f'<li class="suave vacio">{_esc(t["sin_eventos"])}</li>')
+    return (f'<ul class="feed" id="feed-vivo" data-ultimo="{ultimo}" '
+            f'data-max="{maximo}" data-completo="{1 if completo else 0}" '
+            f'data-pausa="{_esc(t["pausado"])}" '
+            f'data-vivo="{_esc(t["en_vivo"])}">{items}</ul>')
+
+
+def _indicador_vivo(lang: str) -> str:
+    return (f'<span class="vivo derecha" id="vivo-ind"><i></i>'
+            f'<span>{_esc(_TEXTOS[lang]["en_vivo"])}</span></span>')
+
+
+def _actividad_por_dia(app: AplicacionWeb, dias: int = 14) -> list:
+    hoy = datetime.now(timezone.utc).date()
+    conteo = Counter(d["evento"].creado[:10]
+                     for d in app.eventos_todos(100000))
+    salida = []
+    for i in range(dias - 1, -1, -1):
+        dia = hoy - timedelta(days=i)
+        salida.append((dia.strftime("%d/%m"),
+                       conteo.get(dia.isoformat(), 0)))
+    return salida
+
+
 def _tarjeta_sistema(app: AplicacionWeb, lang: str) -> str:
     t = _TEXTOS[lang]
     sistema = app.estado_sistema()
     evidencia = sistema["evidencia"]
     if not evidencia["existe"]:
-        evidencia_html = _esc(t["evidencia_ausente"])
+        evidencia_html = (f'<span class="insignia est-neutro">'
+                          f'{_esc(t["evidencia_ausente"])}</span>')
     elif evidencia["ok"]:
         evidencia_html = (
-            f'✅ {_esc(t["evidencia_ok"])} '
-            f'({evidencia["registros"]} {_esc(t["registros"])})')
+            f'<span class="insignia est-ok">{_esc(t["evidencia_ok"])}</span> '
+            f'<span class="suave">{evidencia["registros"]} '
+            f'{_esc(t["registros"])}</span>')
     else:
         evidencia_html = (
-            f'⛔ {_esc(t["evidencia_mala"])}: '
-            f'{_esc("; ".join(evidencia["errores"]))}')
-    clave = t["presente"] if sistema["clave_presente"] else t["ausente"]
+            f'<span class="insignia est-mal">{_esc(t["evidencia_mala"])}'
+            f'</span> {_esc("; ".join(evidencia["errores"]))}')
+    clave = (f'<span class="insignia est-ok">{_esc(t["presente"])}</span>'
+             if sistema["clave_presente"] else
+             f'<span class="insignia est-neutro">{_esc(t["ausente"])}</span>')
+    modelos = "".join(
+        f'<span class="chip">{_esc(m["nivel"])}: {_esc(m["modelo"])}</span>'
+        for m in app.modelos())
     return f"""
-<section class="tarjeta"><h3>{_esc(t['estado_sistema'])}</h3>
-<table>
+<section class="tarjeta"><div class="cab"><h3>{_esc(t['estado_sistema'])}</h3>
+<a href="/ajustes">{_esc(t['ajustes'])}</a></div>
+<div class="tabla-envoltura"><table class="tabla-kv">
 <tr><td>{_esc(t['sandbox'])}</td><td><code>{_esc(sistema['sandbox'])}</code></td></tr>
 <tr><td>{_esc(t['egress'])}</td><td>{_esc(t['egress_nota'])}</td></tr>
-<tr><td>{_esc(t['clave_modelo'])}</td><td>{_esc(clave)}</td></tr>
+<tr><td>{_esc(t['clave_modelo'])}</td><td>{clave}</td></tr>
 <tr><td>{_esc(t['evidencia'])}</td><td>{evidencia_html}</td></tr>
 <tr><td>{_esc(t['escucha'])}</td><td><code>{_esc(sistema['escucha'])}</code></td></tr>
-</table></section>"""
+<tr><td>{_esc(t['modelos'])}</td><td>{modelos}</td></tr>
+</table></div></section>"""
 
 
 def _tarjeta_benchmark(app: AplicacionWeb, lang: str) -> str:
@@ -952,23 +1407,32 @@ def _tarjeta_benchmark(app: AplicacionWeb, lang: str) -> str:
     ultima = bench["ultima"]
     if ultima and ultima.get("indice") is not None:
         ultima_html = f"""
-<div class="numero">{ultima['indice']:.1f}</div>{_barra(ultima['indice'])}
-<p class="suave">{_esc(ultima['nombre'])} · {ultima['total']} hallazgos ·
-US${(ultima['costo_usd'] or 0):.4f}</p>"""
+<div class="donut-envoltura">{_medidor(ultima['indice'], '#10b981')}
+<div><div class="suave">{_esc(ultima['nombre'])}</div>
+<div class="metrica-fila"><span>{_esc(t['hallazgos'])}</span>
+<strong>{ultima['total']}</strong></div>
+<div class="metrica-fila"><span>{_esc(t['gastado'])}</span>
+<strong>US${(ultima['costo_usd'] or 0):.4f}</strong></div></div></div>"""
     else:
-        ultima_html = f'<p class="suave">{_esc(t["sin_datos"])}</p>'
+        ultima_html = (f'<div class="donut-envoltura">{_medidor(None)}'
+                       f'<p class="suave">{_esc(t["sin_datos"])}</p></div>')
     return f"""
 <section class="tarjeta"><div class="cab">
 <h3>{_esc(t['benchmark_honesto'])}</h3>
 <a href="/benchmark">{_esc(t['ver_todo'])}</a></div>
-<div class="rejilla">
-<div><h4>{_esc(t['linea_base'])}</h4>
-<div class="numero">{base['indice']:.1f}</div>{_barra(base['indice'])}
-<p class="suave">{_esc(base['nombre'])} · {base['hallazgos']} hallazgos ·
-~US${base['costo_usd']:.2f}</p></div>
-<div><h4>{_esc(t['ultima_corrida'])}</h4>{ultima_html}</div>
+<div class="comparativa">
+<div class="bloque"><h4>{_esc(t['linea_base'])}</h4>
+<div class="donut-envoltura">{_medidor(base['indice'], '#3b82f6')}
+<div><div class="suave">{_esc(base['nombre'])}</div>
+<div class="metrica-fila"><span>{_esc(t['hallazgos'])}</span>
+<strong>{base['hallazgos']}</strong></div>
+<div class="metrica-fila"><span>{_esc(t['gastado'])}</span>
+<strong>~US${base['costo_usd']:.2f}</strong></div></div></div></div>
+<div class="bloque"><h4>{_esc(t['ultima_corrida'])}</h4>{ultima_html}</div>
 </div></section>"""
 
+
+# ----------------------------------------------------------------- páginas
 
 def _resumen(app: AplicacionWeb, lang: str, mensaje: str = "",
              error: str = "") -> bytes:
@@ -980,31 +1444,38 @@ def _resumen(app: AplicacionWeb, lang: str, mensaje: str = "",
     costo = kpis["costo_por_hallazgo"]
     gasto_pct = (100 * kpis["gasto_usd"] / kpis["tope_usd"]
                  if kpis["tope_usd"] else None)
-    sev_html = _chips_severidad(kpis["por_severidad"]) or t["sin_datos"]
-    grafico_sev = _grafico_barras([
-        (s, kpis["por_severidad"][s], _COLORES_SEV[s])
-        for s in SEVERIDADES])
-    colores_clase = ["#2f7bff", "#00c2a8", "#7c5cff", "#ff7a1a",
-                     "#ffb020", "#ff3b30", "#38bdf8", "#a3e635"]
+    sev_html = _chips_severidad(kpis["por_severidad"]) or _esc(t["sin_datos"])
+    # Series para las sparklines (solo datos reales del estado).
+    actividad = _actividad_por_dia(app, 14)
+    por_encargo = []
+    for encargo in encargos:
+        uso = app.estado.uso_llm(encargo.id)
+        n_h = len(app.estado.listar_hallazgos(encargo.id))
+        por_encargo.append((uso["gastado_usd"], n_h))
+    acumulado_h = list(range(1, len(hallazgos) + 1))
+    gasto_acum, suma = [], 0.0
+    for gasto, _ in por_encargo:
+        suma += gasto
+        gasto_acum.append(suma)
+    costos = [g / n for g, n in por_encargo if n]
+    nodos_serie = [g["total_nodos"] for g in app.grafos()]
+    donut_sev = _grafico_donut(
+        [(s, kpis["por_severidad"][s], _COLORES_SEV[s]) for s in SEVERIDADES],
+        str(kpis["hallazgos_total"]), t["total"])
+    colores_clase = ["#3b82f6", "#10b981", "#8b5cf6", "#22d3ee",
+                     "#f59e0b", "#f97316", "#ec4899", "#84cc16"]
     grafico_clase = _grafico_barras([
         (clase, cantidad, colores_clase[i % len(colores_clase)])
         for i, (clase, cantidad) in enumerate(
             list(kpis["por_clase"].items())[:10])])
-    feed = "".join(
-        f'<li><span class="cuando">{_esc(d["evento"].creado[:16])}</span>'
-        f'<span><span class="tipo">{_esc(d["evento"].tipo)}</span> · '
-        f'<a href="/encargo/{d["encargo_id"]}">#{d["encargo_id"]}</a> '
-        f'{_esc(d["evento"].detalle[:180])}</span></li>'
-        for d in eventos) or (
-        f'<li class="suave">{_esc(t["sin_eventos"])}</li>')
     top = "".join(
         f'<tr><td>{_insignia_sev(d["hallazgo"].severidad)}</td>'
         f'<td><a href="/hallazgos?encargo={d["encargo_id"]}">'
         f'{_esc(d["hallazgo"].titulo[:110])}</a></td>'
-        f'<td>{_esc(d["clase"])}</td>'
-        f'<td>{_esc(d["defensa"]["prioridad"]["nivel"])}</td></tr>'
+        f'<td><span class="chip">{_esc(d["clase"])}</span></td>'
+        f'<td><strong>{_esc(d["defensa"]["prioridad"]["nivel"])}</strong></td></tr>'
         for d in hallazgos[:8]) or (
-        f'<tr><td class="suave">{_esc(t["sin_hallazgos"])}</td></tr>')
+        f'<tr><td class="suave" colspan="4">{_esc(t["sin_hallazgos"])}</td></tr>')
     recientes = []
     for encargo in encargos[-6:][::-1]:
         datos = app.resumen_encargo(encargo.id)
@@ -1012,57 +1483,65 @@ def _resumen(app: AplicacionWeb, lang: str, mensaje: str = "",
         recientes.append(
             f'<tr><td><a href="/encargo/{encargo.id}">#{encargo.id} '
             f'{_esc(encargo.nombre)}</a></td>'
-            f'<td>{_esc(encargo.estado)}</td><td>{total_h}</td>'
-            f'<td style="min-width:130px">'
+            f'<td>{_insignia_estado(encargo.estado)}</td><td>{total_h}</td>'
+            f'<td style="min-width:140px">'
             f'{_barra(100 * datos["progreso"])}'
-            f'<span class="suave">{datos["tareas_completadas"]}/'
+            f'<span class="tenue">{datos["tareas_completadas"]}/'
             f'{datos["tareas_total"]}</span></td>'
             f'<td>US${datos["gastado_usd"]:.4f}</td></tr>')
     recientes_html = "".join(recientes) or (
-        f'<tr><td class="suave">{_esc(t["sin_encargos"])}</td></tr>')
-    modelos_mini = " · ".join(
-        f'{_esc(m["nivel"])}: {_esc(m["modelo"])}'
-        for m in app.modelos())
+        f'<tr><td class="suave" colspan="5">{_esc(t["sin_encargos"])}</td></tr>')
+    tope_html = (f"{_esc(t['tope'])} US${kpis['tope_usd']:.2f}"
+                 + (f" · {kpis['sin_tope']} {_esc(t['sin_tope'])}"
+                    if kpis['sin_tope'] else ""))
+    kpis_html = "".join((
+        _kpi(t["kpi_encargos"], str(kpis["encargos_activos"]),
+             f'{kpis["encargos_total"]} {_esc(t["encargos"].lower())}',
+             "encargos", "", _sparkline([v for _, v in actividad],
+                                        _COLORES_SPARK[""])),
+        _kpi(t["kpi_hallazgos"], str(kpis["hallazgos_total"]), "",
+             "hallazgos", "rojo",
+             _sparkline(acumulado_h, _COLORES_SPARK["rojo"]),
+             f'<div class="chips">{sev_html}</div>'),
+        _kpi(t["kpi_nodos"], str(kpis["nodos"]),
+             f'<a href="/activos">{_esc(t["activos"])}</a>', "activos",
+             "violeta", _sparkline(nodos_serie, _COLORES_SPARK["violeta"])),
+        _kpi(t["kpi_gasto"], f"US${kpis['gasto_usd']:.4f}", tope_html,
+             "dinero", "verde",
+             _sparkline(gasto_acum, _COLORES_SPARK["verde"]),
+             _barra(gasto_pct, "gasto")),
+        _kpi(t["kpi_costo"],
+             f"US${costo:.4f}" if costo is not None else _esc(t["sin_datos"]),
+             _esc(t["tendencia"]), "rayo", "cian",
+             _sparkline(costos, _COLORES_SPARK["cian"])),
+    ))
     cuerpo = f"""
 {_mensajes(mensaje, error)}
 <div class="aviso">⚠️ {_esc(t['advertencia'])}</div>
-<div class="kpis">
-<div class="kpi"><div class="etiqueta">{_esc(t['kpi_encargos'])}</div>
-<div class="numero">{kpis['encargos_activos']}</div>
-<div class="detalle">{kpis['encargos_total']} {_esc(t['encargos'].lower())}</div></div>
-<div class="kpi"><div class="etiqueta">{_esc(t['kpi_hallazgos'])}</div>
-<div class="numero">{kpis['hallazgos_total']}</div>
-<div class="detalle">{sev_html}</div></div>
-<div class="kpi"><div class="etiqueta">{_esc(t['kpi_nodos'])}</div>
-<div class="numero">{kpis['nodos']}</div>
-<div class="detalle"><a href="/activos">{_esc(t['activos'])}</a></div></div>
-<div class="kpi"><div class="etiqueta">{_esc(t['kpi_gasto'])}</div>
-<div class="numero">US${kpis['gasto_usd']:.4f}</div>
-{_barra(gasto_pct, 'gasto')}
-<div class="detalle">{_esc(t['tope'])} US${kpis['tope_usd']:.2f}
-{f"· {kpis['sin_tope']} {_esc(t['sin_tope'])}" if kpis['sin_tope'] else ''}</div></div>
-<div class="kpi"><div class="etiqueta">{_esc(t['kpi_costo'])}</div>
-<div class="numero">{f"US${costo:.4f}" if costo is not None else _esc(t['sin_datos'])}</div>
-<div class="detalle">{_esc(modelos_mini)}</div></div>
+<div class="kpis">{kpis_html}</div>
+<div class="rejilla dos-uno">
+<section class="tarjeta"><div class="cab"><h3>{_esc(t['actividad_dias'])}</h3>
+<span class="derecha chip">{sum(v for _, v in actividad)} {_esc(t['eventos'].lower())}</span></div>
+{_grafico_columnas(actividad, '#3b82f6')}</section>
+<section class="tarjeta"><div class="cab"><h3>{_esc(t['por_severidad'])}</h3>
+<a href="/hallazgos">{_esc(t['ver_todo'])}</a></div>{donut_sev}</section>
 </div>
-<div class="rejilla">
-<section class="tarjeta"><h3>{_esc(t['por_severidad'])}</h3>{grafico_sev}</section>
+<div class="rejilla uno-dos">
 <section class="tarjeta"><h3>{_esc(t['por_clase'])}</h3>{grafico_clase}</section>
-</div>
 {_tarjeta_benchmark(app, lang)}
-<div class="rejilla ancha">
-<section class="tarjeta"><div class="cab"><h3>{_esc(t['feed'])}</h3>
-<a href="/evidencia">{_esc(t['evidencia'])}</a></div>
-<ul class="feed">{feed}</ul></section>
-{_tarjeta_sistema(app, lang)}
 </div>
-<div class="rejilla ancha">
+<div class="rejilla dos-uno">
 <section class="tarjeta"><div class="cab"><h3>{_esc(t['top_hallazgos'])}</h3>
 <a href="/hallazgos">{_esc(t['ver_todo'])}</a></div>
 <div class="tabla-envoltura"><table>
 <tr><th>{_esc(t['severidad'])}</th><th>{_esc(t['hallazgos'])}</th>
 <th>{_esc(t['clase'])}</th><th>{_esc(t['prioridad'])}</th></tr>
 {top}</table></div></section>
+<section class="tarjeta"><div class="cab"><h3>{_esc(t['feed'])}</h3>
+{_indicador_vivo(lang)}</div>
+<div class="feed-scroll">{_feed_vivo(app, lang, eventos, 14)}</div></section>
+</div>
+<div class="rejilla dos-uno">
 <section class="tarjeta"><div class="cab">
 <h3>{_esc(t['encargos_recientes'])}</h3>
 <a href="/encargos">{_esc(t['ver_todo'])}</a></div>
@@ -1070,19 +1549,20 @@ def _resumen(app: AplicacionWeb, lang: str, mensaje: str = "",
 <tr><th>{_esc(t['encargo'])}</th><th>{_esc(t['estado'])}</th>
 <th>{_esc(t['hallazgos'])}</th><th>{_esc(t['progreso'])}</th>
 <th>{_esc(t['gastado'])}</th></tr>{recientes_html}</table></div></section>
+{_tarjeta_sistema(app, lang)}
 </div>"""
-    return _pagina(app, lang, t["resumen"], cuerpo, activa="/")
+    return _pagina(app, lang, t["resumen"], cuerpo, activa="/",
+                   scripts=f"<script>{_JS_FEED}</script>")
 
 
 # Compatibilidad con la Fase 7: el dashboard es ahora el Resumen.
 _dashboard = _resumen
 
 
-
 def _formulario_nuevo_encargo(app: AplicacionWeb, lang: str) -> str:
     t = _TEXTOS[lang]
     return f"""
-<section class="tarjeta"><h3>{_esc(t['nuevo_encargo'])}</h3>
+<section class="tarjeta" id="nuevo"><h3>{_esc(t['nuevo_encargo'])}</h3>
 <p class="suave">{_esc(t['contrato_ayuda'])}</p>
 <form method="post" action="/encargos">
 <input type="hidden" name="csrf" value="{app.csrf()}">
@@ -1095,7 +1575,7 @@ def _formulario_nuevo_encargo(app: AplicacionWeb, lang: str) -> str:
 <label for="presupuesto">{_esc(t['fijar'])}</label>
 <input id="presupuesto" name="presupuesto" type="number" step="0.01"
  min="0.01" placeholder="0.50"></div>
-<div><button type="submit">{_esc(t['crear'])}</button></div></div>
+<div><button type="submit">{_icono('mas')} {_esc(t['crear'])}</button></div></div>
 </form></section>
 <script>
 document.getElementById('archivo').addEventListener('change', function (e) {{
@@ -1126,25 +1606,28 @@ def _encargos(app: AplicacionWeb, lang: str, mensaje: str = "",
         corriendo = (datos["corrida"] or {}).get("estado") == "en_curso"
         tarjetas.append(f"""
 <article class="encargo-card">
+<div class="cab" style="display:flex;gap:.5rem;align-items:center">
+{_insignia_estado(encargo.estado)}
+{'<span class="insignia est-mal">⛔ detenido</span>' if encargo.detenido else ''}
+{f'<span class="vivo"><i></i>{_esc(t["corriendo"])}</span>' if corriendo else ''}
+</div>
 <h3><a href="/encargo/{encargo.id}">#{encargo.id}
 {_esc(encargo.nombre)}</a></h3>
-<p class="meta">{_esc(t['estado'])}: <strong>{_esc(encargo.estado)}</strong>
-{'· ⛔ detenido' if encargo.detenido else ''}
-{f"· <strong>{_esc(t['corriendo'])}</strong>" if corriendo else ''}</p>
-<p>{_chips_severidad(conteo) or f'<span class="suave">{_esc(t["sin_datos"])}</span>'}</p>
-<p class="meta">{_esc(t['progreso'])} {datos['tareas_completadas']}/
-{datos['tareas_total']} {_esc(t['tareas'].lower())}</p>
+<p>{_chips_severidad(conteo) or f'<span class="tenue">{_esc(t["sin_datos"])}</span>'}</p>
+<div class="metrica-fila"><span>{_esc(t['progreso'])}</span>
+<strong>{datos['tareas_completadas']}/{datos['tareas_total']} {_esc(t['tareas'].lower())}</strong></div>
 {_barra(100 * datos['progreso'])}
-<p class="meta">{_esc(t['gastado'])} US${datos['gastado_usd']:.4f} ·
-{_esc(t['tope'])} {tope_html} ·
-{datos['resumen']['denegaciones']} {_esc(t['denegaciones'].lower())}</p>
+<div class="metrica-fila"><span>{_esc(t['gastado'])} · {_esc(t['tope'])}</span>
+<strong>US${datos['gastado_usd']:.4f} / {tope_html}</strong></div>
 {_barra(gasto_pct, 'gasto')}
-<p><a class="boton" href="/encargo/{encargo.id}">{_esc(t['ver_todo'])}</a></p>
+<div class="metrica-fila"><span>{_esc(t['denegaciones'])}</span>
+<strong>{datos['resumen']['denegaciones']}</strong></div>
+<div class="pie-card"><a class="boton secundario" href="/encargo/{encargo.id}">{_esc(t['ver_todo'])} →</a></div>
 </article>""")
         filas.append(
             f'<tr><td><a href="/encargo/{encargo.id}">#{encargo.id} '
             f'{_esc(encargo.nombre)}</a></td>'
-            f'<td>{_esc(encargo.estado)}</td><td>{hallazgos}</td>'
+            f'<td>{_insignia_estado(encargo.estado)}</td><td>{hallazgos}</td>'
             f'<td>{tope_html}</td>'
             f'<td>US${datos["gastado_usd"]:.4f}</td>'
             f'<td>{datos["resumen"]["denegaciones"]}</td></tr>')
@@ -1153,7 +1636,8 @@ def _encargos(app: AplicacionWeb, lang: str, mensaje: str = "",
 <div class="aviso">⚠️ {_esc(t['advertencia'])}</div>
 <div class="tarjetas-encargo">{''.join(tarjetas) or
  f'<section class="tarjeta"><p class="suave">{_esc(t["sin_encargos"])}</p></section>'}</div>
-<section class="tarjeta"><h3>{_esc(t['encargos'])}</h3>
+<section class="tarjeta"><div class="cab"><h3>{_esc(t['encargos'])}</h3>
+<a href="#nuevo">{_esc(t['nuevo_encargo'])}</a></div>
 <div class="tabla-envoltura"><table>
 <tr><th>{_esc(t['encargos'])}</th><th>{_esc(t['estado'])}</th>
 <th>{_esc(t['hallazgos'])}</th><th>{_esc(t['tope'])}</th>
@@ -1177,7 +1661,7 @@ def _detalle_hallazgo(app: AplicacionWeb, lang: str, dato: dict) -> str:
     correccion = "".join(f"<li>{_esc(p)}</li>"
                          for p in forma["como_se_corrige"])
     return f"""
-<details><summary>{_insignia_sev(h.severidad)} {_esc(h.titulo)}
+<details id="h-{h.id}"><summary>{_insignia_sev(h.severidad)} {_esc(h.titulo)}
 <span class="suave">({_esc(destino)}{' · ' + _esc(h.cwe) if h.cwe else ''} ·
 {_esc(dato['clase'])} · {_esc(defensa['prioridad']['nivel'])} ·
 {_esc(h.estado)})</span></summary>
@@ -1186,10 +1670,12 @@ def _detalle_hallazgo(app: AplicacionWeb, lang: str, dato: dict) -> str:
 {_esc(dato['encargo_nombre'])}</a></p>
 {f'<p>{_esc(h.descripcion)}</p>' if h.descripcion else ''}
 {f'<pre>{_esc(h.evidencia)}</pre>' if h.evidencia else ''}
-<h4>{_esc(t['como_se_ataca'])}</h4><ol>{pasos}</ol>
+<div class="rejilla" style="margin:0">
+<div><h4>{_esc(t['como_se_ataca'])}</h4><ol>{pasos}</ol>
 <p><code>{_esc(forma['comando'])}</code></p>
-<p><strong>{_esc(t['confirma'])}:</strong> {_esc(forma['confirmacion'])}</p>
-<h4>{_esc(t['como_se_corrige'])}</h4><ul>{correccion}</ul>
+<p><strong>{_esc(t['confirma'])}:</strong> {_esc(forma['confirmacion'])}</p></div>
+<div><h4>{_esc(t['como_se_corrige'])}</h4><ul>{correccion}</ul></div>
+</div>
 <h4>{_esc(t['defensa'])}</h4>
 <p>{_esc(t['prioridad'])}:
 <strong>{_esc(defensa['prioridad']['nivel'])}</strong>
@@ -1237,14 +1723,20 @@ def _hallazgos(app: AplicacionWeb, lang: str, consulta: dict) -> bytes:
         f'<p class="suave">{_esc(t["sin_hallazgos"])}</p>')
     filas = "".join(
         f'<tr><td>{_insignia_sev(d["hallazgo"].severidad)}</td>'
-        f'<td>{_esc(d["hallazgo"].titulo[:130])}</td>'
-        f'<td>{_esc(d["clase"])}</td>'
-        f'<td>{_esc(d["hallazgo"].cwe or "—")}</td>'
+        f'<td><a href="#h-{d["hallazgo"].id}">'
+        f'{_esc(d["hallazgo"].titulo[:130])}</a></td>'
+        f'<td><span class="chip">{_esc(d["clase"])}</span></td>'
+        f'<td><code>{_esc(d["hallazgo"].cwe or "—")}</code></td>'
         f'<td><a href="/encargo/{d["encargo_id"]}">'
         f'#{d["encargo_id"]}</a></td>'
-        f'<td>{_esc(d["defensa"]["prioridad"]["nivel"])}</td></tr>'
-        for d in filtrados)
+        f'<td><strong>{_esc(d["defensa"]["prioridad"]["nivel"])}</strong></td></tr>'
+        for d in filtrados) or (
+        f'<tr><td class="suave" colspan="6">{_esc(t["sin_hallazgos"])}</td></tr>')
+    donut = _grafico_donut(
+        [(s, conteo.get(s, 0), _COLORES_SEV[s]) for s in SEVERIDADES],
+        str(len(filtrados)), t["hallazgos"].lower())
     cuerpo = f"""
+<div class="rejilla dos-uno">
 <section class="tarjeta"><h3>{_esc(t['filtrar'])}</h3>
 <form method="get" action="/hallazgos"><div class="fila-form">
 <div><label>{_esc(t['buscar_btn'])}</label>
@@ -1256,10 +1748,12 @@ def _hallazgos(app: AplicacionWeb, lang: str, consulta: dict) -> bytes:
 <option value="">{_esc(t['todas'])}</option>{opciones_clase}</select></div>
 <div><label>{_esc(t['encargo'])}</label><select name="encargo">
 <option value="">{_esc(t['todos'])}</option>{opciones_encargo}</select></div>
-<div><button type="submit">{_esc(t['filtrar'])}</button></div>
+<div style="flex:0"><button type="submit">{_esc(t['filtrar'])}</button></div>
 </div></form>
-<p>{len(filtrados)} / {len(todos)} {_esc(t['hallazgos'].lower())} ·
-{_chips_severidad(dict(conteo))}</p></section>
+<p class="suave"><strong style="color:var(--texto)">{len(filtrados)} / {len(todos)}</strong>
+{_esc(t['hallazgos'].lower())} · {_chips_severidad(dict(conteo))}</p></section>
+<section class="tarjeta"><h3>{_esc(t['por_severidad'])}</h3>{donut}</section>
+</div>
 <section class="tarjeta"><div class="tabla-envoltura"><table>
 <tr><th>{_esc(t['severidad'])}</th><th>{_esc(t['hallazgos'])}</th>
 <th>{_esc(t['clase'])}</th><th>CWE</th><th>{_esc(t['encargo'])}</th>
@@ -1268,53 +1762,227 @@ def _hallazgos(app: AplicacionWeb, lang: str, consulta: dict) -> bytes:
     return _pagina(app, lang, t["hallazgos"], cuerpo, activa="/hallazgos")
 
 
-def _grafo_svg(grafo: dict) -> str:
-    nodos = grafo["nodos"][:60]
+# ------------------------------------------------------ red de activos (SVG)
+
+_ORDEN_TIPOS = ("objetivo", "servicio", "endpoint", "hallazgo",
+                "credencial_laboratorio")
+_RADIO_NODO = {"objetivo": 20, "servicio": 15, "endpoint": 11,
+               "hallazgo": 13, "credencial_laboratorio": 12}
+_MAX_NODOS_RED = 220
+
+
+def _disponer_grafo(nodos: list[dict], aristas: list[dict]) -> dict:
+    """Disposición radial en árbol (BFS) determinista: id → (x, y)."""
+    ids = [n["id"] for n in nodos]
+    if not ids:
+        return {}
+    conjunto = set(ids)
+    tipo = {n["id"]: n["tipo"] for n in nodos}
+    rango = {i: (_ORDEN_TIPOS.index(tipo[i]) if tipo[i] in _ORDEN_TIPOS
+                 else 99, i) for i in ids}
+    salientes: dict[int, list[int]] = {i: [] for i in ids}
+    entrantes = {i: 0 for i in ids}
+    for arista in aristas:
+        o, d = arista["origen_id"], arista["destino_id"]
+        if o in conjunto and d in conjunto and o != d:
+            salientes[o].append(d)
+            entrantes[d] += 1
+    candidatos = sorted((i for i in ids if not entrantes[i]),
+                        key=rango.get) + sorted(ids, key=rango.get)
+    hijos: dict[int, list[int]] = {i: [] for i in ids}
+    profundidad: dict[int, int] = {}
+    raices = []
+    for candidato in candidatos:
+        if candidato in profundidad:
+            continue
+        raices.append(candidato)
+        profundidad[candidato] = 0
+        cola = deque([candidato])
+        while cola:
+            actual = cola.popleft()
+            for hijo in sorted(set(salientes[actual]), key=rango.get):
+                if hijo not in profundidad:
+                    profundidad[hijo] = profundidad[actual] + 1
+                    hijos[actual].append(hijo)
+                    cola.append(hijo)
+    hojas: dict[int, int] = {}
+
+    def contar(nodo: int) -> int:
+        if nodo not in hojas:
+            hojas[nodo] = max(1, sum(contar(h) for h in hijos[nodo]))
+        return hojas[nodo]
+
+    # Raíz virtual si hay varias raíces: todas bajan un nivel.
+    desplazamiento = 0 if len(raices) == 1 else 1
+    total_hojas = sum(contar(r) for r in raices)
+    nivel_max = max(profundidad.values()) + desplazamiento or 1
+    paso = max(130.0, (total_hojas * 48) / (2 * math.pi) / nivel_max)
+    posiciones: dict[int, tuple[float, float]] = {}
+
+    def colocar(nodo: int, a0: float, a1: float) -> None:
+        nivel = profundidad[nodo] + desplazamiento
+        angulo = (a0 + a1) / 2
+        radio = nivel * paso
+        posiciones[nodo] = (radio * math.cos(angulo),
+                            radio * math.sin(angulo))
+        inicio = a0
+        for hijo in hijos[nodo]:
+            fin = inicio + (a1 - a0) * contar(hijo) / contar(nodo)
+            colocar(hijo, inicio, fin)
+            inicio = fin
+
+    inicio = -math.pi / 2
+    for raiz in raices:
+        fin = inicio + 2 * math.pi * contar(raiz) / total_hojas
+        colocar(raiz, inicio, fin)
+        inicio = fin
+    return posiciones
+
+
+def _grafo_svg(grafo: dict, lang: str = "es") -> str:
+    """Red SVG interactiva: zoom, pan, detalle de nodo y filtros (JS propio)."""
+    t = _TEXTOS[lang]
+    nodos = grafo["nodos"][:_MAX_NODOS_RED]
     if not nodos:
-        return '<p class="suave">—</p>'
-    tipos = []
-    for nodo in nodos:
-        if nodo["tipo"] not in tipos:
-            tipos.append(nodo["tipo"])
-    orden = ["objetivo", "servicio", "endpoint", "hallazgo",
-             "credencial_laboratorio"]
-    tipos.sort(key=lambda x: orden.index(x) if x in orden else 99)
-    por_tipo = {tipo: [n for n in nodos if n["tipo"] == tipo]
-                for tipo in tipos}
-    max_filas = max(len(v) for v in por_tipo.values())
-    ancho = max(640, 190 * len(tipos))
-    alto = max(220, 54 * max_filas + 70)
-    posiciones = {}
+        return f'<p class="suave">{_esc(t["sin_grafo"])}</p>'
+    gid = f"red{int(grafo['encargo_id'])}"
+    ids = {n["id"] for n in nodos}
+    aristas = [a for a in grafo["aristas"]
+               if a["origen_id"] in ids and a["destino_id"] in ids]
+    posiciones = _disponer_grafo(nodos, aristas)
+    por_id = {n["id"]: n for n in nodos}
+    # Severidad: la del hallazgo; la credencial hereda la de su hallazgo.
+    sev = {n["id"]: (n.get("datos") or {}).get("severidad")
+           for n in nodos if n["tipo"] == "hallazgo"}
+    for arista in aristas:
+        if por_id[arista["destino_id"]]["tipo"] == "credencial_laboratorio" \
+                and arista["origen_id"] in sev:
+            sev[arista["destino_id"]] = sev[arista["origen_id"]]
+    xs = [p[0] for p in posiciones.values()]
+    ys = [p[1] for p in posiciones.values()]
+    margen = 70
+    x0, x1 = min(xs) - margen, max(xs) + margen
+    y0, y1 = min(ys) - margen, max(ys) + margen + 16
+    ancho, alto = max(x1 - x0, 420), max(y1 - y0, 360)
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    vb = f"{cx - ancho / 2:.1f} {cy - alto / 2:.1f} {ancho:.1f} {alto:.1f}"
     piezas = []
-    for col, tipo in enumerate(tipos):
-        x = 95 + col * 190
+    radios = sorted({round(math.hypot(*p)) for p in posiciones.values()
+                     if math.hypot(*p) > 1})
+    for r in radios:
+        piezas.append(f'<circle class="anillo" cx="0" cy="0" r="{r}"/>')
+    for arista in aristas:
+        xa, ya = posiciones[arista["origen_id"]]
+        xb, yb = posiciones[arista["destino_id"]]
+        dx, dy = xb - xa, yb - ya
+        largo = math.hypot(dx, dy) or 1
+        # Curva suave: punto de control desplazado en perpendicular.
+        qx = (xa + xb) / 2 - dy * 0.12
+        qy = (ya + yb) / 2 + dx * 0.12
+        ra = _RADIO_NODO.get(por_id[arista["origen_id"]]["tipo"], 12) + 2
+        rb = _RADIO_NODO.get(por_id[arista["destino_id"]]["tipo"], 12) + 4
+        ux, uy = qx - xa, qy - ya
+        n1 = math.hypot(ux, uy) or 1
+        vx, vy = xb - qx, yb - qy
+        n2 = math.hypot(vx, vy) or 1
+        sx, sy = xa + ux / n1 * ra, ya + uy / n1 * ra
+        ex, ey = xb - vx / n2 * rb, yb - vy / n2 * rb
+        if largo < ra + rb:
+            continue
         piezas.append(
-            f'<text class="tipo-nodo" x="{x}" y="26" '
-            f'text-anchor="middle">{_esc(tipo)}</text>')
-        for fila, nodo in enumerate(por_tipo[tipo]):
-            y = 70 + fila * 54
-            posiciones[nodo["id"]] = (x, y)
-    for arista in grafo["aristas"]:
-        if arista["origen_id"] in posiciones and \
-                arista["destino_id"] in posiciones:
-            x1, y1 = posiciones[arista["origen_id"]]
-            x2, y2 = posiciones[arista["destino_id"]]
-            piezas.append(
-                f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" '
-                f'stroke="#2a4478" stroke-width="1.4" opacity=".75"/>')
+            f'<path class="arista" data-o="{arista["origen_id"]}" '
+            f'data-d="{arista["destino_id"]}" '
+            f'd="M{sx:.1f},{sy:.1f} Q{qx:.1f},{qy:.1f} {ex:.1f},{ey:.1f}" '
+            f'marker-end="url(#{gid}-flecha)">'
+            f'<title>{_esc(arista["relacion"])}</title></path>')
     for nodo in nodos:
         x, y = posiciones[nodo["id"]]
-        color = _COLORES_NODO.get(nodo["tipo"], "#8fa3bf")
+        color = _COLORES_NODO.get(nodo["tipo"], "#94a3b8")
+        radio = _RADIO_NODO.get(nodo["tipo"], 12)
         etiqueta = str(nodo["etiqueta"])
-        corta = etiqueta if len(etiqueta) <= 24 else etiqueta[:23] + "…"
+        corta = etiqueta if len(etiqueta) <= 26 else etiqueta[:25] + "…"
+        severidad = sev.get(nodo["id"]) or ""
+        halo = (f'<circle class="halo" r="{radio + 4}" '
+                f'stroke="{_COLORES_SEV.get(severidad, "#94a3b8")}"/>'
+                if nodo["tipo"] == "hallazgo" and severidad else "")
         piezas.append(
-            f'<circle cx="{x}" cy="{y}" r="13" fill="{color}" '
-            f'stroke="#dbe7ff" stroke-width="1.5">'
-            f'<title>{_esc(etiqueta)}</title></circle>'
-            f'<text x="{x}" y="{y + 29}" text-anchor="middle">'
-            f'{_esc(corta)}</text>')
-    return (f'<svg class="grafo-svg" viewBox="0 0 {ancho} {alto}" '
-            f'role="img">{"".join(piezas)}</svg>')
+            f'<g class="nodo" tabindex="0" role="button" '
+            f'data-id="{nodo["id"]}" data-tipo="{_esc(nodo["tipo"])}" '
+            f'data-sev="{_esc(severidad)}" '
+            f'transform="translate({x:.1f},{y:.1f})">'
+            f'<title>{_esc(nodo["tipo"])}: {_esc(etiqueta)}</title>{halo}'
+            f'<circle class="cuerpo" r="{radio}" fill="{color}"/>'
+            f'<text y="{radio + 14}" text-anchor="middle">{_esc(corta)}</text>'
+            f'</g>')
+    # Datos del detalle (texto plano; el JS los pinta con textContent).
+    detalle = {}
+    for nodo in nodos:
+        detalle[str(nodo["id"])] = {
+            "tipo": nodo["tipo"], "etiqueta": str(nodo["etiqueta"]),
+            "clave": str(nodo["clave"]),
+            "datos": {k: v for k, v in (nodo.get("datos") or {}).items()
+                      if v not in (None, "", [], {})},
+            "sev": sev.get(nodo["id"]) or "",
+        }
+    for arista in aristas:
+        detalle[str(arista["origen_id"])].setdefault("sal", []).append(
+            [arista["relacion"], str(arista["destino_id"])])
+        detalle[str(arista["destino_id"])].setdefault("ent", []).append(
+            [arista["relacion"], str(arista["origen_id"])])
+    conteo_tipos = Counter(n["tipo"] for n in nodos)
+    tipos = sorted(conteo_tipos, key=lambda x: (
+        _ORDEN_TIPOS.index(x) if x in _ORDEN_TIPOS else 99, x))
+    filtro_tipos = "".join(
+        f'<label><input type="checkbox" data-filtro="tipo" '
+        f'value="{_esc(tipo)}" checked>'
+        f'<span class="muestra" style="background:'
+        f'{_COLORES_NODO.get(tipo, "#94a3b8")}"></span>{_esc(tipo)}'
+        f'<span class="cuenta">{conteo_tipos[tipo]}</span></label>'
+        for tipo in tipos)
+    conteo_sev = Counter(s for s in sev.values() if s)
+    filtro_sev = "".join(
+        f'<label><input type="checkbox" data-filtro="sev" '
+        f'value="{s}" checked><span class="muestra" '
+        f'style="background:{_COLORES_SEV[s]}"></span>{s}'
+        f'<span class="cuenta">{conteo_sev.get(s, 0)}</span></label>'
+        for s in SEVERIDADES)
+    recorte = (f'<p class="tenue">{len(nodos)} / {grafo["total_nodos"]} '
+               f'{_esc(t["nodos"].lower())}</p>'
+               if grafo["total_nodos"] > len(nodos) else "")
+    textos = {"sel": t["selecciona_nodo"], "con": t["conexiones"],
+              "tipo": t["tipo"], "clave": "Clave",
+              "sev": t["severidad"], "ent": "←", "sal": "→"}
+    return f"""
+<div class="red" id="{gid}">
+<div class="red-lienzo">
+<svg class="grafo-svg" viewBox="{vb}" role="img"
+ aria-label="{_esc(t['grafo'])} #{int(grafo['encargo_id'])}">
+<defs>
+<marker id="{gid}-flecha" viewBox="0 0 10 10" refX="8" refY="5"
+ markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+<path d="M0,0 L10,5 L0,10 z" fill="rgba(148,163,184,.65)"/></marker>
+<marker id="{gid}-flecha-on" viewBox="0 0 10 10" refX="8" refY="5"
+ markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+<path d="M0,0 L10,5 L0,10 z" fill="#60a5fa"/></marker>
+</defs>
+<g class="vista">{''.join(piezas)}</g></svg>
+<div class="controles-zoom">
+<button type="button" data-zoom="mas" title="{_esc(t['acercar'])}" aria-label="{_esc(t['acercar'])}">{_icono('mas')}</button>
+<button type="button" data-zoom="menos" title="{_esc(t['alejar'])}" aria-label="{_esc(t['alejar'])}">{_icono('menos')}</button>
+<button type="button" data-zoom="reset" title="{_esc(t['restablecer'])}" aria-label="{_esc(t['restablecer'])}">{_icono('reiniciar')}</button>
+</div>
+<div class="ayuda-grafo">{_esc(t['ayuda_grafo'])}</div>
+</div>
+<div class="red-lado">
+<div class="panel-lado"><h4>{_esc(t['leyenda'])} · {_esc(t['tipos'])}</h4>
+<div class="filtros">{filtro_tipos}</div></div>
+<div class="panel-lado"><h4>{_esc(t['severidad'])}</h4>
+<div class="filtros">{filtro_sev}</div></div>
+<div class="panel-lado"><h4>{_esc(t['detalle_nodo'])}</h4>
+<div class="detalle-nodo"><p class="tenue">{_esc(t['selecciona_nodo'])}</p></div></div>
+</div>
+<script type="application/json" class="datos-red">{_json_en_html({"nodos": detalle, "textos": textos, "colores": _COLORES_NODO, "colores_sev": _COLORES_SEV})}</script>
+</div>{recorte}"""
 
 
 def _activos(app: AplicacionWeb, lang: str, consulta: dict) -> bytes:
@@ -1334,11 +2002,16 @@ def _activos(app: AplicacionWeb, lang: str, consulta: dict) -> bytes:
         f'#{e.id} {_esc(e.nombre)}</option>' for e in encargos)
     secciones = []
     for grafo in grafos:
-        distribucion = _grafico_barras([
-            (tipo, cantidad, _COLORES_NODO.get(tipo, "#8fa3bf"))
-            for tipo, cantidad in sorted(grafo["resumen"].items())])
+        tipos = sorted(grafo["resumen"].items(), key=lambda par: (
+            _ORDEN_TIPOS.index(par[0]) if par[0] in _ORDEN_TIPOS else 99))
+        distribucion = _grafico_donut(
+            [(tipo, cantidad, _COLORES_NODO.get(tipo, "#94a3b8"))
+             for tipo, cantidad in tipos],
+            str(grafo["total_nodos"]), t["nodos"].lower())
         nodos_html = "".join(
-            f"<tr><td>{_esc(n['tipo'])}</td>"
+            f'<tr><td><span class="insignia" style="--c:'
+            f'{_COLORES_NODO.get(n["tipo"], "#94a3b8")}">'
+            f'{_esc(n["tipo"])}</span></td>'
             f"<td>{_esc(n['etiqueta'])}</td>"
             f"<td><code>{_esc(n['clave'])}</code></td></tr>"
             for n in grafo["nodos"])
@@ -1351,15 +2024,18 @@ def _activos(app: AplicacionWeb, lang: str, consulta: dict) -> bytes:
 <section class="tarjeta"><div class="cab">
 <h3>{_esc(t['grafo'])} · {_esc(t['encargo'])} #{grafo['encargo_id']}</h3>
 <span class="chip">{grafo['total_nodos']} {_esc(t['nodos'].lower())}</span>
-<span class="chip">{grafo['total_aristas']} {_esc(t['aristas'].lower())}</span></div>
-{_grafo_svg(grafo)}
-<div class="rejilla">
-<div><h4>{_esc(t['distribucion'])}</h4>{distribucion}</div>
-<div><h4>{_esc(t['nodos'])}</h4><div class="tabla-envoltura"><table>
+<span class="chip">{grafo['total_aristas']} {_esc(t['aristas'].lower())}</span>
+<a href="/encargo/{grafo['encargo_id']}">{_esc(t['ver_todo'])}</a></div>
+{_grafo_svg(grafo, lang)}</section>
+<div class="rejilla uno-dos">
+<section class="tarjeta"><h3>{_esc(t['distribucion'])}</h3>{distribucion}</section>
+<section class="tarjeta"><h3>{_esc(t['nodos'])}</h3>
+<div class="tabla-envoltura feed-scroll"><table>
 <tr><th>{_esc(t['tipo'])}</th><th>{_esc(t['nodos'])}</th><th>Clave</th></tr>
-{nodos_html}</table></div></div>
+{nodos_html}</table></div></section>
 </div>
-<h4>{_esc(t['aristas'])}</h4><div class="tabla-envoltura"><table>
+<section class="tarjeta"><h3>{_esc(t['aristas'])}</h3>
+<div class="tabla-envoltura feed-scroll"><table>
 <tr><th>Origen</th><th>{_esc(t['relacion'])}</th><th>Destino</th></tr>
 {aristas_html}</table></div></section>""")
     cuerpo = f"""
@@ -1367,11 +2043,11 @@ def _activos(app: AplicacionWeb, lang: str, consulta: dict) -> bytes:
 <div class="fila-form"><div><label>{_esc(t['encargo'])}</label>
 <select name="encargo"><option value="">{_esc(t['todos'])}</option>
 {opciones}</select></div>
-<div><button type="submit">{_esc(t['filtrar'])}</button></div>
+<div style="flex:0"><button type="submit">{_esc(t['filtrar'])}</button></div>
 </div></form></section>
 {''.join(secciones) or f'<section class="tarjeta"><p class="suave">{_esc(t["sin_datos"])}</p></section>'}"""
-    return _pagina(app, lang, t["activos"], cuerpo, activa="/activos")
-
+    return _pagina(app, lang, t["activos"], cuerpo, activa="/activos",
+                   scripts=f"<script>{_JS_RED}</script>")
 
 
 def _benchmark(app: AplicacionWeb, lang: str) -> bytes:
@@ -1382,9 +2058,10 @@ def _benchmark(app: AplicacionWeb, lang: str) -> bytes:
     historial = app.benchmark_por_encargo()
     if ultima:
         sev = ultima["por_severidad"]
-        grafico = _grafico_barras([
-            (s, sev.get(s, 0), _COLORES_SEV.get(s, "#8fa3bf"))
-            for s in ("critica", "alta", "media", "baja", "info")])
+        grafico = _grafico_donut(
+            [(s, sev.get(s, 0), _COLORES_SEV.get(s, "#94a3b8"))
+             for s in ("critica", "alta", "media", "baja", "info")],
+            str(ultima["total"]), t["hallazgos"].lower())
         clases = "".join(
             f'<span class="chip">{_esc(c)}</span>'
             for c in ultima["clases_detectadas"]) or _esc(t["sin_datos"])
@@ -1394,9 +2071,10 @@ def _benchmark(app: AplicacionWeb, lang: str) -> bytes:
 <div class="rejilla">
 <section class="tarjeta"><h3>{_esc(t['por_severidad'])}</h3>{grafico}</section>
 <section class="tarjeta"><h3>{_esc(t['por_clase'])}</h3><p>{clases}</p>
-<table>
+<table class="tabla-kv">
 <tr><td>{_esc(t['cobertura'])}</td>
-<td>{f"{100 * cobertura:.1f}%" if cobertura is not None else _esc(t['sin_datos'])}</td></tr>
+<td>{f"{100 * cobertura:.1f}%" if cobertura is not None else _esc(t['sin_datos'])}
+{_barra(100 * cobertura) if cobertura is not None else ''}</td></tr>
 <tr><td>{_esc(t['con_evidencia'])}</td>
 <td>{ultima.get('con_evidencia')} / {ultima['total']}
 {f"({100 * evidencia_pct:.1f}%)" if evidencia_pct is not None else ''}</td></tr>
@@ -1408,22 +2086,29 @@ def _benchmark(app: AplicacionWeb, lang: str) -> bytes:
     filas_hist = "".join(
         f'<tr><td><a href="/encargo/{p["encargo_id"]}">'
         f'{_esc(p["nombre"])}</a></td><td>{p["total"]}</td>'
-        f'<td>{p["indice"]:.1f}</td>'
-        f'<td style="min-width:150px">{_barra(p["indice"])}</td>'
+        f'<td><strong>{p["indice"]:.1f}</strong></td>'
+        f'<td style="min-width:160px">{_barra(p["indice"])}</td>'
         f'<td>US${(p["costo_usd"] or 0):.4f}</td></tr>'
         for p in historial if p.get("indice") is not None)
+    barras_hist = _grafico_barras(
+        [(base["nombre"], base["indice"], "#3b82f6")]
+        + [(p["nombre"], round(p["indice"], 1), "#10b981")
+           for p in historial if p.get("indice") is not None][:10])
     cuerpo = f"""
 {_tarjeta_benchmark(app, lang)}
-<p class="suave">{_esc(t['metodologia'])}</p>
+<div class="aviso" style="color:var(--suave);background:rgba(59,130,246,.06);border-color:rgba(59,130,246,.2)">ℹ️ {_esc(t['metodologia'])}</div>
 {detalle}
+<div class="rejilla uno-dos">
+<section class="tarjeta"><h3>{_esc(t['historial'])}</h3>{barras_hist}</section>
 <section class="tarjeta"><h3>{_esc(t['historial'])}</h3>
 <div class="tabla-envoltura"><table>
 <tr><th>{_esc(t['encargo'])}</th><th>{_esc(t['hallazgos'])}</th>
 <th>Índice</th><th></th><th>{_esc(t['gastado'])}</th></tr>
-{filas_hist or f'<tr><td class="suave">{_esc(t["sin_datos"])}</td></tr>'}
+{filas_hist or f'<tr><td class="suave" colspan="5">{_esc(t["sin_datos"])}</td></tr>'}
 </table></div>
 <p class="suave">{_esc(base['nombre'])}: {base['indice']:.1f} ·
-{base['hallazgos']} hallazgos · ~US${base['costo_usd']:.2f}</p></section>"""
+{base['hallazgos']} hallazgos · ~US${base['costo_usd']:.2f}</p></section>
+</div>"""
     return _pagina(app, lang, t["benchmark"], cuerpo, activa="/benchmark")
 
 
@@ -1431,28 +2116,35 @@ def _modelos(app: AplicacionWeb, lang: str) -> bytes:
     t = _TEXTOS[lang]
     tarjetas = []
     filas = []
-    for m in app.modelos():
+    modelos = app.modelos()
+    for m in modelos:
         uso = m["uso"]
         precio = (_esc(t["gratis"]) if not m["requiere_clave"] else
                   f"US${m['precio_entrada']:.3f}/M · "
                   f"cache US${m['precio_cache']:.3f}/M · "
                   f"salida US${m['precio_salida']:.3f}/M")
-        clave = ("" if m["clave_presente"] is None else
-                 _esc(t["clave_presente"] if m["clave_presente"]
-                      else t["clave_ausente"]))
+        if m["clave_presente"] is None:
+            clave = ""
+        elif m["clave_presente"]:
+            clave = f'<span class="insignia est-ok">{_esc(t["clave_presente"])}</span>'
+        else:
+            clave = f'<span class="insignia est-neutro">{_esc(t["clave_ausente"])}</span>'
+        tokens = (uso["tokens_entrada"], uso["tokens_cache"],
+                  uso["tokens_salida"])
         tarjetas.append(f"""
-<article class="encargo-card"><h3>{_esc(m['nivel'])} ·
-{_esc(m['modelo'])}</h3>
+<article class="encargo-card">
+<div style="display:flex;gap:.5rem;align-items:center">
+<span class="insignia est-curso">{_esc(m['nivel'])}</span>{clave}</div>
+<h3>{_esc(m['modelo'])}</h3>
 <p class="meta"><code>{_esc(m['base_url'])}</code></p>
-<p class="meta">{precio}</p><p class="meta">{clave}</p>
+<p class="meta">{precio}</p>
 <div class="numero">US${uso['gastado_usd']:.4f}</div>
-<p class="meta">{uso['llamadas']} {_esc(t['llamadas'])} ·
-{_esc(t['entrada'])} {uso['tokens_entrada']:,} ·
-{_esc(t['cache'])} {uso['tokens_cache']:,} ·
-{_esc(t['salida'])} {uso['tokens_salida']:,}</p></article>""")
+<p class="meta">{uso['llamadas']} {_esc(t['llamadas'])}</p>
+{_grafico_donut([(t['entrada'], tokens[0], '#3b82f6'), (t['cache'], tokens[1], '#22d3ee'), (t['salida'], tokens[2], '#10b981')], f"{sum(tokens):,}", 'tokens')}
+</article>""")
         filas.append(
             f"<tr><td><strong>{_esc(m['nivel'])}</strong></td>"
-            f"<td>{_esc(m['modelo'])}</td><td>{_esc(m['base_url'])}</td>"
+            f"<td>{_esc(m['modelo'])}</td><td><code>{_esc(m['base_url'])}</code></td>"
             f"<td>{precio}</td><td>{uso['llamadas']}</td>"
             f"<td>US${uso['gastado_usd']:.4f}</td><td>{clave}</td></tr>")
     cuerpo = f"""
@@ -1471,31 +2163,29 @@ def _modelos(app: AplicacionWeb, lang: str) -> bytes:
 def _evidencia(app: AplicacionWeb, lang: str) -> bytes:
     t = _TEXTOS[lang]
     eventos = app.eventos_todos(60)
-    feed = "".join(
-        f'<li><span class="cuando">{_esc(d["evento"].creado[:19])}</span>'
-        f'<span><span class="tipo">{_esc(d["evento"].tipo)}</span> · '
-        f'<a href="/encargo/{d["encargo_id"]}">#{d["encargo_id"]} '
-        f'{_esc(d["encargo_nombre"])}</a><br>{_esc(d["evento"].detalle)}'
-        + (f'<br><code>{_esc(d["evento"].hash_evidencia[:24])}…</code>'
-           if d["evento"].hash_evidencia else "")
-        + "</span></li>" for d in eventos) or (
-        f'<li class="suave">{_esc(t["sin_eventos"])}</li>')
     denegaciones = sum(
         1 for d in app.eventos_todos(10000)
         if d["evento"].tipo == "denegacion")
+    actividad = _actividad_por_dia(app, 14)
+    kpis_html = "".join((
+        _kpi(t["registros"], str(app.evidencia()["registros"]), "SHA-256",
+             "evidencia", "verde"),
+        _kpi(t["denegaciones"], str(denegaciones), "", "hallazgos", "rojo"),
+        _kpi(t["eventos"], str(len(eventos)), "", "rayo", "",
+             _sparkline([v for _, v in actividad])),
+    ))
     cuerpo = f"""
-{_tarjeta_sistema(app, lang)}
-<div class="kpis">
-<div class="kpi"><div class="etiqueta">{_esc(t['registros'])}</div>
-<div class="numero">{app.evidencia()['registros']}</div></div>
-<div class="kpi"><div class="etiqueta">{_esc(t['denegaciones'])}</div>
-<div class="numero">{denegaciones}</div></div>
-<div class="kpi"><div class="etiqueta">{_esc(t['eventos'])}</div>
-<div class="numero">{len(eventos)}</div></div>
-</div>
-<section class="tarjeta"><h3>{_esc(t['feed'])}</h3>
-<ul class="feed">{feed}</ul></section>"""
-    return _pagina(app, lang, t["evidencia"], cuerpo, activa="/evidencia")
+<div class="kpis">{kpis_html}</div>
+<div class="rejilla dos-uno">
+<section class="tarjeta"><div class="cab"><h3>{_esc(t['feed'])}</h3>
+{_indicador_vivo(lang)}</div>
+<div class="feed-scroll" style="max-height:640px">{_feed_vivo(app, lang, eventos, 60, completo=True)}</div></section>
+<div>{_tarjeta_sistema(app, lang)}
+<section class="tarjeta"><h3>{_esc(t['actividad_dias'])}</h3>
+{_grafico_columnas(actividad, '#10b981')}</section></div>
+</div>"""
+    return _pagina(app, lang, t["evidencia"], cuerpo, activa="/evidencia",
+                   scripts=f"<script>{_JS_FEED}</script>")
 
 
 def _wifi(app: AplicacionWeb, lang: str) -> bytes:
@@ -1507,7 +2197,7 @@ def _wifi(app: AplicacionWeb, lang: str) -> bytes:
                 objetivos.append((encargo, objetivo))
     filas = "".join(
         f'<tr><td><a href="/encargo/{e.id}">#{e.id} {_esc(e.nombre)}</a></td>'
-        f'<td>{_esc(o.valor)}</td><td>{_esc(o.estado)}</td>'
+        f'<td><strong>{_esc(o.valor)}</strong></td><td>{_insignia_estado(o.estado)}</td>'
         f'<td><code>{_esc(json.dumps(o.servicios, ensure_ascii=False))}</code></td></tr>'
         for e, o in objetivos)
     hallazgos_wifi = [
@@ -1518,16 +2208,21 @@ def _wifi(app: AplicacionWeb, lang: str) -> bytes:
     detalle = "".join(
         _detalle_hallazgo(app, lang, d) for d in hallazgos_wifi) or (
         f'<p class="suave">{_esc(t["sin_hallazgos"])}</p>')
+    kpis_html = "".join((
+        _kpi(t["objetivos"], str(len(objetivos)), "SSID/BSSID", "wifi", "cian"),
+        _kpi(t["hallazgos"], str(len(hallazgos_wifi)), "WiFi", "hallazgos",
+             "ambar"),
+    ))
     cuerpo = f"""
 <div class="aviso">⚠️ {_esc(t['wifi_nota'])}</div>
+<div class="kpis">{kpis_html}</div>
 <section class="tarjeta"><h3>{_esc(t['wifi_titulo'])}</h3>
 <p class="suave">{_esc(t['wifi_local'])}</p>
-<p><code>python3 -m optimus wifi analizar-csv captura.csv
---ssid CasaLab --bssid AA:BB:CC:DD:EE:FF</code></p>
+<pre>python3 -m optimus wifi analizar-csv captura.csv --ssid CasaLab --bssid AA:BB:CC:DD:EE:FF</pre>
 <div class="tabla-envoltura"><table>
 <tr><th>{_esc(t['encargo'])}</th><th>SSID/BSSID</th>
 <th>{_esc(t['estado'])}</th><th>Datos</th></tr>
-{filas or f'<tr><td class="suave">{_esc(t["wifi_sin"])}</td></tr>'}
+{filas or f'<tr><td class="suave" colspan="4">{_esc(t["wifi_sin"])}</td></tr>'}
 </table></div></section>
 <section class="tarjeta"><h3>{_esc(t['hallazgos'])} WiFi
 ({len(hallazgos_wifi)})</h3>{detalle}</section>"""
@@ -1538,8 +2233,9 @@ def _ajustes(app: AplicacionWeb, lang: str) -> bytes:
     t = _TEXTOS[lang]
     sistema = app.estado_sistema()
     cuerpo = f"""
+<div class="rejilla">
 <section class="tarjeta"><h3>{_esc(t['ajustes_titulo'])}</h3>
-<table>
+<div class="tabla-envoltura"><table class="tabla-kv">
 <tr><td>{_esc(t['version'])}</td><td>{_esc(__version__)}</td></tr>
 <tr><td>{_esc(t['escucha'])}</td><td><code>{_esc(sistema['escucha'])}</code></td></tr>
 <tr><td>{_esc(t['contenedor'])}</td><td><code>{_esc(app.contenedor)}</code></td></tr>
@@ -1552,10 +2248,12 @@ def _ajustes(app: AplicacionWeb, lang: str) -> bytes:
 <tr><td>{_esc(t['idioma'])}</td>
 <td><a href="/ajustes?lang=es">Español</a> ·
 <a href="/ajustes?lang=en">English</a></td></tr>
-</table></section>
+</table></div></section>
 <section class="tarjeta"><h3>{_esc(t['seguridad'])}</h3>
 <p class="suave">{_esc(t['seguridad_nota'])}</p>
+<p>{''.join(f'<span class="insignia est-ok">{x}</span> ' for x in ('127.0.0.1', 'Token', 'HttpOnly', 'SameSite=Strict', 'CSRF', 'CSP'))}</p>
 <p class="suave">{_esc(t['advertencia'])}</p></section>
+</div>
 {_tarjeta_sistema(app, lang)}"""
     return _pagina(app, lang, t["ajustes"], cuerpo, activa="/ajustes")
 
@@ -1576,31 +2274,35 @@ def _detalle(app: AplicacionWeb, lang: str, encargo_id: int,
     restante = (None if tope is None
                 else max(tope - datos["gastado_usd"], 0.0))
     conteo = datos["resumen"]["hallazgos"]
-    resumen_sev = _chips_severidad(conteo) or t["sin_datos"]
+    resumen_sev = _chips_severidad(conteo) or _esc(t["sin_datos"])
     hallazgos_html = "".join(
         _detalle_hallazgo(app, lang, d) for d in hallazgos)
     tareas_html = "".join(
-        f"<tr><td>{x.id}</td><td>{_esc(x.fase)}/{_esc(x.especialista)}</td>"
-        f"<td>{_esc(x.titulo)}</td><td>{_esc(x.estado)}</td></tr>"
+        f"<tr><td>{x.id}</td><td><code>{_esc(x.fase)}/{_esc(x.especialista)}</code></td>"
+        f"<td>{_esc(x.titulo)}</td><td>{_insignia_estado(x.estado)}</td></tr>"
         for x in tareas)
     objetivos_html = "".join(
-        f"<tr><td>{_esc(o.valor)}</td><td>{_esc(o.tipo)}</td>"
+        f"<tr><td><strong>{_esc(o.valor)}</strong></td><td>{_esc(o.tipo)}</td>"
         f"<td>{_esc(', '.join(str(p) for p in o.puertos) or '—')}</td>"
-        f"<td>{_esc(o.estado)}</td></tr>" for o in objetivos)
+        f"<td>{_insignia_estado(o.estado)}</td></tr>" for o in objetivos)
     denegaciones_html = "".join(
-        f"<li>{_esc(d.creado)} — {_esc(d.detalle)}</li>"
+        f'<li class="denegacion"><span class="cuando">'
+        f'{_esc(d.creado[:16].replace("T", " "))}</span>'
+        f'<span>{_esc(d.detalle)}</span></li>'
         for d in denegaciones) or (
         f'<li class="suave">{_esc(t["sin_datos"])}</li>')
     eventos_html = "".join(
-        f'<li><span class="cuando">{_esc(e.creado[:16])}</span>'
+        f'<li class="{e.tipo if e.tipo in _TIPOS_FEED else ""}">'
+        f'<span class="cuando">{_esc(e.creado[:16].replace("T", " "))}</span>'
         f'<span><span class="tipo">{_esc(e.tipo)}</span> — '
-        f'{_esc(e.detalle)}</span></li>' for e in eventos)
+        f'{_esc(e.detalle)}</span></li>' for e in eventos) or (
+        f'<li class="suave">{_esc(t["sin_eventos"])}</li>')
     estado_corrida = ""
     if corrida:
         estado_corrida = (
             f'<p>{_esc(t["corrida"])}: '
-            f'<strong>{_esc(corrida["estado"])}</strong>'
-            f' ({_esc(corrida["modo"])})'
+            f'{_insignia_estado(corrida["estado"])}'
+            f' <span class="suave">({_esc(corrida["modo"])})</span>'
             + (f' — {_esc(corrida["error"])}' if corrida.get("error")
                else "")
             + (f' — {corrida["resumen"]["hallazgos"]} hallazgos, '
@@ -1609,50 +2311,54 @@ def _detalle(app: AplicacionWeb, lang: str, encargo_id: int,
             + "</p>")
     grafo = app.grafo_encargo(encargo_id)
     grafo_html = f"""
-<section class="tarjeta"><div class="cab"><h3>{_esc(t['grafo'])}
-({grafo['total_nodos']} nodos, {grafo['total_aristas']} aristas)</h3>
+<section class="tarjeta"><div class="cab"><h3>{_esc(t['grafo'])}</h3>
+<span class="chip">{grafo['total_nodos']} {_esc(t['nodos'].lower())}</span>
+<span class="chip">{grafo['total_aristas']} {_esc(t['aristas'].lower())}</span>
 <a href="/activos?encargo={encargo_id}">{_esc(t['ver_todo'])}</a></div>
-{_grafo_svg(grafo)}</section>"""
+{_grafo_svg(grafo, lang)}</section>"""
     gasto_pct = (100 * datos["gastado_usd"] / tope if tope else None)
+    presupuesto_det = (
+        f"{_esc(t['tope'])} "
+        + ('US$%.2f' % tope if tope is not None else _esc(t['sin_tope']))
+        + (f" · {_esc(t['restante'])} US${restante:.4f}"
+           if restante is not None else "")
+        + f" · {datos['llamadas']} {_esc(t['llamadas'])}")
+    kpis_html = "".join((
+        _kpi(t["estado"], _insignia_estado(encargo.estado),
+             '⛔ detenido' if encargo.detenido else '', "encargos"),
+        _kpi(t["hallazgos"], str(len(hallazgos)), resumen_sev,
+             "hallazgos", "rojo"),
+        _kpi(t["progreso"],
+             f"{datos['tareas_completadas']}/{datos['tareas_total']}",
+             f"{100 * datos['progreso']:.0f}%", "benchmark", "verde",
+             extra=_barra(100 * datos['progreso'])),
+        _kpi(t["presupuesto"], f"US${datos['gastado_usd']:.4f}",
+             presupuesto_det, "dinero", "ambar",
+             extra=_barra(gasto_pct, 'gasto')),
+    ))
     cuerpo = f"""
 <p><a href="/encargos">{_esc(t['volver'])}</a></p>
 {_mensajes(mensaje, error)}
-<div class="kpis">
-<div class="kpi"><div class="etiqueta">{_esc(t['estado'])}</div>
-<div class="numero" style="font-size:1.45rem">{_esc(encargo.estado)}</div>
-<div class="detalle">{'⛔ detenido' if encargo.detenido else ''}</div></div>
-<div class="kpi"><div class="etiqueta">{_esc(t['hallazgos'])}</div>
-<div class="numero">{len(hallazgos)}</div>
-<div class="detalle">{resumen_sev}</div></div>
-<div class="kpi"><div class="etiqueta">{_esc(t['progreso'])}</div>
-<div class="numero">{datos['tareas_completadas']}/{datos['tareas_total']}</div>
-{_barra(100 * datos['progreso'])}</div>
-<div class="kpi"><div class="etiqueta">{_esc(t['presupuesto'])}</div>
-<div class="numero">US${datos['gastado_usd']:.4f}</div>
-{_barra(gasto_pct, 'gasto')}
-<div class="detalle">{_esc(t['tope'])}
-{'US$%.2f' % tope if tope is not None else _esc(t['sin_tope'])}
-{f"· {_esc(t['restante'])} US${restante:.4f}" if restante is not None else ''}
-· {datos['llamadas']} {_esc(t['llamadas'])}</div></div>
-</div>
+<div class="kpis">{kpis_html}</div>
+<div class="rejilla">
 <section class="tarjeta"><h3>#{encargo.id} {_esc(encargo.nombre)}</h3>
 {estado_corrida}
-<div class="fila-form">
 <form method="post" action="/encargo/{encargo.id}/presupuesto">
 <input type="hidden" name="csrf" value="{app.csrf()}">
-<div><label>{_esc(t['fijar'])}</label>
+<div class="fila-form"><div><label>{_esc(t['fijar'])}</label>
 <input name="tope" type="number" step="0.01" min="0.01" required
  placeholder="0.50"></div>
-<button type="submit">{_esc(t['fijar'])}</button></form>
+<div style="flex:0"><button type="submit">{_esc(t['fijar'])}</button></div></div></form>
+<div class="fila-acciones">
 <form method="post" action="/encargo/{encargo.id}/informe">
 <input type="hidden" name="csrf" value="{app.csrf()}">
 <button class="secundario" type="submit">{_esc(t['informe'])}</button></form>
-<form method="post" action="/encargo/{encargo.id}/detener">
-<input type="hidden" name="csrf" value="{app.csrf()}">
-<button class="peligro" type="submit">{_esc(t['detener'])}</button></form>
 <form method="post" action="/encargo/{encargo.id}/reanudar">
 <input type="hidden" name="csrf" value="{app.csrf()}">
 <button class="secundario" type="submit">{_esc(t['reanudar'])}</button></form>
+<form method="post" action="/encargo/{encargo.id}/detener">
+<input type="hidden" name="csrf" value="{app.csrf()}">
+<button class="peligro" type="submit">{_esc(t['detener'])}</button></form>
 </div></section>
 <section class="tarjeta"><h3>{_esc(t['corrida'])}</h3>
 <form method="post" action="/encargo/{encargo.id}/corrida">
@@ -1665,10 +2371,13 @@ def _detalle(app: AplicacionWeb, lang: str, encargo_id: int,
 <input name="iteraciones" type="number" min="1" max="10" value="3"></div>
 <div><label>Concurrencia</label>
 <input name="concurrencia" type="number" min="1" max="8" value="2"></div>
-<div><label><input type="checkbox" name="distribuidor" value="1" checked
- style="width:auto"> Distribuidor</label></div>
-<div><button type="submit">{_esc(t['lanzar'])}</button></div>
+</div>
+<div class="fila-acciones" style="justify-content:space-between">
+<label><input type="checkbox" name="distribuidor" value="1" checked
+ style="width:auto;margin:0 .4rem 0 0;vertical-align:middle"> Distribuidor</label>
+<button class="exito" type="submit">{_icono('rayo')} {_esc(t['lanzar'])}</button>
 </div></form></section>
+</div>
 <section class="tarjeta"><h3>{_esc(t['hallazgos'])} ({len(hallazgos)})</h3>
 {hallazgos_html or f'<p class="suave">{_esc(t["sin_datos"])}</p>'}
 </section>
@@ -1679,18 +2388,223 @@ def _detalle(app: AplicacionWeb, lang: str, encargo_id: int,
 <tr><th>Objetivo</th><th>{_esc(t['tipo'])}</th><th>Puertos</th>
 <th>{_esc(t['estado'])}</th></tr>{objetivos_html}</table></div></section>
 <section class="tarjeta"><h3>{_esc(t['tareas'])}</h3>
-<div class="tabla-envoltura"><table>
+<div class="tabla-envoltura feed-scroll"><table>
 <tr><th>#</th><th>Fase</th><th>Tarea</th><th>{_esc(t['estado'])}</th></tr>
 {tareas_html}</table></div></section>
 </div>
 <div class="rejilla ancha">
 <section class="tarjeta"><h3>{_esc(t['denegaciones'])}
-({len(denegaciones)})</h3><ul>{denegaciones_html}</ul></section>
+({len(denegaciones)})</h3><ul class="feed">{denegaciones_html}</ul></section>
 <section class="tarjeta"><h3>{_esc(t['eventos'])}</h3>
-<ul class="feed">{eventos_html}</ul></section>
+<div class="feed-scroll"><ul class="feed">{eventos_html}</ul></div></section>
 </div>"""
     return _pagina(app, lang, f"#{encargo.id} {encargo.nombre}", cuerpo,
-                   activa="/encargos")
+                   activa="/encargos", scripts=f"<script>{_JS_RED}</script>")
+
+
+# ------------------------------------------------------- JavaScript propio
+
+# Feed de actividad en vivo: consulta /api/actividad (misma sesión,
+# solo lectura) y pinta con textContent, nunca innerHTML.
+_JS_FEED = r"""
+(function () {
+  var lista = document.getElementById('feed-vivo');
+  if (!lista || !window.fetch) return;
+  var ind = document.getElementById('vivo-ind');
+  var ultimo = parseInt(lista.dataset.ultimo || '0', 10);
+  var maximo = parseInt(lista.dataset.max || '14', 10);
+  var completo = lista.dataset.completo === '1';
+  var tipos = {denegacion: 1, hallazgo: 1, corrida: 1, accion: 1};
+  function estado(ok) {
+    if (!ind) return;
+    ind.classList.toggle('pausa', !ok);
+    ind.lastChild.textContent = ok ? lista.dataset.vivo : lista.dataset.pausa;
+  }
+  function item(e) {
+    var li = document.createElement('li');
+    li.className = 'nuevo' + (tipos[e.tipo] ? ' ' + e.tipo : '');
+    var cuando = document.createElement('span');
+    cuando.className = 'cuando';
+    cuando.textContent = String(e.creado || '').slice(0, 16).replace('T', ' ');
+    var cuerpo = document.createElement('span');
+    var tipo = document.createElement('span');
+    tipo.className = 'tipo';
+    tipo.textContent = e.tipo;
+    var enlace = document.createElement('a');
+    enlace.href = '/encargo/' + encodeURIComponent(e.encargo_id);
+    enlace.textContent = '#' + e.encargo_id + (completo ? ' ' + e.encargo_nombre : '');
+    cuerpo.appendChild(tipo);
+    cuerpo.appendChild(document.createTextNode(' · '));
+    cuerpo.appendChild(enlace);
+    if (completo) cuerpo.appendChild(document.createElement('br'));
+    cuerpo.appendChild(document.createTextNode(' ' + (completo ? e.detalle : String(e.detalle).slice(0, 180))));
+    li.appendChild(cuando);
+    li.appendChild(cuerpo);
+    return li;
+  }
+  function consultar() {
+    if (document.hidden) return;
+    fetch('/api/actividad?desde=' + ultimo, {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (d) {
+        estado(true);
+        (d.eventos || []).forEach(function (e) {
+          var vacio = lista.querySelector('.vacio');
+          if (vacio) vacio.remove();
+          lista.insertBefore(item(e), lista.firstChild);
+          ultimo = Math.max(ultimo, e.id);
+        });
+        while (lista.children.length > maximo) lista.removeChild(lista.lastChild);
+      })
+      .catch(function () { estado(false); });
+  }
+  setInterval(consultar, 5000);
+  document.addEventListener('visibilitychange', consultar);
+})();
+"""
+
+# Red de activos: zoom con rueda/botones, pan con arrastre, clic en un
+# nodo para su detalle y filtros por tipo y severidad.
+_JS_RED = r"""
+(function () {
+  document.querySelectorAll('.red').forEach(function (red) {
+    var svg = red.querySelector('svg.grafo-svg');
+    var vista = svg.querySelector('.vista');
+    var datos = JSON.parse(red.querySelector('script.datos-red').textContent);
+    var panel = red.querySelector('.detalle-nodo');
+    var marca = red.id + '-flecha';
+    var vb = svg.viewBox.baseVal;
+    var tx = 0, ty = 0, k = 1;
+    function aplicar() { vista.setAttribute('transform', 'translate(' + tx + ',' + ty + ') scale(' + k + ')'); }
+    function punto(ev) {
+      var p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY;
+      return p.matrixTransform(svg.getScreenCTM().inverse());
+    }
+    function zoom(f, cx, cy) {
+      var nk = Math.max(0.3, Math.min(6, k * f)); f = nk / k;
+      tx = cx - (cx - tx) * f; ty = cy - (cy - ty) * f; k = nk; aplicar();
+    }
+    svg.addEventListener('wheel', function (ev) {
+      ev.preventDefault(); var p = punto(ev);
+      zoom(ev.deltaY < 0 ? 1.15 : 1 / 1.15, p.x, p.y);
+    }, {passive: false});
+    var arrastre = null, movido = false;
+    svg.addEventListener('pointerdown', function (ev) {
+      if (ev.button !== 0) return;
+      arrastre = {p: punto(ev), tx: tx, ty: ty, id: ev.pointerId}; movido = false;
+    });
+    svg.addEventListener('pointermove', function (ev) {
+      if (!arrastre) return;
+      var p = punto(ev), dx = p.x - arrastre.p.x, dy = p.y - arrastre.p.y;
+      if (!movido && Math.abs(dx) + Math.abs(dy) < 3) return;
+      if (!movido) { movido = true; svg.classList.add('arrastrando'); try { svg.setPointerCapture(arrastre.id); } catch (e) {} }
+      tx = arrastre.tx + dx; ty = arrastre.ty + dy; aplicar();
+    });
+    function soltar() { arrastre = null; svg.classList.remove('arrastrando'); }
+    svg.addEventListener('pointerup', soltar);
+    svg.addEventListener('pointercancel', soltar);
+    red.querySelectorAll('[data-zoom]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var cx = vb.x + vb.width / 2, cy = vb.y + vb.height / 2;
+        if (b.dataset.zoom === 'mas') zoom(1.3, cx, cy);
+        else if (b.dataset.zoom === 'menos') zoom(1 / 1.3, cx, cy);
+        else { tx = 0; ty = 0; k = 1; aplicar(); }
+      });
+    });
+    function el(tag, clase, texto) {
+      var e = document.createElement(tag);
+      if (clase) e.className = clase;
+      if (texto !== undefined) e.textContent = texto;
+      return e;
+    }
+    function limpiar() {
+      svg.classList.remove('enfocado');
+      svg.querySelectorAll('.seleccionado,.vecino').forEach(function (n) { n.classList.remove('seleccionado', 'vecino'); });
+      svg.querySelectorAll('.arista.resaltada').forEach(function (a) { a.classList.remove('resaltada'); a.setAttribute('marker-end', 'url(#' + marca + ')'); });
+      panel.textContent = '';
+      panel.appendChild(el('p', 'tenue', datos.textos.sel));
+    }
+    function seleccionar(id) {
+      limpiar();
+      var nodo = svg.querySelector('.nodo[data-id="' + id + '"]');
+      var info = datos.nodos[id];
+      if (!nodo || !info) return;
+      svg.classList.add('enfocado');
+      nodo.classList.add('seleccionado');
+      svg.querySelectorAll('.arista').forEach(function (a) {
+        if (a.dataset.o === id || a.dataset.d === id) {
+          a.classList.add('resaltada');
+          a.setAttribute('marker-end', 'url(#' + marca + '-on)');
+          var otro = a.dataset.o === id ? a.dataset.d : a.dataset.o;
+          var v = svg.querySelector('.nodo[data-id="' + otro + '"]');
+          if (v) v.classList.add('vecino');
+        }
+      });
+      panel.textContent = '';
+      var insignia = el('span', 'insignia', info.tipo);
+      insignia.style.setProperty('--c', datos.colores[info.tipo] || '#94a3b8');
+      panel.appendChild(insignia);
+      if (info.sev) {
+        var s = el('span', 'insignia sev-' + info.sev, info.sev);
+        s.style.marginLeft = '.35rem';
+        panel.appendChild(s);
+      }
+      panel.appendChild(el('div', 'titulo-nodo', info.etiqueta));
+      var dl = el('dl');
+      function fila(k, v) { dl.appendChild(el('dt', '', k)); dl.appendChild(el('dd', '', v)); }
+      fila(datos.textos.clave, info.clave);
+      Object.keys(info.datos || {}).forEach(function (k) {
+        var v = info.datos[k];
+        fila(k, typeof v === 'object' ? JSON.stringify(v) : String(v));
+      });
+      panel.appendChild(dl);
+      var con = (info.sal || []).map(function (r) { return [datos.textos.sal, r[0], r[1]]; })
+        .concat((info.ent || []).map(function (r) { return [datos.textos.ent, r[0], r[1]]; }));
+      if (con.length) {
+        panel.appendChild(el('strong', '', datos.textos.con + ' (' + con.length + ')'));
+        var ul = el('ul');
+        con.forEach(function (c) {
+          var li = el('li');
+          var a = el('a', '', (datos.nodos[c[2]] || {}).etiqueta || c[2]);
+          a.href = '#';
+          a.addEventListener('click', function (ev) { ev.preventDefault(); seleccionar(c[2]); });
+          li.appendChild(document.createTextNode(c[0] + ' ' + c[1] + ': '));
+          li.appendChild(a);
+          ul.appendChild(li);
+        });
+        panel.appendChild(ul);
+      }
+    }
+    svg.addEventListener('click', function (ev) {
+      if (movido) { movido = false; return; }
+      var g = ev.target.closest('.nodo');
+      if (g) seleccionar(g.dataset.id); else limpiar();
+    });
+    svg.addEventListener('keydown', function (ev) {
+      var g = ev.target.closest && ev.target.closest('.nodo');
+      if (g && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); seleccionar(g.dataset.id); }
+      if (ev.key === 'Escape') limpiar();
+    });
+    function filtrar() {
+      var tipos = {}, sevs = {}, oculto = {};
+      red.querySelectorAll('input[data-filtro="tipo"]').forEach(function (i) { tipos[i.value] = i.checked; });
+      red.querySelectorAll('input[data-filtro="sev"]').forEach(function (i) { sevs[i.value] = i.checked; });
+      svg.querySelectorAll('.nodo').forEach(function (n) {
+        var sev = n.dataset.sev;
+        var esconder = tipos[n.dataset.tipo] === false || (sev && sevs[sev] === false);
+        oculto[n.dataset.id] = esconder;
+        n.classList.toggle('oculto', !!esconder);
+      });
+      svg.querySelectorAll('.arista').forEach(function (a) {
+        a.classList.toggle('oculto', !!(oculto[a.dataset.o] || oculto[a.dataset.d]));
+      });
+      var sel = svg.querySelector('.nodo.seleccionado');
+      if (sel && sel.classList.contains('oculto')) limpiar();
+    }
+    red.querySelectorAll('input[data-filtro]').forEach(function (i) { i.addEventListener('change', filtrar); });
+  });
+})();
+"""
 
 
 
@@ -1844,6 +2758,24 @@ class _Manejador(BaseHTTPRequestHandler):
                     "modelos": self.app.modelos(),
                     "sistema": self.app.estado_sistema(),
                 }
+                self._responder(
+                    HTTPStatus.OK,
+                    json.dumps(datos, ensure_ascii=False,
+                               default=str).encode("utf-8"),
+                    "application/json; charset=utf-8", cabeceras)
+                return
+            elif ruta == "/api/actividad":
+                # Feed en vivo: solo lectura, misma autenticación.
+                desde = int((consulta.get("desde") or ["0"])[0] or 0)
+                eventos = [d for d in self.app.eventos_todos(200)
+                           if d["evento"].id > desde][::-1]
+                datos = {"eventos": [{
+                    "id": d["evento"].id, "tipo": d["evento"].tipo,
+                    "detalle": d["evento"].detalle,
+                    "creado": d["evento"].creado,
+                    "encargo_id": d["encargo_id"],
+                    "encargo_nombre": d["encargo_nombre"],
+                } for d in eventos]}
                 self._responder(
                     HTTPStatus.OK,
                     json.dumps(datos, ensure_ascii=False,
