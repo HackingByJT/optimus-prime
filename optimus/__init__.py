@@ -1,8 +1,8 @@
 """Optimus Prime: red team profesional solo dentro del alcance autorizado.
 
-Fase 6.1: distribuidor de agentes, plantillas propias, especialistas
-API y WiFi autorizado, arsenal potente validado y forma de ataque
-por hallazgo, sobre especialistas OWASP e iteraciones.
+Fase 6.2: detectores deterministas de hallazgos desde salidas de
+acciones y patrones aplicados del estudio de Decepticon, sobre
+distribuidor, plantillas, especialistas OWASP/API y WiFi autorizado.
 """
 
-__version__ = "0.6.1"
+__version__ = "0.6.2"

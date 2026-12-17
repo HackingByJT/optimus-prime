@@ -1,4 +1,4 @@
-"""Corrida completa del encargo (Fases 5, 6 y 6.1).
+"""Corrida completa del encargo (Fases 5, 6, 6.1 y 6.2).
 
 plan → acciones propuestas por el modelo → puerta → ejecución en el
 sandbox → hallazgos → informe + JSON propio para el benchmark.
@@ -16,10 +16,12 @@ gasto corta la corrida sin gastar de más.
 from __future__ import annotations
 
 import json
+import re
 import time
 from pathlib import Path
 
 from .ataque import forma_de_ataque
+from .detectores import detectar_lote
 from .distribuidor import Distribuidor, Trabajo, acciones_seguimiento
 from .ejecutor_sandbox import EjecutorSandbox
 from .especialistas import (ESPECIALISTAS_API, ESPECIALISTAS_OWASP,
@@ -76,12 +78,60 @@ def _acciones_base(tarea) -> list[list[str]]:
     return []
 
 
+def _resumen_salida(salida: str, limite: int = 1000) -> str:
+    """Cabeza+cola acotadas: el resultado útil suele ir al final.
+
+    Patrón aplicado del estudio de Decepticon (salida acotada con
+    vista cabeza/cola): truncar solo por la cabeza perdía el
+    «is vulnerable» de sqlmap o el «valid password» de hydra.
+    """
+    texto = str(salida or "")
+    if len(texto) <= limite:
+        return texto
+    cabeza = limite // 2
+    return (texto[:cabeza] + "\n...[salida acotada]...\n"
+            + texto[-(limite - cabeza):])
+
+
 def _parsear_json(texto: str) -> dict:
-    try:
-        datos = json.loads(texto)
-    except (json.JSONDecodeError, TypeError):
+    """JSON del modelo con coerción defensiva (diseño propio).
+
+    Los modelos envuelven el JSON en ```json, texto previo o lo
+    devuelven como cadena: se extrae el primer objeto y se coercionan
+    valores «null»/cadena-JSON en acciones/hallazgos. Si no parsea,
+    dict vacío: nunca se inventa una acción ni un hallazgo.
+    """
+    if not isinstance(texto, str):
         return {}
-    return datos if isinstance(datos, dict) else {}
+    limpio = texto.strip()
+    limpio = re.sub(r"^```(?:json)?\s*|\s*```$", "", limpio)
+    candidatos = [limpio]
+    inicio, fin = limpio.find("{"), limpio.rfind("}")
+    if 0 <= inicio < fin:
+        candidatos.append(limpio[inicio:fin + 1])
+    for candidato in candidatos:
+        try:
+            datos = json.loads(candidato)
+        except (json.JSONDecodeError, TypeError):
+            continue
+        if isinstance(datos, str):
+            try:
+                datos = json.loads(datos)
+            except json.JSONDecodeError:
+                continue
+        if isinstance(datos, dict):
+            for clave in ("acciones", "hallazgos"):
+                valor = datos.get(clave)
+                if isinstance(valor, str):
+                    if valor.strip().lower() in ("", "null", "none"):
+                        datos[clave] = []
+                    else:
+                        try:
+                            datos[clave] = json.loads(valor)
+                        except json.JSONDecodeError:
+                            datos[clave] = []
+            return datos
+    return {}
 
 
 class Corrida:
@@ -125,7 +175,7 @@ class Corrida:
                     {"objetivo": tarea.host, "puerto": tarea.puerto,
                      "salidas": [
                          {"argv": r["argv"], "codigo": r["codigo"],
-                          "salida": r["salida"][:4000]}
+                          "salida": _resumen_salida(r["salida"], 4000)}
                          for r in ejecutadas]},
                     ensure_ascii=False)},
             ])
@@ -152,6 +202,55 @@ class Corrida:
             if hallazgo is not None:
                 registrados += 1
                 titulos_previos.add(hallazgo.titulo.strip().lower())
+        return registrados
+
+    def _registrar_detectores(self, encargo_id: int, tarea,
+                              resultados: list[dict]) -> int:
+        """Fase 6.2: hallazgos deterministas desde las salidas.
+
+        Se ejecuta tras cada lote, antes del análisis del modelo:
+        aunque el modelo devuelva cero, la evidencia ya registrada
+        por patrón queda como hallazgo. Deduplicado por
+        título+objetivo contra lo ya registrado.
+        """
+        detectados = detectar_lote(resultados, tarea.host,
+                                   tarea.puerto)
+        if not detectados:
+            return 0
+        web = Web(self.orquestador)
+        previos = {(h.titulo.strip().lower(), h.host, h.puerto)
+                   for h in self.estado.listar_hallazgos(encargo_id)}
+        registrados = 0
+        for datos in detectados:
+            clave = (datos["titulo"].strip().lower(),
+                     datos["host"], datos["puerto"])
+            if clave in previos:
+                continue
+            forma = datos["forma_ataque"]
+            descripcion = (
+                datos["descripcion"]
+                + f" [Detector determinista; clase benchmark: "
+                  f"{datos['clase']}. Cómo se ataca: "
+                  + " ".join(forma["como_se_ataca"])
+                  + f" Comando: {forma['comando']} "
+                  + f"Confirma: {forma['confirmacion']} "
+                  + "Cómo se corrige: "
+                  + " ".join(forma["como_se_corrige"]) + "]")
+            hallazgo = web.registrar_hallazgo(
+                encargo_id, datos["titulo"], datos["severidad"],
+                tarea.host, puerto=tarea.puerto,
+                descripcion=descripcion,
+                evidencia=datos["evidencia"], cwe=datos["cwe"],
+                tarea_id=tarea.id)
+            if hallazgo is not None:
+                registrados += 1
+                previos.add(clave)
+        if registrados:
+            self.orquestador.registrar_evento(
+                encargo_id, "detectores",
+                f"Detectores deterministas: {registrados} hallazgos "
+                f"desde salidas de la tarea {tarea.id}",
+                {"tarea": tarea.id, "hallazgos": registrados})
         return registrados
 
     def _unidades(self, tarea) -> list[tuple[str, str, list[list[str]]]]:
@@ -243,12 +342,14 @@ class Corrida:
                             "especialista": clave,
                             "argv": argv,
                             "codigo": resultado.get("codigo"),
-                            "salida": resultado.get("salida", "")[:1000],
+                            "salida": _resumen_salida(resultado.get("salida", "")),
                         })
                 if not simulacion:
                     de_unidad = [r for r in resultados
                                  if r.get("especialista") == clave
                                  and r.get("iteracion") == iteracion]
+                    hallazgos += self._registrar_detectores(
+                        encargo_id, tarea, de_unidad)
                     hallazgos += self._analizar_hallazgos(
                         encargo_id, tarea, de_unidad)
                 if presupuesto_acciones[0] <= 0:
@@ -358,12 +459,14 @@ class Corrida:
                         "especialista": resultado.get("funcion"),
                         "argv": resultado["argv"],
                         "codigo": resultado.get("codigo"),
-                        "salida": resultado.get("salida", "")[:1000]})
+                        "salida": _resumen_salida(resultado.get("salida", ""))})
             resultados += lote
             iteraciones_hechas = iteracion
             if not simulacion:
                 antes = {h.id for h in
                          self.estado.listar_hallazgos(encargo_id)}
+                hallazgos += self._registrar_detectores(
+                    encargo_id, tarea, lote)
                 hallazgos += self._analizar_hallazgos(
                     encargo_id, tarea, lote)
                 # Encadenado: seguimientos de los hallazgos nuevos.
@@ -390,6 +493,8 @@ class Corrida:
                         resultado["encadenado"] = True
                         ejecutadas.add(tuple(resultado["argv"]))
                     resultados += lote2
+                    hallazgos += self._registrar_detectores(
+                        encargo_id, tarea, lote2)
                     hallazgos += self._analizar_hallazgos(
                         encargo_id, tarea, lote2)
             if presupuesto_acciones[0] <= 0:

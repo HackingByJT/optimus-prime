@@ -29,6 +29,11 @@ TIMEOUT_DEFECTO = 60.0
 
 # Metacaracteres de shell y sustituciones: nunca en un argv válido.
 _METACARACTERES = re.compile(r"[;&|`$<>\n\r\x00]|\$\(|&&|\|\|")
+# En el cuerpo JSON de una petición (curl -d/--json) el $ es dato, no
+# shell: operadores NoSQL ($ne/$gt) deben poder probarse (Fase 6.2).
+# Sin shell libre el argv nunca se interpreta: se sigue rechazando
+# $(...), backticks, ; & | < > y saltos de línea también en el cuerpo.
+_METACARACTERES_CUERPO = re.compile(r"[;&|`<>\n\r\x00]|\$\(|&&|\|\|")
 _RE_HOST = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$")
 _RE_PUERTOS = re.compile(r"^\d{1,5}([,-]\d{1,5})*$")
 
@@ -876,8 +881,11 @@ def validar_argv(argv: object, accion: str | None = None) -> ObjetivoArgv:
             or any(not isinstance(a, str) or not a for a in argv):
         raise ArgvRechazado("argv debe ser una lista de textos no vacía")
     argv = list(argv)
-    for arg in argv:
-        if _METACARACTERES.search(arg):
+    for i, arg in enumerate(argv):
+        es_cuerpo = i > 0 and argv[i - 1] in (
+            "-d", "--data", "--data-raw", "--data-binary", "--json")
+        patron = _METACARACTERES_CUERPO if es_cuerpo else _METACARACTERES
+        if patron.search(arg):
             raise ArgvRechazado(
                 f"metacarácter de shell no permitido en argv: {arg!r}")
     binario = argv[0].rsplit("/", 1)[-1]

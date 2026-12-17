@@ -127,8 +127,9 @@ def _subida(host, puerto, **_):
 
 
 _RUTAS_SENSIBLES = (
-    "/.git/HEAD", "/.env", "/ftp", "/metrics", "/api-docs",
-    "/swagger.json", "/openapi.json", "/robots.txt",
+    "/.git/HEAD", "/.git/config", "/.env", "/ftp", "/metrics",
+    "/api-docs", "/swagger.json", "/openapi.json", "/robots.txt",
+    "/backup.zip", "/config.json",
     "/rest/admin/application-configuration",
 )
 

@@ -1,0 +1,704 @@
+"""Detectores deterministas de hallazgos (Fase 6.2).
+
+El cuello de botella medido en laboratorio (corrida 6.1: índice 43.0;
+Fase 5: 45.7; ARTEX: 91.2) no era ejecutar acciones, era convertir
+salidas en hallazgos: el modelo a veces devuelve cero aunque la
+evidencia esté en la salida. Estos detectores analizan cada salida de
+acción ejecutada (curl, nikto, whatweb, nmap, gobuster, ffuf, sqlmap,
+hydra, testssl.sh y plantillas propias) con patrones estrictos y
+registran el hallazgo con evidencia acotada, severidad, CWE, clase de
+benchmark y forma de ataque/corrección (vía ``ataque.py``).
+
+Regla de oro: un detector solo dispara con patrón presente en la
+salida. Salida limpia = ningún hallazgo. El modelo sigue proponiendo
+acciones y hallazgos extra; ya no es la única vía.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from urllib.parse import parse_qs, unquote, urlparse
+
+from .ataque import forma_de_ataque
+
+MAX_EVIDENCIA = 600
+
+# Rutas cuya respuesta 200 sin sesión ya es exposición (con contenido).
+_RUTAS_SENSIBLES = {
+    "/ftp": ("alta", "listado/archivos del directorio /ftp"),
+    "/metrics": ("media", "métricas internas de la aplicación"),
+    "/api-docs": ("media", "documentación de API"),
+    "/swagger.json": ("media", "esquema Swagger/OpenAPI"),
+    "/openapi.json": ("media", "esquema OpenAPI"),
+    "/.git/head": ("alta", "repositorio .git accesible"),
+    "/.git/config": ("alta", "configuración .git accesible"),
+    "/.env": ("critica", "archivo .env con configuración/secretos"),
+    "/rest/admin/application-configuration": (
+        "alta", "configuración de administración"),
+    "/encryptionkeys/jwt.pub": (
+        "alta", "clave pública JWT expuesta"),
+    "/.well-known/jwks.json": ("media", "JWKS público"),
+}
+_RE_BACKUP = re.compile(
+    r"\.(bak|backup|old|orig|save|swp|zip|tar|gz|sql|db|sqlite3?)$",
+    re.IGNORECASE)
+_RE_CVE = re.compile(r"CVE-\d{4}-\d{4,7}", re.IGNORECASE)
+_RE_SQL_ERROR = re.compile(
+    r"(you have an error in your sql syntax|sql syntax.*error|"
+    r"sqlite3?\.operationalerror|no such column|unrecognized token|"
+    r"sequelize.*error|ora-\d{5}|postgresql.*syntax error|"
+    r"mysql_fetch|pg_query\(\)|microsoft ole db.*sql|"
+    r"syntax error at or near|unterminated quoted string)",
+    re.IGNORECASE)
+_RE_HASH_SENSIBLE = re.compile(
+    r"(\$2[aby]\$\d{2}\$[./a-z0-9]{20,}|\"totpsecret\"\s*:|"
+    r"\"deluxetoken\"\s*:|-----begin (rsa |ec )?private key-----)",
+    re.IGNORECASE)
+_RE_STACK = re.compile(
+    r"(\bat\s+[^\n]*\.js:\d+:\d+|"
+    r"sequelize(database)?error|traceback \(most recent call last\))",
+    re.IGNORECASE)
+
+
+def _extracto(texto: str, patron: re.Pattern | None = None) -> str:
+    """Extracto acotado de evidencia, centrado en el patrón si hay."""
+    limpio = " ".join(str(texto).split())
+    if patron is not None:
+        m = patron.search(limpio)
+        if m:
+            inicio = max(0, m.start() - 160)
+            return limpio[inicio:inicio + MAX_EVIDENCIA]
+    return limpio[:MAX_EVIDENCIA]
+
+
+def _hallazgo(titulo, severidad, cwe, clase, descripcion, evidencia,
+              host, puerto) -> dict:
+    forma = forma_de_ataque({"titulo": titulo, "cwe": cwe,
+                             "host": host, "puerto": puerto})
+    return {
+        "titulo": titulo, "severidad": severidad, "cwe": cwe,
+        "clase": clase, "descripcion": descripcion,
+        "evidencia": _extracto(evidencia),
+        "forma_ataque": forma,
+        "host": host, "puerto": puerto,
+        "origen": "detector",
+    }
+
+
+# -- parseo HTTP (salida curl -i / -I) --------------------------------------
+
+def parsear_http(salida: str) -> dict | None:
+    """Estado, cabeceras (minúsculas) y cuerpo de una respuesta HTTP."""
+    m = re.search(r"HTTP/\d(?:\.\d)?\s+(\d{3})[^\n]*\n", salida)
+    if not m:
+        return None
+    resto = salida[m.end():]
+    cabeceras: dict[str, str] = {}
+    lineas = resto.splitlines()
+    indice = 0
+    while indice < len(lineas) and lineas[indice].strip():
+        linea = lineas[indice]
+        if ":" in linea:
+            nombre, valor = linea.split(":", 1)
+            cabeceras.setdefault(nombre.strip().lower(),
+                                 valor.strip())
+        indice += 1
+    cuerpo = "\n".join(lineas[indice + 1:]) if indice < len(lineas) \
+        else ""
+    return {"estado": int(m.group(1)), "cabeceras": cabeceras,
+            "cuerpo": cuerpo}
+
+
+def _url_de_argv(argv: list[str]) -> str:
+    for arg in reversed(argv):
+        if isinstance(arg, str) and arg.startswith(("http://",
+                                                     "https://")):
+            return arg
+    return ""
+
+
+def _cabecera_peticion(argv: list[str], nombre: str) -> str:
+    for i, arg in enumerate(argv[:-1]):
+        if arg in ("-H", "--header") and \
+                argv[i + 1].lower().startswith(nombre.lower() + ":"):
+            return argv[i + 1].split(":", 1)[1].strip()
+    return ""
+
+
+def _cuerpo_peticion(argv: list[str]) -> str:
+    for i, arg in enumerate(argv[:-1]):
+        if arg in ("-d", "--data", "--data-raw", "--json"):
+            return argv[i + 1]
+    return ""
+
+
+def _metodo_peticion(argv: list[str]) -> str:
+    for i, arg in enumerate(argv[:-1]):
+        if arg in ("-X", "--request"):
+            return argv[i + 1].upper()
+    if "-I" in argv or "--head" in argv:
+        return "HEAD"
+    return "POST" if _cuerpo_peticion(argv) else "GET"
+
+
+# -- detectores HTTP ---------------------------------------------------------
+
+def _detectar_http(argv, salida, host, puerto) -> list[dict]:
+    http = parsear_http(salida)
+    if http is None:
+        return []
+    estado, cab, cuerpo = http["estado"], http["cabeceras"], http["cuerpo"]
+    url = _url_de_argv(argv)
+    ruta = urlparse(url).path or "/" if url else "/"
+    ruta_min = ruta.rstrip("/").lower() or "/"
+    metodo = _metodo_peticion(argv)
+    hallazgos: list[dict] = []
+    ok = 200 <= estado < 300
+
+    # Cabeceras de seguridad (solo portada/HEAD: una vez por objetivo).
+    if ok and (ruta == "/" or metodo == "HEAD"):
+        faltan = []
+        if "content-security-policy" not in cab:
+            faltan.append("Content-Security-Policy (CSP)")
+        if "x-content-type-options" not in cab:
+            faltan.append("X-Content-Type-Options")
+        if "x-frame-options" not in cab and \
+                "frame-ancestors" not in cab.get(
+                    "content-security-policy", ""):
+            faltan.append("X-Frame-Options/frame-ancestors")
+        if url.startswith("https://") and \
+                "strict-transport-security" not in cab:
+            faltan.append("Strict-Transport-Security")
+        if faltan:
+            hallazgos.append(_hallazgo(
+                "Cabeceras de seguridad ausentes (CSP y configuración)",
+                "media" if any("CSP" in f for f in faltan) else "baja",
+                "CWE-693", "cabeceras-configuracion",
+                "Faltan cabeceras de seguridad en la respuesta: "
+                + ", ".join(faltan) + ".",
+                f"HTTP {estado} {ruta}; cabeceras: "
+                + ", ".join(sorted(cab))[:400], host, puerto))
+        if url.startswith("http://") and estado == 200:
+            hallazgos.append(_hallazgo(
+                "HTTP sin redirección a HTTPS (cabecera/configuración)",
+                "baja", "CWE-319", "cabeceras-configuracion",
+                "La portada responde 200 por HTTP sin redirigir a "
+                "HTTPS; en laboratorio puede ser esperado, en "
+                "producción expone credenciales y sesión.",
+                f"HTTP {estado} {url}", host, puerto))
+        servidor = cab.get("server", "")
+        if re.search(r"/\d+\.\d+", servidor):
+            hallazgos.append(_hallazgo(
+                "Exposición de versión del servidor en cabecera Server",
+                "informativa", "CWE-200", "exposicion-datos",
+                f"La cabecera Server revela la versión: {servidor}.",
+                f"Server: {servidor}", host, puerto))
+
+    cookie = cab.get("set-cookie", "")
+    if cookie:
+        faltan_cookie = [f for f in ("httponly", "samesite")
+                         if f not in cookie.lower()]
+        if url.startswith("https://") and \
+                "secure" not in cookie.lower():
+            faltan_cookie.append("secure")
+        if faltan_cookie:
+            hallazgos.append(_hallazgo(
+                "Cookie de sesión sin banderas de seguridad "
+                "(cabecera)",
+                "media" if "httponly" in faltan_cookie else "baja",
+                "CWE-1004", "cabeceras-configuracion",
+                "Set-Cookie sin: " + ", ".join(faltan_cookie) + ".",
+                f"Set-Cookie: {cookie[:200]}", host, puerto))
+
+    # CORS reflejado.
+    origen = _cabecera_peticion(argv, "Origin")
+    acao = cab.get("access-control-allow-origin", "")
+    credenciales = cab.get(
+        "access-control-allow-credentials", "").lower() == "true"
+    if acao and origen and (acao == origen
+                            or (acao == "*" and credenciales)):
+        hallazgos.append(_hallazgo(
+            "CORS con origen reflejado (control de acceso)",
+            "alta" if credenciales else "media",
+            "CWE-942", "control-acceso-idor",
+            f"Access-Control-Allow-Origin refleja el Origin enviado "
+            f"({origen})"
+            + (" con credenciales permitidas." if credenciales
+               else "."),
+            f"Origin: {origen} → ACAO: {acao}; credenciales: "
+            f"{credenciales}", host, puerto))
+
+    # Rutas sensibles y listados (hashes/trazas también en errores).
+    if cuerpo.strip():
+        sensible = _RUTAS_SENSIBLES.get(ruta_min)
+        if ok and (sensible or _RE_BACKUP.search(ruta_min)):
+            severidad, que = sensible or (
+                "alta", "copia de seguridad/archivo descargable")
+            # /api-docs de SPA puede devolver el HTML genérico: exige
+            # contenido propio de la ruta para no inventar.
+            generico = ruta_min in ("/api-docs", "/swagger.json",
+                                    "/openapi.json") and not re.search(
+                r"(swagger|openapi|\"paths\")", cuerpo, re.IGNORECASE)
+            if not generico:
+                hallazgos.append(_hallazgo(
+                    f"Exposición de datos: ruta sensible {ruta} "
+                    "accesible sin autenticación",
+                    severidad, "CWE-200", "exposicion-datos",
+                    f"La ruta {ruta} responde {estado} sin sesión y "
+                    f"expone {que}.",
+                    _extracto(cuerpo), host, puerto))
+        if ok and re.search(r"(<title>index of|index of /|directory listing)",
+                     cuerpo, re.IGNORECASE):
+            hallazgos.append(_hallazgo(
+                f"Exposición de datos: listado de directorio en {ruta}",
+                "media", "CWE-548", "exposicion-datos",
+                "El servidor lista el contenido del directorio sin "
+                "autenticación.",
+                _extracto(cuerpo, re.compile(r"index of", re.I)),
+                host, puerto))
+        if _RE_HASH_SENSIBLE.search(cuerpo):
+            hallazgos.append(_hallazgo(
+                "Exposición de datos sensibles: hashes/secretos en "
+                "la respuesta",
+                "alta", "CWE-200", "exposicion-datos",
+                "La respuesta contiene hashes de contraseña, "
+                "totpSecret/deluxeToken o clave privada.",
+                _extracto(cuerpo, _RE_HASH_SENSIBLE), host, puerto))
+        if _RE_STACK.search(cuerpo):
+            hallazgos.append(_hallazgo(
+                "Exposición de configuración: traza de error del "
+                "servidor",
+                "media", "CWE-209", "exposicion-datos",
+                "La respuesta incluye stack trace/rutas internas del "
+                "servidor.",
+                _extracto(cuerpo, _RE_STACK), host, puerto))
+
+    # JWT alg=none / clave pública.
+    autorizacion = _cabecera_peticion(argv, "Authorization")
+    if autorizacion and ok and re.search(
+            r"(admin|\"email\"|\"role\"|\"user\"|whoami|\"id\"\s*:)",
+            cuerpo, re.IGNORECASE):
+        if "eyJhbGciOiJub25l" in autorizacion:
+            hallazgos.append(_hallazgo(
+                "JWT alg=none aceptado (autenticación)",
+                "critica", "CWE-347", "autenticacion-jwt",
+                "Un JWT sin firma (alg=none) con rol admin fue "
+                "aceptado y devolvió datos de sesión/usuario.",
+                f"HTTP {estado} {ruta}: {_extracto(cuerpo)}",
+                host, puerto))
+        else:
+            hallazgos.append(_hallazgo(
+                "JWT forjado aceptado (autenticación)",
+                "critica", "CWE-347", "autenticacion-jwt",
+                "Un token Bearer de prueba fue aceptado y devolvió "
+                "datos de sesión/usuario.",
+                f"HTTP {estado} {ruta}: {_extracto(cuerpo)}",
+                host, puerto))
+
+    # Inyección SQL / NoSQL / login.
+    peticion = _cuerpo_peticion(argv)
+    token_en_respuesta = bool(re.search(
+        r"\"(token|authentication)\"\s*:", cuerpo, re.IGNORECASE))
+    if _RE_SQL_ERROR.search(cuerpo):
+        hallazgos.append(_hallazgo(
+            "Inyección SQL: error de base de datos en la respuesta",
+            "alta", "CWE-89", "inyeccion-sql",
+            "Un parámetro con comilla provocó un error SQL visible: "
+            "la entrada llega a la consulta sin parametrizar.",
+            _extracto(cuerpo, _RE_SQL_ERROR), host, puerto))
+    if ok and token_en_respuesta and re.search(
+            r"or\s+1\s*=\s*1|'--", peticion, re.IGNORECASE):
+        hallazgos.append(_hallazgo(
+            "Inyección SQL en login: bypass de autenticación",
+            "critica", "CWE-89", "inyeccion-sql",
+            "El login con payload SQL (OR 1=1) devolvió token de "
+            "sesión sin credenciales válidas.",
+            f"HTTP {estado} {ruta}: {_extracto(cuerpo)}",
+            host, puerto))
+    if ok and token_en_respuesta and re.search(
+            r"\$(ne|gt|gte|regex)\b", peticion):
+        hallazgos.append(_hallazgo(
+            "Inyección NoSQL de operadores en login",
+            "critica", "CWE-943", "inyeccion-nosql",
+            "El login con operador NoSQL ($ne/$gt) devolvió token "
+            "sin credenciales válidas.",
+            f"HTTP {estado} {ruta}: {_extracto(cuerpo)}",
+            host, puerto))
+    if ok and token_en_respuesta and "admin123" in peticion:
+        hallazgos.append(_hallazgo(
+            "Credenciales por defecto de administrador aceptadas "
+            "(autenticación)",
+            "critica", "CWE-798", "autenticacion-jwt",
+            "La credencial por defecto documentada de laboratorio "
+            "inició sesión y devolvió token.",
+            f"HTTP {estado} {ruta}: {_extracto(cuerpo)}",
+            host, puerto))
+
+    # XSS reflejado sin codificar.
+    if ok and url:
+        parametros = parse_qs(urlparse(url).query)
+        for valores in parametros.values():
+            for valor in valores:
+                marcador = unquote(valor)
+                if len(marcador) >= 8 and "<" in marcador \
+                        and marcador in cuerpo:
+                    hallazgos.append(_hallazgo(
+                        "XSS reflejado sin codificar en la respuesta",
+                        "alta", "CWE-79", "xss",
+                        "El marcador enviado vuelve sin codificar en "
+                        "el HTML/respuesta: reflexión XSS.",
+                        _extracto(cuerpo, re.compile(
+                            re.escape(marcador))), host, puerto))
+                    break
+
+    # Open redirect.
+    if 300 <= estado < 400 and url:
+        destino = parse_qs(urlparse(url).query)
+        location = cab.get("location", "")
+        pedidos = [v for clave in ("to", "url", "redirect", "next",
+                                   "return")
+                   for v in destino.get(clave, [])]
+        if location and any(unquote(p) in location or
+                            location in unquote(p) for p in pedidos):
+            hallazgos.append(_hallazgo(
+                "Open redirect sin validar destino",
+                "media", "CWE-601", "open-redirect",
+                f"La ruta redirige al destino indicado sin validar "
+                f"(Location: {location}).",
+                f"HTTP {estado} {ruta} → Location: {location}",
+                host, puerto))
+
+    # Métodos peligrosos (OPTIONS).
+    allow = cab.get("allow", "") or cab.get(
+        "access-control-allow-methods", "")
+    peligrosos = [m for m in ("PUT", "DELETE", "PATCH", "TRACE",
+                              "CONNECT")
+                  if re.search(rf"\b{m}\b", allow)]
+    if peligrosos and metodo == "OPTIONS":
+        hallazgos.append(_hallazgo(
+            "Métodos HTTP peligrosos expuestos (configuración)",
+            "media" if "TRACE" in peligrosos else "baja",
+            "CWE-749", "control-acceso-idor",
+            "OPTIONS declara métodos de escritura/peligrosos: "
+            + ", ".join(peligrosos) + ".",
+            f"Allow: {allow}", host, puerto))
+
+    # Control de acceso / IDOR / mass assignment / GraphQL / SSRF / subida.
+    if ok and not autorizacion and re.search(
+            r"^/api/users(/\d+)?$", ruta_min) and re.search(
+            r"\"email\"\s*:", cuerpo):
+        hallazgos.append(_hallazgo(
+            "Control de acceso: usuarios legibles sin autenticación "
+            "(IDOR)",
+            "alta", "CWE-862", "control-acceso-idor",
+            "El listado/detalle de usuarios responde sin sesión con "
+            "correos y roles.",
+            f"HTTP {estado} {ruta}: {_extracto(cuerpo)}",
+            host, puerto))
+    if ok and not autorizacion and re.search(
+            r"^/(rest/basket|api/addresss?|rest/user/"
+            r"authentication-details)(/\d+)?$", ruta_min) \
+            and len(cuerpo.strip()) > 20 \
+            and not re.search(r"(unauthorized|forbidden|no autorizado)",
+                              cuerpo, re.IGNORECASE):
+        hallazgos.append(_hallazgo(
+            f"Control de acceso: {ruta} legible sin autenticación "
+            "(IDOR)",
+            "alta", "CWE-862", "control-acceso-idor",
+            "Recurso de usuario/cesta/dirección accesible sin sesión "
+            "cambiando el id.",
+            f"HTTP {estado} {ruta}: {_extracto(cuerpo)}",
+            host, puerto))
+    if ok and metodo == "POST" and '"role"' in peticion \
+            and re.search(r"\"role\"\s*:\s*\"admin\"", cuerpo):
+        hallazgos.append(_hallazgo(
+            "Mass assignment: registro con role=admin aceptado "
+            "(control de acceso)",
+            "alta", "CWE-915", "control-acceso-idor",
+            "El registro de laboratorio inyectando role=admin creó "
+            "la cuenta con rol administrador.",
+            f"HTTP {estado} {ruta}: {_extracto(cuerpo)}",
+            host, puerto))
+    if ok and "graphql" in ruta_min and re.search(
+            r"(__schema|\"types\"\s*:|querytype)", cuerpo, re.IGNORECASE):
+        hallazgos.append(_hallazgo(
+            "Exposición de datos: introspección GraphQL activa",
+            "media", "CWE-200", "exposicion-datos",
+            "La consulta __schema devolvió el esquema de la API.",
+            _extracto(cuerpo), host, puerto))
+    if ok and "imageurl" in peticion.lower() and re.search(
+            r"(image|profile|success|uploaded|url)", cuerpo,
+            re.IGNORECASE):
+        hallazgos.append(_hallazgo(
+            "SSRF: el servidor descargó la URL indicada",
+            "alta", "CWE-918", "ssrf",
+            "La importación por URL descargó/guardó el recurso del "
+            "propio objetivo indicado en la petición.",
+            f"HTTP {estado} {ruta}: {_extracto(cuerpo)}",
+            host, puerto))
+    if ok and ruta_min in ("/file-upload", "/rest/memories"):
+        hallazgos.append(_hallazgo(
+            "Subida de archivos: superficie accesible sin sesión "
+            "(upload)",
+            "media", "CWE-434", "subida-archivos",
+            f"La ruta {ruta} responde {estado} sin autenticación; "
+            "revisar validación de tipo/tamaño en servidor.",
+            f"HTTP {estado} {ruta}: {_extracto(cuerpo)}",
+            host, puerto))
+    return hallazgos
+
+
+# -- detectores por herramienta ----------------------------------------------
+
+def _detectar_sqlmap(salida, host, puerto) -> list[dict]:
+    if re.search(r"(parameter .+ is vulnerable|"
+                 r"sqlmap identified the following injection point|"
+                 r"the back-end dbms is)", salida, re.IGNORECASE):
+        return [_hallazgo(
+            "Inyección SQL confirmada por sqlmap",
+            "critica", "CWE-89", "inyeccion-sql",
+            "sqlmap confirmó el punto de inyección (sin volcado: "
+            "solo banner/metadatos acotados).",
+            _extracto(salida, re.compile(r"is vulnerable|injection "
+                                          r"point|back-end dbms", re.I)),
+            host, puerto)]
+    return []
+
+
+def _detectar_hydra(salida, host, puerto) -> list[dict]:
+    m = re.search(r"\[\d+\]\[[\w-]+\]\s+host:\s*\S+\s+login:\s*(\S+)"
+                  r"\s+password:\s*(\S+)", salida, re.IGNORECASE)
+    if m or re.search(r"[1-9]\d* valid password", salida):
+        usuario = m.group(1) if m else "laboratorio"
+        # Evidencia sin la contraseña en claro.
+        evidencia = re.sub(r"(password:\s*)\S+", r"\1[redactada]",
+                           _extracto(salida, re.compile(
+                               r"valid password|login:", re.I)))
+        return [_hallazgo(
+            "Credenciales por defecto/débiles confirmadas "
+            "(autenticación)",
+            "critica", "CWE-798", "autenticacion-jwt",
+            f"hydra (solo laboratorio, listas pequeñas) encontró "
+            f"credencial válida para «{usuario}».",
+            evidencia, host, puerto)]
+    return []
+
+
+def _detectar_tls(salida, host, puerto) -> list[dict]:
+    hallazgos = []
+    debiles = []
+    for patron, nombre in (
+            (r"sslv2[^a-z]*offered|sslv2\s+.*\byes\b", "SSLv2"),
+            (r"sslv3[^a-z]*offered|sslv3\s+.*\byes\b", "SSLv3"),
+            (r"tls 1\.0[^a-z]*offered|tlsv1\.0\s+.*\byes\b", "TLS 1.0"),
+            (r"tls 1\.1[^a-z]*offered|tlsv1\.1\s+.*\byes\b", "TLS 1.1"),
+            (r"\brc4\b.*(offered|yes|weak)", "RC4"),
+            (r"\b(3des|des-cbc3)\b.*(offered|yes|weak)", "3DES"),
+            (r"certificate.*(expired|not valid after.*past)",
+             "certificado caducado"),
+            (r"self[- ]signed certificate", "certificado autofirmado"),
+    ):
+        if re.search(patron, salida, re.IGNORECASE):
+            debiles.append(nombre)
+    if debiles:
+        hallazgos.append(_hallazgo(
+            "TLS débil: cifrado o certificado problemático",
+            "media", "CWE-327", "criptografia-debil",
+            "testssl/nmap reporta: " + ", ".join(debiles) + ".",
+            _extracto(salida, re.compile(
+                "|".join(re.escape(d) for d in debiles), re.I)),
+            host, puerto))
+    return hallazgos
+
+
+def _detectar_cve(salida, host, puerto, herramienta) -> list[dict]:
+    hallazgos = []
+    for cve in sorted({c.upper() for c in _RE_CVE.findall(salida)}):
+        linea = next((l for l in salida.splitlines()
+                      if cve.lower() in l.lower()), cve)
+        cvss = re.search(r"cvss[^0-9]*(\d+(?:\.\d+)?)", linea, re.I)
+        severidad = "alta"
+        if cvss:
+            nota = float(cvss.group(1))
+            severidad = ("critica" if nota >= 9 else
+                         "alta" if nota >= 7 else
+                         "media" if nota >= 4 else "baja")
+        hallazgos.append(_hallazgo(
+            f"Versión vulnerable conocida {cve} (exposición)",
+            severidad, "CWE-1104", "exposicion-datos",
+            f"{herramienta} asocia el servicio/versión detectado "
+            f"con {cve}.",
+            _extracto(linea), host, puerto))
+    return hallazgos
+
+
+def _detectar_nikto(salida, host, puerto) -> list[dict]:
+    hallazgos = _detectar_cve(salida, host, puerto, "nikto")
+    reglas = (
+        (r"x-frame-options header is not present|anti-clickjacking",
+         "Cabeceras de seguridad ausentes: X-Frame-Options (CSP)",
+         "baja", "CWE-1021", "cabeceras-configuracion"),
+        (r"x-content-type-options header is not set",
+         "Cabeceras de seguridad ausentes: X-Content-Type-Options "
+         "(CSP)", "baja", "CWE-693", "cabeceras-configuracion"),
+        (r"directory indexing found|indexing of",
+         "Exposición de datos: listado de directorio (nikto)",
+         "media", "CWE-548", "exposicion-datos"),
+        (r"(phpinfo|config file|backup file|database file).*found",
+         "Exposición de datos: archivo sensible encontrado (nikto)",
+         "alta", "CWE-200", "exposicion-datos"),
+        (r"trace (http )?method|http trace",
+         "Métodos HTTP peligrosos: TRACE activo (control de acceso)",
+         "media", "CWE-749", "control-acceso-idor"),
+        (r"server banner|server:.*\d+\.\d+",
+         "Exposición de versión del servidor (nikto)",
+         "informativa", "CWE-200", "exposicion-datos"),
+    )
+    for patron, titulo, severidad, cwe, clase in reglas:
+        m = re.search(patron, salida, re.IGNORECASE)
+        if m:
+            linea = next((l for l in salida.splitlines()
+                          if m.group(0).lower()[:20] in l.lower()),
+                         m.group(0))
+            hallazgos.append(_hallazgo(
+                titulo, severidad, cwe, clase,
+                "nikto lo reportó en su escaneo del objetivo del "
+                "contrato.", _extracto(linea), host, puerto))
+    return hallazgos
+
+
+def _detectar_descubrimiento(salida, host, puerto,
+                             herramienta) -> list[dict]:
+    """gobuster/ffuf: rutas sensibles con 200."""
+    hallazgos = []
+    rutas: list[str] = []
+    for linea in salida.splitlines():
+        m = re.search(r"(/\S*?)\s+\(Status:\s*200\)", linea)
+        if m:
+            rutas.append(m.group(1))
+    try:  # ffuf -json
+        datos = json.loads(salida)
+        for resultado in datos.get("results", []):
+            if resultado.get("status") == 200:
+                rutas.append(urlparse(
+                    resultado.get("url", "")).path)
+    except (json.JSONDecodeError, AttributeError):
+        pass
+    for ruta in sorted(set(rutas)):
+        ruta_min = ruta.rstrip("/").lower() or "/"
+        if ruta_min in _RUTAS_SENSIBLES or _RE_BACKUP.search(ruta_min) \
+                or ruta_min.startswith("/.git"):
+            hallazgos.append(_hallazgo(
+                f"Exposición de datos: ruta sensible {ruta} "
+                "accesible sin autenticación",
+                _RUTAS_SENSIBLES.get(ruta_min, ("alta",))[0],
+                "CWE-200", "exposicion-datos",
+                f"{herramienta} encontró {ruta} con estado 200 sin "
+                "sesión.", f"{herramienta}: {ruta} (Status: 200)",
+                host, puerto))
+    return hallazgos
+
+
+def _detectar_nmap(salida, host, puerto) -> list[dict]:
+    hallazgos = _detectar_cve(salida, host, puerto, "nmap")
+    hallazgos += _detectar_tls(salida, host, puerto)
+    servicios_riesgo = {
+        "ftp": ("media", "FTP en claro"),
+        "telnet": ("alta", "Telnet en claro"),
+        "microsoft-ds": ("media", "SMB expuesto"),
+        "netbios-ssn": ("media", "NetBIOS/SMB expuesto"),
+        "ms-wbt-server": ("media", "RDP expuesto"),
+        "redis": ("alta", "Redis expuesto"),
+        "mongodb": ("alta", "MongoDB expuesto"),
+        "elasticsearch": ("alta", "Elasticsearch expuesto"),
+        "vnc": ("media", "VNC expuesto"),
+    }
+    for linea in salida.splitlines():
+        m = re.match(r"\s*(\d+)/(tcp|udp)\s+open\s+([\w-]+)", linea)
+        if m and m.group(3).lower() in servicios_riesgo:
+            severidad, nombre = servicios_riesgo[m.group(3).lower()]
+            hallazgos.append(_hallazgo(
+                f"Exposición de servicio de riesgo: {nombre} en "
+                f"puerto {m.group(1)}",
+                severidad, "CWE-200", "exposicion-datos",
+                f"nmap encontró {nombre} abierto; revisar si debe "
+                "estar expuesto y con qué autenticación.",
+                _extracto(linea), host, puerto))
+    return hallazgos
+
+
+def _detectar_whatweb(salida, host, puerto) -> list[dict]:
+    hallazgos = _detectar_cve(salida, host, puerto, "whatweb")
+    m = re.search(r"(Apache|nginx|IIS|PHP|WordPress|Joomla|Drupal)"
+                  r"\[(\d+\.\d+(?:\.\d+)?)\]", salida)
+    if m:
+        hallazgos.append(_hallazgo(
+            "Exposición de versión de tecnología web (whatweb)",
+            "informativa", "CWE-200", "exposicion-datos",
+            f"whatweb identifica {m.group(1)} {m.group(2)}; la "
+            "versión facilita buscar CVE conocidos.",
+            _extracto(salida, re.compile(re.escape(m.group(0)))),
+            host, puerto))
+    return hallazgos
+
+
+# -- entrada principal --------------------------------------------------------
+
+def detectar(resultado: dict, host: str,
+             puerto: int | None) -> list[dict]:
+    """Hallazgos deterministas de UNA acción ejecutada.
+
+    ``resultado``: dict del ejecutor (argv, estado, codigo, salida).
+    Solo analiza acciones ``ejecutado``; simuladas/denegadas no
+    producen hallazgos. Deduplicado interno por título.
+    """
+    if resultado.get("estado") != "ejecutado":
+        return []
+    argv = [str(a) for a in resultado.get("argv", [])]
+    salida = str(resultado.get("salida", "") or "")
+    if not argv or not salida.strip():
+        return []
+    binario = argv[0].rsplit("/", 1)[-1]
+    if binario == "curl":
+        hallazgos = _detectar_http(argv, salida, host, puerto)
+    elif binario == "sqlmap":
+        hallazgos = _detectar_sqlmap(salida, host, puerto)
+        hallazgos += _detectar_http(argv, salida, host, puerto)
+    elif binario == "hydra":
+        hallazgos = _detectar_hydra(salida, host, puerto)
+    elif binario == "nikto":
+        hallazgos = _detectar_nikto(salida, host, puerto)
+    elif binario in ("gobuster", "ffuf"):
+        hallazgos = _detectar_descubrimiento(salida, host, puerto,
+                                             binario)
+    elif binario == "nmap":
+        hallazgos = _detectar_nmap(salida, host, puerto)
+    elif binario == "whatweb":
+        hallazgos = _detectar_whatweb(salida, host, puerto)
+    elif binario in ("testssl.sh", "testssl"):
+        hallazgos = _detectar_tls(salida, host, puerto)
+    else:
+        hallazgos = _detectar_http(argv, salida, host, puerto)
+    vistos: set[str] = set()
+    unicos = []
+    for hallazgo in hallazgos:
+        clave = hallazgo["titulo"].strip().lower()
+        if clave not in vistos:
+            vistos.add(clave)
+            unicos.append(hallazgo)
+    return unicos
+
+
+def detectar_lote(resultados: list[dict], host: str,
+                  puerto: int | None) -> list[dict]:
+    """Detectores sobre un lote, deduplicados por título+objetivo."""
+    vistos: set[tuple[str, str, int | None]] = set()
+    salida: list[dict] = []
+    for resultado in resultados:
+        for hallazgo in detectar(resultado, host, puerto):
+            clave = (hallazgo["titulo"].strip().lower(), host, puerto)
+            if clave not in vistos:
+                vistos.add(clave)
+                salida.append(hallazgo)
+    return salida

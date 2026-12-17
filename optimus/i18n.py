@@ -18,7 +18,7 @@ _MESSAGES: dict[str, dict[str, str]] = {
     "es": {
         "cli_description": (
             "Optimus Prime — solo uso autorizado. "
-            "Fase 6.1: distribuidor de agentes, plantillas, API y WiFi autorizado, sobre especialistas OWASP, contrato, evidencia, sandbox, modelos, benchmark y MCP."
+            "Fase 6.2: detectores deterministas de hallazgos, sobre distribuidor de agentes, plantillas, API, WiFi autorizado, especialistas OWASP, contrato, evidencia, sandbox, modelos, benchmark y MCP."
         ),
         "language_help": "idioma de los mensajes: es (defecto) o en",
         "validate_help": "valida un contrato de alcance JSON",
@@ -136,7 +136,7 @@ _MESSAGES: dict[str, dict[str, str]] = {
     "en": {
         "cli_description": (
             "Optimus Prime — authorized use only. "
-            "Phase 6.1: agent dispatcher, templates, API and authorized WiFi, on top of OWASP specialists, contract, evidence, sandbox, models, benchmark, and MCP."
+            "Phase 6.2: deterministic finding detectors, on top of agent dispatcher, templates, API, authorized WiFi, OWASP specialists, contract, evidence, sandbox, models, benchmark, and MCP."
         ),
         "language_help": "message language: es (default) or en",
         "validate_help": "validate a JSON scope contract",

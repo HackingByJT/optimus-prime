@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 import urllib.error
 import urllib.request
@@ -206,6 +207,15 @@ class ClienteModelo:
                 break
             except ErrorModelo as exc:
                 ultimo_error = exc
+                # Clasificación reintentable/fatal (patrón del estudio
+                # de Decepticon, diseño propio): 408/425/429 y 5xx y
+                # fallos de conexión se reintentan; un 4xx de política
+                # o clave no se arregla reintentando y quema saldo.
+                codigo = re.search(r"HTTP (\d{3})", str(exc))
+                fatal = bool(codigo) and int(codigo.group(1)) < 500 \
+                    and int(codigo.group(1)) not in (408, 425, 429)
+                if fatal:
+                    raise
                 if intento < self.reintentos and self.espera_s > 0:
                     time.sleep(self.espera_s * (intento + 1))
         else:

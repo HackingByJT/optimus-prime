@@ -1,4 +1,4 @@
-"""CLI de Optimus Prime (Fase 6.1: distribuidor, plantillas, API y WiFi)."""
+"""CLI de Optimus Prime (Fase 6.2: detectores deterministas)."""
 
 from __future__ import annotations
 
