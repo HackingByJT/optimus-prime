@@ -18,7 +18,7 @@ _MESSAGES: dict[str, dict[str, str]] = {
     "es": {
         "cli_description": (
             "Optimus Prime — solo uso autorizado. "
-            "Fase 4: contrato, evidencia, sandbox, orquestador, modelos por niveles y benchmark honesto."
+            "Fase 5: contrato, evidencia, sandbox, orquestador, modelos por niveles, benchmark honesto, MCP y ejecución en sandbox."
         ),
         "language_help": "idioma de los mensajes: es (defecto) o en",
         "validate_help": "valida un contrato de alcance JSON",
@@ -106,11 +106,23 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "benchmark_cost_help": "costo total en USD si no viene en el archivo",
         "benchmark_duration_help": "duración en minutos si no viene en el archivo",
         "benchmark_error": "Error de benchmark: {error}",
+        "mcp_help": "servidor MCP por stdio para Claude Code o Codex CLI",
+        "run_help": "corrida completa del encargo: plan, puerta, sandbox, informe",
+        "run_execute_help": "ejecuta la corrida (simulación segura salvo --ejecutar)",
+        "run_simulation_help": "simulación: no llama al modelo ni toca el sandbox (defecto)",
+        "run_real_help": "corrida real: modelo propone y se ejecuta en el sandbox",
+        "run_container_help": "contenedor sandbox (defecto: optimus-sandbox)",
+        "run_json_help": "ruta del JSON propio para benchmark",
+        "run_done": "Corrida {modo} del encargo {id}: {hallazgos} hallazgos, costo US${costo}, informe {informe}, JSON {json}",
+        "run_mode_simulation": "en simulación",
+        "run_mode_real": "real en sandbox",
+        "run_partial": " (parcial por tope de gasto)",
+        "run_error": "Error de corrida: {error}",
     },
     "en": {
         "cli_description": (
             "Optimus Prime — authorized use only. "
-            "Phase 4: contract, evidence, sandbox, orchestrator, tiered models, and an honest benchmark."
+            "Phase 5: contract, evidence, sandbox, orchestrator, tiered models, an honest benchmark, MCP, and sandbox execution."
         ),
         "language_help": "message language: es (default) or en",
         "validate_help": "validate a JSON scope contract",
@@ -198,6 +210,18 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "benchmark_cost_help": "total cost in USD if not in the file",
         "benchmark_duration_help": "duration in minutes if not in the file",
         "benchmark_error": "Benchmark error: {error}",
+        "mcp_help": "MCP server over stdio for Claude Code or Codex CLI",
+        "run_help": "full engagement run: plan, gate, sandbox, report",
+        "run_execute_help": "execute the run (safe simulation unless --ejecutar)",
+        "run_simulation_help": "simulation: no model call, sandbox untouched (default)",
+        "run_real_help": "real run: model proposes and actions execute in the sandbox",
+        "run_container_help": "sandbox container (default: optimus-sandbox)",
+        "run_json_help": "path of the Optimus JSON for the benchmark",
+        "run_done": "Run {modo} for engagement {id}: {hallazgos} findings, cost US${costo}, report {informe}, JSON {json}",
+        "run_mode_simulation": "in simulation",
+        "run_mode_real": "real in sandbox",
+        "run_partial": " (partial: spend cap reached)",
+        "run_error": "Run error: {error}",
     },
 }
 

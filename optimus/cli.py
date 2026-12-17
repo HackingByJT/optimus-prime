@@ -1,4 +1,4 @@
-"""CLI de Optimus Prime (Fase 4: benchmark honesto A/B/C)."""
+"""CLI de Optimus Prime (Fase 5: MCP y ejecución en sandbox)."""
 
 from __future__ import annotations
 
@@ -17,6 +17,9 @@ from .benchmark import (MANIFIESTO_DEFECTO, cargar_manifiesto,
                         cargar_resultado, comparar, puntuar,
                         tabla_puntuacion)
 from .modelos import PERFILES, ClienteModelo, ErrorModelo
+from .corrida import Corrida
+from .ejecutor_sandbox import CONTENEDOR_DEFECTO, EjecutorSandbox
+from .mcp_server import ServidorMCP
 from .orquestador import Orquestador
 
 
@@ -386,6 +389,38 @@ def _cmd_benchmark_comparar(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_mcp(args: argparse.Namespace) -> int:
+    estado, orquestador = _abrir_orquestador(args)
+    with estado:
+        ServidorMCP(estado, orquestador).servir()
+    return 0
+
+
+def _cmd_corrida_ejecutar(args: argparse.Namespace) -> int:
+    estado, orquestador = _abrir_orquestador(args)
+    with estado:
+        ejecutor = EjecutorSandbox(orquestador, contenedor=args.contenedor)
+        try:
+            resumen = Corrida(orquestador, ejecutor).ejecutar(
+                args.encargo_id, simulacion=not args.ejecutar,
+                ruta_informe=args.salida, ruta_json=args.json)
+        except KeyError:
+            print(t(args.lang, "engagement_not_found", id=args.encargo_id),
+                  file=sys.stderr)
+            return 1
+        except ValueError as exc:
+            print(t(args.lang, "run_error", error=exc), file=sys.stderr)
+            return 1
+    modo = t(args.lang, "run_mode_real" if args.ejecutar
+             else "run_mode_simulation")
+    print(t(args.lang, "run_done", modo=modo, id=args.encargo_id,
+            hallazgos=resumen["hallazgos"],
+            costo=f"{resumen['costo_usd']:.4f}",
+            informe=resumen["informe"], json=resumen["json"])
+          + (t(args.lang, "run_partial") if resumen["parcial"] else ""))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     lang = resolve_language(_language_from_argv(argv))
@@ -604,6 +639,40 @@ def main(argv: list[str] | None = None) -> int:
         "--nombres", "--names", dest="nombres",
         help=t(lang, "benchmark_names_help"))
     p_bench_comparar.set_defaults(func=_cmd_benchmark_comparar)
+
+
+    p_mcp = sub.add_parser(
+        "mcp", parents=[language_parent], help=t(lang, "mcp_help"))
+    _opciones_estado(p_mcp)
+    p_mcp.set_defaults(func=_cmd_mcp)
+
+    p_corrida = sub.add_parser(
+        "corrida", aliases=["run"], parents=[language_parent],
+        help=t(lang, "run_help"))
+    sub_corrida = p_corrida.add_subparsers(
+        dest="subcomando", required=True)
+    p_corrida_ejecutar = sub_corrida.add_parser(
+        "ejecutar", aliases=["execute"], parents=[language_parent],
+        help=t(lang, "run_execute_help"))
+    p_corrida_ejecutar.add_argument("encargo_id", type=int,
+                                    help=t(lang, "engagement_id_help"))
+    modo = p_corrida_ejecutar.add_mutually_exclusive_group()
+    modo.add_argument("--simulacion", "--simulation", dest="simulacion",
+                      action="store_true",
+                      help=t(lang, "run_simulation_help"))
+    modo.add_argument("--ejecutar", "--execute", dest="ejecutar",
+                      action="store_true", help=t(lang, "run_real_help"))
+    p_corrida_ejecutar.add_argument(
+        "--contenedor", "--container", dest="contenedor",
+        default=CONTENEDOR_DEFECTO, help=t(lang, "run_container_help"))
+    p_corrida_ejecutar.add_argument(
+        "--salida", "--output", dest="salida", default="informe.md",
+        help=t(lang, "report_output_help"))
+    p_corrida_ejecutar.add_argument(
+        "--json", dest="json", default="optimus-resultado.json",
+        help=t(lang, "run_json_help"))
+    _opciones_estado(p_corrida_ejecutar)
+    p_corrida_ejecutar.set_defaults(func=_cmd_corrida_ejecutar)
 
     args = parser.parse_args(argv)
     # --lang may appear before or after the subcommand; environment and the
