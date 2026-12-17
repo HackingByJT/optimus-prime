@@ -16,6 +16,9 @@ acciones y hallazgos extra; ya no es la única vía.
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
 import json
 import re
 from urllib.parse import parse_qs, unquote, urlparse
@@ -59,11 +62,25 @@ _RE_STACK = re.compile(
     r"(\bat\s+[^\n]*\.js:\d+:\d+|"
     r"sequelize(database)?error|traceback \(most recent call last\))",
     re.IGNORECASE)
+# Fase 8: marcador XSS inocuo propio (etiqueta sin script ni robo de
+# sesión) y diccionario pequeño propio para JWT HS256 débil.
+MARCADOR_XSS = "<optimus-xss-7f3a>"
+_RE_JWT = re.compile(r"eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}"
+                     r"\.[A-Za-z0-9_-]{8,}")
+_RE_MD5_CAMPO = re.compile(
+    r"\"(password|passwd|hash|md5)\"\s*:\s*\"([a-f0-9]{32})\"",
+    re.IGNORECASE)
+_SECRETOS_JWT_DEBILES = (
+    "secret", "password", "admin123", "juice-shop", "juiceshop",
+    "changeme", "default", "optimus", "laboratorio", "123456",
+    "qwerty", "letmein", "supersecret", "jwtsecret", "clave",
+)
 
 
 def _extracto(texto: str, patron: re.Pattern | None = None) -> str:
     """Extracto acotado de evidencia, centrado en el patrón si hay."""
     limpio = " ".join(str(texto).split())
+    limpio = _RE_JWT.sub("[jwt-redactado]", limpio)
     if patron is not None:
         m = patron.search(limpio)
         if m:
@@ -170,6 +187,13 @@ def _detectar_http(argv, salida, host, puerto) -> list[dict]:
         if url.startswith("https://") and \
                 "strict-transport-security" not in cab:
             faltan.append("Strict-Transport-Security")
+        # Fase 8: cabeceras restantes de endurecimiento.
+        if "referrer-policy" not in cab:
+            faltan.append("Referrer-Policy")
+        if "permissions-policy" not in cab:
+            faltan.append("Permissions-Policy")
+        if "cross-origin-opener-policy" not in cab:
+            faltan.append("Cross-Origin-Opener-Policy")
         if faltan:
             hallazgos.append(_hallazgo(
                 "Cabeceras de seguridad ausentes (CSP y configuración)",
@@ -431,7 +455,7 @@ def _detectar_http(argv, salida, host, puerto) -> list[dict]:
             r"(image|profile|success|uploaded|url)", cuerpo,
             re.IGNORECASE):
         hallazgos.append(_hallazgo(
-            "SSRF: el servidor descargó la URL indicada",
+            "SSRF: descarga interna de la URL indicada",
             "alta", "CWE-918", "ssrf",
             "La importación por URL descargó/guardó el recurso del "
             "propio objetivo indicado en la petición.",
@@ -445,6 +469,146 @@ def _detectar_http(argv, salida, host, puerto) -> list[dict]:
             f"La ruta {ruta} responde {estado} sin autenticación; "
             "revisar validación de tipo/tamaño en servidor.",
             f"HTTP {estado} {ruta}: {_extracto(cuerpo)}",
+            host, puerto))
+
+    # -- Fase 8: clases que la corrida 6.2 no detectó -------------------
+
+    # XSS almacenado de laboratorio: el marcador inocuo enviado en un
+    # comentario/queja vuelve en el listado (persistido) o en la
+    # respuesta de creación sin codificar.
+    if ok and MARCADOR_XSS in cuerpo and (
+            "feedback" in ruta_min or "complaint" in ruta_min
+            or "review" in ruta_min or "memories" in ruta_min):
+        almacenado = metodo == "GET"
+        hallazgos.append(_hallazgo(
+            "XSS almacenado de laboratorio: marcador persistido sin "
+            "codificar" if almacenado else
+            "XSS almacenado potencial: marcador aceptado sin codificar",
+            "alta" if almacenado else "media",
+            "CWE-79", "xss",
+            "El marcador inocuo <optimus-xss-7f3a> "
+            + ("aparece en el listado tras enviarlo: se guardó y se "
+               "sirve sin codificar (sin robo de sesión en la prueba)."
+               if almacenado else
+               "fue aceptado y devuelto sin codificar al crear el "
+               "contenido de laboratorio."),
+            _extracto(cuerpo, re.compile(re.escape(MARCADOR_XSS))),
+            host, puerto))
+
+    # NoSQL más allá del login: operador en búsqueda/API que devuelve
+    # datos (diferencial: el literal no devolvería registros).
+    consulta = urlparse(url).query if url else ""
+    operador = re.search(r"(\$ne|\$gt|\$gte|\$regex|%24ne|%24gt)",
+                         consulta + " " + peticion, re.IGNORECASE)
+    if ok and operador and "login" not in ruta_min and re.search(
+            r"(\[\s*\{|\"data\"\s*:\s*\[\s*\{|\"name\"\s*:|"
+            r"\"email\"\s*:|\"price\"\s*:)", cuerpo):
+        hallazgos.append(_hallazgo(
+            "Inyección NoSQL de operadores en búsqueda/API",
+            "alta", "CWE-943", "inyeccion-nosql",
+            "Un operador NoSQL ($ne/$gt) fuera del login devolvió "
+            "registros: la entrada llega como operador a la consulta "
+            "de documentos, no como literal.",
+            f"HTTP {estado} {ruta}: {_extracto(cuerpo)}",
+            host, puerto))
+
+    # SSRF diferencial: el servidor devuelve el contenido del propio
+    # objetivo pedido por URL (robots.txt), no solo un «success».
+    if ok and "imageurl" in peticion.lower() and re.search(
+            r"(user-agent\s*:|disallow\s*:|allow\s*:)", cuerpo,
+            re.IGNORECASE):
+        hallazgos.append(_hallazgo(
+            "SSRF confirmado: descarga interna del destino del "
+            "contrato",
+            "alta", "CWE-918", "ssrf",
+            "La respuesta contiene el contenido del robots.txt del "
+            "propio objetivo indicado en imageUrl: el servidor hizo "
+            "la petición (diferencial frente a un destino inexistente).",
+            f"HTTP {estado} {ruta}: {_extracto(cuerpo)}",
+            host, puerto))
+
+    # Open redirect por meta/JS o Location con la ruta marcador.
+    if url and ok and re.search(
+            r"(http-equiv=[\"']?refresh|window\.location|"
+            r"location\.href)", cuerpo, re.IGNORECASE):
+        pedidos = [v for valores in parse_qs(
+            urlparse(url).query).values() for v in valores]
+        if any(unquote(p) and unquote(p) in cuerpo for p in pedidos):
+            hallazgos.append(_hallazgo(
+                "Open redirect por meta/JS sin validar destino",
+                "media", "CWE-601", "open-redirect",
+                "La página redirige por meta refresh/JS al destino "
+                "indicado sin validar.",
+                _extracto(cuerpo), host, puerto))
+
+    # Criptografía débil: hashes MD5 sin salt en campos de clave/hash.
+    m_md5 = _RE_MD5_CAMPO.search(cuerpo)
+    if m_md5:
+        hallazgos.append(_hallazgo(
+            "Cifrado débil: hashes MD5 sin salt en la respuesta",
+            "alta", "CWE-327", "criptografia-debil",
+            "La respuesta expone un hash MD5 de 32 hex en un campo "
+            "de contraseña/hash: MD5 sin salt se rompe por diccionario "
+            "fuera de línea. Valor redactado en la evidencia.",
+            _extracto(cuerpo, _RE_MD5_CAMPO).replace(
+                m_md5.group(2), "[md5-redactado]"),
+            host, puerto))
+
+    # Criptografía débil / JWT: HS256 con secreto de diccionario
+    # pequeño propio, o token sin expiración.
+    for token in _RE_JWT.findall(cuerpo):
+        partes = token.split(".")
+        try:
+            cab_jwt = json.loads(base64.urlsafe_b64decode(
+                partes[0] + "=" * (-len(partes[0]) % 4)))
+            carga = json.loads(base64.urlsafe_b64decode(
+                partes[1] + "=" * (-len(partes[1]) % 4)))
+        except (ValueError, json.JSONDecodeError):
+            continue
+        if not isinstance(cab_jwt, dict):
+            continue
+        if str(cab_jwt.get("alg", "")).upper() == "HS256":
+            firma = base64.urlsafe_b64decode(
+                partes[2] + "=" * (-len(partes[2]) % 4))
+            debil = any(
+                hmac.compare_digest(
+                    hmac.new(secreto.encode(),
+                             f"{partes[0]}.{partes[1]}".encode(),
+                             hashlib.sha256).digest(), firma)
+                for secreto in _SECRETOS_JWT_DEBILES)
+            if debil:
+                hallazgos.append(_hallazgo(
+                    "Cifrado débil: JWT HS256 con clave de diccionario",
+                    "critica", "CWE-327", "criptografia-debil",
+                    "La firma HS256 del token emitido se verifica con "
+                    "un secreto del diccionario pequeño propio: cualquiera "
+                    "puede forjar tokens. Secreto no registrado.",
+                    f"JWT HS256 emitido en {ruta} (token redactado)",
+                    host, puerto))
+        if isinstance(carga, dict) and "exp" not in carga \
+                and "iat" in carga:
+            hallazgos.append(_hallazgo(
+                "JWT sin expiración (autenticación)",
+                "media", "CWE-613", "autenticacion-jwt",
+                "El token emitido no lleva exp: una sesión robada no "
+                "caduca por tiempo.",
+                f"JWT sin exp emitido en {ruta} (token redactado)",
+                host, puerto))
+        break  # un token por respuesta basta
+
+    # Cabecera restante: respuesta sensible sin Cache-Control.
+    if ok and re.search(r"(whoami|authentication-details|/api/users)",
+                        ruta_min) and "no-store" not in cab.get(
+                            "cache-control", "").lower() \
+            and re.search(r"\"(email|token|role)\"\s*:", cuerpo):
+        hallazgos.append(_hallazgo(
+            "Cabeceras de seguridad: respuesta sensible sin "
+            "Cache-Control no-store (CSP)",
+            "baja", "CWE-525", "cabeceras-configuracion",
+            "Datos de sesión/usuario sin Cache-Control: no-store; "
+            "pueden quedar en cachés compartidas o del navegador.",
+            f"HTTP {estado} {ruta}; Cache-Control: "
+            f"{cab.get('cache-control', '(ausente)')}",
             host, puerto))
     return hallazgos
 
@@ -690,6 +854,59 @@ def detectar(resultado: dict, host: str,
     return unicos
 
 
+def _detectar_ritmo_lote(resultados: list[dict], host: str,
+                         puerto: int | None) -> list[dict]:
+    """Fase 8: ráfaga acotada de login/recuperación sin bloqueo.
+
+    Solo dispara con >=5 intentos fallidos ejecutados en el lote y
+    ningún 429/bloqueo: si el blanco limita, no hay hallazgo. La
+    ráfaga la acotan las acciones base al ritmo del contrato (máx. 5);
+    esto no es fuerza bruta ni DoS.
+    """
+    intentos = []
+    bloqueado = False
+    xff_variados: set[str] = set()
+    for resultado in resultados:
+        if resultado.get("estado") != "ejecutado":
+            continue
+        argv = [str(a) for a in resultado.get("argv", [])]
+        url = _url_de_argv(argv)
+        ruta = urlparse(url).path.lower() if url else ""
+        if not re.search(r"(login|reset-password|forgot|recover)",
+                         ruta):
+            continue
+        cuerpo_peticion = _cuerpo_peticion(argv)
+        if "admin123" in cuerpo_peticion or "$ne" in cuerpo_peticion \
+                or "OR 1=1" in cuerpo_peticion:
+            continue  # no es un intento fallido de credencial normal
+        http = parsear_http(str(resultado.get("salida", "") or ""))
+        if http is None:
+            continue
+        if http["estado"] == 429 or re.search(
+                r"(too many|rate limit|bloquead|locked|"
+                r"intentos.*superad)", http["cuerpo"], re.IGNORECASE):
+            bloqueado = True
+        elif http["estado"] in (400, 401, 403):
+            intentos.append(http["estado"])
+            xff = _cabecera_peticion(argv, "X-Forwarded-For")
+            if xff:
+                xff_variados.add(xff)
+    if bloqueado or len(intentos) < 5:
+        return []
+    evasion = len(xff_variados) >= 3
+    return [_hallazgo(
+        "Límite de intentos ausente en login/recuperación"
+        + (" (evasión con x-forwarded-for)" if evasion else ""),
+        "media", "CWE-307", "limites-ritmo",
+        f"{len(intentos)} intentos fallidos acotados al ritmo del "
+        "contrato sin 429 ni bloqueo"
+        + (" y variando X-Forwarded-For: el límite, si existe, se "
+           "evade falsificando la IP de origen." if evasion else "."),
+        f"Estados de la ráfaga: {intentos}; XFF distintos: "
+        f"{len(xff_variados)}",
+        host, puerto)]
+
+
 def detectar_lote(resultados: list[dict], host: str,
                   puerto: int | None) -> list[dict]:
     """Detectores sobre un lote, deduplicados por título+objetivo."""
@@ -701,4 +918,9 @@ def detectar_lote(resultados: list[dict], host: str,
             if clave not in vistos:
                 vistos.add(clave)
                 salida.append(hallazgo)
+    for hallazgo in _detectar_ritmo_lote(resultados, host, puerto):
+        clave = (hallazgo["titulo"].strip().lower(), host, puerto)
+        if clave not in vistos:
+            vistos.add(clave)
+            salida.append(hallazgo)
     return salida

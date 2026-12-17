@@ -21,7 +21,9 @@ import time
 from pathlib import Path
 
 from .ataque import forma_de_ataque
+from .defensa import paquete_defensa
 from .detectores import detectar_lote
+from .grafo import sincronizar_grafo
 from .distribuidor import Distribuidor, Trabajo, acciones_seguimiento
 from .ejecutor_sandbox import EjecutorSandbox
 from .especialistas import (ESPECIALISTAS_API, ESPECIALISTAS_OWASP,
@@ -262,7 +264,11 @@ class Corrida:
             ritmo = self.orquestador.contrato_de(
                 tarea.encargo_id).max_peticiones_por_segundo
             unidades = [(e.clave, e.prompt,
-                         e.acciones_base(tarea.host, tarea.puerto))
+                         e.acciones_base(tarea.host, tarea.puerto,
+                                         ritmo)
+                         if e.clave == "autenticacion-jwt"
+                         else e.acciones_base(tarea.host,
+                                              tarea.puerto))
                         for e in ESPECIALISTAS_OWASP.values()]
             for e in ESPECIALISTAS_API.values():
                 acciones = (e.acciones_base(tarea.host, tarea.puerto,
@@ -672,8 +678,12 @@ class Corrida:
                  "con_evidencia": bool(h.evidencia.strip()),
                  "forma_ataque": forma_de_ataque({
                      "titulo": h.titulo, "cwe": h.cwe,
-                     "host": h.host, "puerto": h.puerto})}
+                     "host": h.host, "puerto": h.puerto}),
+                 "defensa": paquete_defensa({
+                     "titulo": h.titulo, "severidad": h.severidad,
+                     "cwe": h.cwe})}
                 for h in hallazgos],
+            "grafo": sincronizar_grafo(self.estado, encargo_id),
         }
         destino_json = Path(ruta_json)
         destino_json.parent.mkdir(parents=True, exist_ok=True)

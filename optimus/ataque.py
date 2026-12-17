@@ -15,6 +15,11 @@ from .especialistas import _JWT_ALG_NONE, _base_url
 def _clase(titulo: str, cwe: str | None) -> str:
     texto = titulo.lower()
     reglas = (
+        ("ritmo", ("límite de intentos", "limite de intentos",
+                   "rate limit", "fuerza bruta", "x-forwarded-for")),
+        ("criptografia", ("cifrado débil", "cifrado debil",
+                          "criptografía", "criptografia", "md5 sin salt",
+                          "hs256 con clave")),
         ("jwt", ("jwt", "alg=none", "alg none", "confusión de algoritmo",
                  "confusion de algoritmo")),
         ("inyeccion", ("sql", "inyección", "inyeccion", "nosql")),
@@ -239,6 +244,44 @@ def forma_de_ataque(hallazgo: dict) -> dict:
             "correccion": [
                 "Añadir las cabeceras en servidor/proxy y verificar "
                 "con la misma petición.",
+            ],
+        },
+        "ritmo": {
+            "pasos": [
+                "Enviar una ráfaga acotada al ritmo del contrato "
+                "(máx. 5) de login fallido de laboratorio.",
+                "Variar X-Forwarded-For y observar si aparece 429 o "
+                "bloqueo; sin fuerza bruta ni DoS.",
+            ],
+            "comando": f"curl -s -i -X POST -H \"Content-Type: "
+                       f"application/json\" -H \"X-Forwarded-For: "
+                       f"10.77.0.10\" -d '{{\"email\":"
+                       f"\"optimus-lab@example.invalid\","
+                       f"\"password\":\"incorrecta-1\"}}' "
+                       f"{base}/rest/user/login",
+            "confirmacion": "5 fallos seguidos sin 429 ni bloqueo, "
+                            "también variando X-Forwarded-For.",
+            "correccion": [
+                "Límite por cuenta e IP real (no confiar en "
+                "X-Forwarded-For sin proxy de confianza), bloqueo "
+                "progresivo y MFA.",
+            ],
+        },
+        "criptografia": {
+            "pasos": [
+                "Revisar el algoritmo del JWT emitido y probar solo "
+                "el diccionario pequeño propio contra HS256.",
+                "Buscar hashes MD5 sin salt en respuestas de usuarios.",
+                "Comprobar TLS débil con testssl.sh si hay 443.",
+            ],
+            "comando": f"curl -s -i {base}/api/Users",
+            "confirmacion": "Firma HS256 verificable con secreto "
+                            "débil, MD5 sin salt expuesto o TLS "
+                            "1.0/1.1/RC4/3DES ofrecido.",
+            "correccion": [
+                "RS256/ES256 o HS256 con secreto largo aleatorio "
+                "fuera del código; Argon2id/bcrypt con salt para "
+                "contraseñas; TLS 1.2+ con cifrados modernos.",
             ],
         },
         "generico": {

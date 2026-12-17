@@ -35,6 +35,8 @@ from .benchmark import (MANIFIESTO_DEFECTO, HallazgoBench, Resultado,
                         cargar_manifiesto, cargar_resultado, puntuar)
 from .contrato import ContratoInvalido, validar_contrato
 from .corrida import Corrida
+from .defensa import paquete_defensa
+from .grafo import sincronizar_grafo
 from .ejecutor_sandbox import CONTENEDOR_DEFECTO, EjecutorSandbox
 from .especialistas import Reporte
 from .estado import ORDEN_SEVERIDAD, SEVERIDADES, Estado
@@ -106,6 +108,9 @@ _TEXTOS = {
         "clave_presente": "clave en el entorno",
         "clave_ausente": "sin clave en el entorno",
         "gratis": "gratis (local)",
+        "grafo": "Grafo de activos",
+        "defensa": "Paquete de defensa",
+        "prioridad": "Prioridad de corrección",
     },
     "en": {
         "titulo": "Optimus Prime — local panel",
@@ -157,6 +162,9 @@ _TEXTOS = {
         "clave_presente": "key in environment",
         "clave_ausente": "no key in environment",
         "gratis": "free (local)",
+        "grafo": "Asset graph",
+        "defensa": "Defense package",
+        "prioridad": "Fix priority",
     },
 }
 
@@ -558,6 +566,9 @@ def _detalle(app: AplicacionWeb, lang: str, encargo_id: int,
         destino = h.host or "—"
         if h.puerto:
             destino += f":{h.puerto}"
+        defensa = paquete_defensa({"titulo": h.titulo,
+                                   "severidad": h.severidad,
+                                   "cwe": h.cwe})
         pasos = "".join(f"<li>{_esc(p)}</li>"
                         for p in forma["como_se_ataca"])
         correccion = "".join(f"<li>{_esc(p)}</li>"
@@ -573,6 +584,10 @@ def _detalle(app: AplicacionWeb, lang: str, encargo_id: int,
 <p><code>{_esc(forma['comando'])}</code></p>
 <p><strong>{_esc(t['confirma'])}:</strong> {_esc(forma['confirmacion'])}</p>
 <h4>{_esc(t['como_se_corrige'])}</h4><ul>{correccion}</ul>
+<h4>{_esc(t['defensa'])}</h4>
+<p>{_esc(t['prioridad'])}: <strong>{_esc(defensa['prioridad']['nivel'])}</strong>
+· {_esc(defensa['prioridad']['plazo_sugerido'])}</p>
+<pre>{_esc(defensa['regla_deteccion'])}</pre>
 </details>""")
 
     tareas_html = "".join(
@@ -601,6 +616,23 @@ def _detalle(app: AplicacionWeb, lang: str, encargo_id: int,
                f'US${corrida["resumen"]["costo_usd"]:.4f}'
                if corrida.get("resumen") else "")
             + "</p>")
+
+    try:
+        grafo = sincronizar_grafo(app.estado, encargo_id)
+    except Exception:
+        grafo = {"total_nodos": 0, "total_aristas": 0, "nodos": [],
+                 "aristas": [], "resumen": {}}
+    grafo_nodos = "".join(
+        f"<tr><td>{_esc(n['tipo'])}</td><td>{_esc(n['etiqueta'])}</td></tr>"
+        for n in grafo["nodos"])
+    grafo_aristas = "".join(
+        f"<li>{_esc(a['origen'])} --{_esc(a['relacion'])}--&gt; "
+        f"{_esc(a['destino'])}</li>" for a in grafo["aristas"])
+    grafo_html = f"""
+<section class="tarjeta"><h2>{_esc(t['grafo'])}
+({grafo['total_nodos']} nodos, {grafo['total_aristas']} aristas)</h2>
+<table><tr><th>Tipo</th><th>Nodo</th></tr>{grafo_nodos}</table>
+<ul>{grafo_aristas}</ul></section>"""
 
     cuerpo = f"""
 <p><a href="/">{_esc(t['volver'])}</a></p>
@@ -651,6 +683,7 @@ def _detalle(app: AplicacionWeb, lang: str, encargo_id: int,
 <section class="tarjeta"><h2>{_esc(t['hallazgos'])} ({len(hallazgos)})</h2>
 {''.join(hallazgos_html) or f'<p class="suave">{_esc(t["sin_datos"])}</p>'}
 </section>
+{grafo_html}
 <section class="tarjeta"><h2>{_esc(t['objetivos'])}</h2>
 <table><tr><th>Objetivo</th><th>Tipo</th><th>Puertos</th><th>{_esc(t['estado'])}</th></tr>
 {objetivos_html}</table></section>

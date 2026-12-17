@@ -94,6 +94,24 @@ CREATE TABLE IF NOT EXISTS eventos (
     hash_evidencia TEXT,
     creado TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS grafo_nodos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    encargo_id INTEGER NOT NULL REFERENCES encargos(id),
+    tipo TEXT NOT NULL,
+    clave TEXT NOT NULL,
+    etiqueta TEXT NOT NULL,
+    datos_json TEXT NOT NULL DEFAULT '{}',
+    UNIQUE(encargo_id, tipo, clave)
+);
+CREATE TABLE IF NOT EXISTS grafo_aristas (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    encargo_id INTEGER NOT NULL REFERENCES encargos(id),
+    origen_id INTEGER NOT NULL REFERENCES grafo_nodos(id),
+    destino_id INTEGER NOT NULL REFERENCES grafo_nodos(id),
+    relacion TEXT NOT NULL,
+    datos_json TEXT NOT NULL DEFAULT '{}',
+    UNIQUE(encargo_id, origen_id, destino_id, relacion)
+);
 """
 
 
@@ -154,6 +172,26 @@ class Hallazgo:
     evidencia: str
     estado: str
     creado: str
+
+
+@dataclass
+class NodoGrafo:
+    id: int
+    encargo_id: int
+    tipo: str
+    clave: str
+    etiqueta: str
+    datos: dict
+
+
+@dataclass
+class AristaGrafo:
+    id: int
+    encargo_id: int
+    origen_id: int
+    destino_id: int
+    relacion: str
+    datos: dict
 
 
 @dataclass
@@ -522,6 +560,73 @@ class Estado:
                 "tokens_cache": fila["cache"],
                 "tokens_salida": fila["salida"],
                 "gastado_usd": round(fila["costo"], 6)}
+
+    # -- grafo de activos (Fase 8, SQLite sin Neo4j) -----------------------
+
+    def registrar_nodo_grafo(self, encargo_id: int, tipo: str,
+                             clave: str, etiqueta: str,
+                             datos: dict | None = None) -> NodoGrafo:
+        """Inserta o actualiza un nodo (único por encargo/tipo/clave)."""
+        self._db.execute(
+            "INSERT INTO grafo_nodos"
+            " (encargo_id, tipo, clave, etiqueta, datos_json)"
+            " VALUES (?, ?, ?, ?, ?)"
+            " ON CONFLICT(encargo_id, tipo, clave) DO UPDATE SET"
+            " etiqueta = excluded.etiqueta,"
+            " datos_json = excluded.datos_json",
+            (encargo_id, tipo, clave, etiqueta,
+             json.dumps(datos or {}, ensure_ascii=False)))
+        self._db.commit()
+        fila = self._db.execute(
+            "SELECT * FROM grafo_nodos WHERE encargo_id = ?"
+            " AND tipo = ? AND clave = ?",
+            (encargo_id, tipo, clave)).fetchone()
+        return NodoGrafo(
+            id=fila["id"], encargo_id=fila["encargo_id"],
+            tipo=fila["tipo"], clave=fila["clave"],
+            etiqueta=fila["etiqueta"],
+            datos=json.loads(fila["datos_json"]))
+
+    def registrar_arista_grafo(self, encargo_id: int, origen_id: int,
+                               destino_id: int, relacion: str,
+                               datos: dict | None = None) -> AristaGrafo:
+        self._db.execute(
+            "INSERT INTO grafo_aristas"
+            " (encargo_id, origen_id, destino_id, relacion, datos_json)"
+            " VALUES (?, ?, ?, ?, ?)"
+            " ON CONFLICT(encargo_id, origen_id, destino_id, relacion)"
+            " DO UPDATE SET datos_json = excluded.datos_json",
+            (encargo_id, origen_id, destino_id, relacion,
+             json.dumps(datos or {}, ensure_ascii=False)))
+        self._db.commit()
+        fila = self._db.execute(
+            "SELECT * FROM grafo_aristas WHERE encargo_id = ?"
+            " AND origen_id = ? AND destino_id = ? AND relacion = ?",
+            (encargo_id, origen_id, destino_id, relacion)).fetchone()
+        return AristaGrafo(
+            id=fila["id"], encargo_id=fila["encargo_id"],
+            origen_id=fila["origen_id"], destino_id=fila["destino_id"],
+            relacion=fila["relacion"],
+            datos=json.loads(fila["datos_json"]))
+
+    def listar_nodos_grafo(self, encargo_id: int) -> list[NodoGrafo]:
+        filas = self._db.execute(
+            "SELECT * FROM grafo_nodos WHERE encargo_id = ? ORDER BY id",
+            (encargo_id,)).fetchall()
+        return [NodoGrafo(
+            id=f["id"], encargo_id=f["encargo_id"], tipo=f["tipo"],
+            clave=f["clave"], etiqueta=f["etiqueta"],
+            datos=json.loads(f["datos_json"])) for f in filas]
+
+    def listar_aristas_grafo(self, encargo_id: int) -> list[AristaGrafo]:
+        filas = self._db.execute(
+            "SELECT * FROM grafo_aristas WHERE encargo_id = ?"
+            " ORDER BY id", (encargo_id,)).fetchall()
+        return [AristaGrafo(
+            id=f["id"], encargo_id=f["encargo_id"],
+            origen_id=f["origen_id"], destino_id=f["destino_id"],
+            relacion=f["relacion"],
+            datos=json.loads(f["datos_json"])) for f in filas]
 
     # -- resumen ----------------------------------------------------------
 

@@ -118,7 +118,11 @@ class Distribuidor:
                     tarea_id=tarea_id, prioridad=1))
             return trabajos
         for especialista in ESPECIALISTAS_OWASP.values():
-            for argv in especialista.acciones_base(host, puerto):
+            acciones = (
+                especialista.acciones_base(host, puerto, ritmo)
+                if especialista.clave == "autenticacion-jwt"
+                else especialista.acciones_base(host, puerto))
+            for argv in acciones:
                 trabajos.append(Trabajo(
                     especialista.clave, argv[0], argv,
                     tarea_id=tarea_id, prioridad=3))

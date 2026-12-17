@@ -1,16 +1,19 @@
-"""CLI de Optimus Prime (Fase 7: interfaz web en localhost)."""
+"""CLI de Optimus Prime (Fase 8: cobertura, grafo y defensa)."""
 
 from __future__ import annotations
 
 import argparse
+import json
 import subprocess
 import sys
+from pathlib import Path
 
 from . import __version__
 from .contrato import ContratoInvalido, cargar_contrato
 from .egress import generar_plan, render_iptables, render_nftables
 from .especialistas import Reporte
 from .estado import Estado
+from .grafo import sincronizar_grafo, vista_grafo
 from .evidencia import registrar, verificar
 from .i18n import SUPPORTED_LANGUAGES, resolve_language, t
 from .benchmark import (MANIFIESTO_DEFECTO, cargar_manifiesto,
@@ -282,6 +285,37 @@ def _cmd_informe_generar(args: argparse.Namespace) -> int:
                   file=sys.stderr)
             return 1
     print(t(args.lang, "report_written", ruta=destino))
+    return 0
+
+
+def _cmd_grafo_ver(args: argparse.Namespace) -> int:
+    estado, _ = _abrir_orquestador(args)
+    with estado:
+        try:
+            grafo = sincronizar_grafo(estado, args.encargo_id)
+        except KeyError:
+            print(t(args.lang, "engagement_not_found", id=args.encargo_id),
+                  file=sys.stderr)
+            return 1
+    print(vista_grafo(grafo))
+    return 0
+
+
+def _cmd_grafo_exportar(args: argparse.Namespace) -> int:
+    estado, _ = _abrir_orquestador(args)
+    with estado:
+        try:
+            grafo = sincronizar_grafo(estado, args.encargo_id)
+        except KeyError:
+            print(t(args.lang, "engagement_not_found", id=args.encargo_id),
+                  file=sys.stderr)
+            return 1
+    destino = Path(args.salida)
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    destino.write_text(json.dumps(grafo, ensure_ascii=False, indent=2),
+                       encoding="utf-8")
+    print(t(args.lang, "graph_written", ruta=destino,
+            nodos=grafo["total_nodos"], aristas=grafo["total_aristas"]))
     return 0
 
 
@@ -614,6 +648,28 @@ def main(argv: list[str] | None = None) -> int:
         help=t(lang, "report_output_help"))
     _opciones_estado(p_informe_generar)
     p_informe_generar.set_defaults(func=_cmd_informe_generar)
+
+    p_grafo = sub.add_parser(
+        "grafo", aliases=["graph"], parents=[language_parent],
+        help=t(lang, "graph_help"))
+    sub_grafo = p_grafo.add_subparsers(dest="subcomando", required=True)
+    p_grafo_ver = sub_grafo.add_parser(
+        "ver", aliases=["show"], parents=[language_parent],
+        help=t(lang, "graph_show_help"))
+    p_grafo_ver.add_argument("encargo_id", type=int,
+                             help=t(lang, "engagement_id_help"))
+    _opciones_estado(p_grafo_ver)
+    p_grafo_ver.set_defaults(func=_cmd_grafo_ver)
+    p_grafo_exportar = sub_grafo.add_parser(
+        "exportar", aliases=["export"], parents=[language_parent],
+        help=t(lang, "graph_export_help"))
+    p_grafo_exportar.add_argument("encargo_id", type=int,
+                                  help=t(lang, "engagement_id_help"))
+    p_grafo_exportar.add_argument(
+        "--salida", "--output", dest="salida", default="grafo.json",
+        help=t(lang, "graph_output_help"))
+    _opciones_estado(p_grafo_exportar)
+    p_grafo_exportar.set_defaults(func=_cmd_grafo_exportar)
 
     p_modelo = sub.add_parser(
         "modelo", aliases=["model"], parents=[language_parent],
