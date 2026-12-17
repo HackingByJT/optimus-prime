@@ -1686,6 +1686,10 @@ def registrar(textos: dict) -> None:
         textos[codigo] = {**textos["en"], **traduccion}
     for codigo, formato in _PAGINA_DE.items():
         textos[codigo]["tabla_pagina_de"] = formato
+    # W9: textos del asistente de nuevo encargo, en los seis idiomas.
+    from .web_asistente_textos import ASISTENTE
+    for codigo, extra in ASISTENTE.items():
+        textos[codigo].update(extra)
     for traduccion in textos.values():
         # benchmark usa "info"; el estado usa "informativa".
         traduccion["sev_info"] = traduccion["sev_informativa"]

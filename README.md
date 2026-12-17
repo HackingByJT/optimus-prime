@@ -20,7 +20,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-Apache--2.0-blue" alt="Licencia Apache-2.0"></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab" alt="Python 3.11 o superior">
   <img src="https://img.shields.io/badge/estado-Fase%20AD-Lab%20%C2%B7%20Samba%20AD-orange" alt="Estado: Fase AD-Lab, laboratorio Samba AD">
-  <img src="https://img.shields.io/badge/pruebas-421%20OK-brightgreen" alt="Pruebas: 421 OK">
+  <img src="https://img.shields.io/badge/pruebas-430%20OK-brightgreen" alt="Pruebas: 430 OK">
   <img src="https://img.shields.io/badge/idiomas-espa%C3%B1ol%20%C2%B7%20English-red" alt="Idiomas: español e inglés">
 </p>
 

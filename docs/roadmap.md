@@ -405,7 +405,7 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   398 pruebas automatizadas en verde. Detalle en
   [`fase-w6-diseno-s-plus.md`](fase-w6-diseno-s-plus.md).
 
-## Fase W7 — Más idiomas en el panel ✅ (actual)
+## Fase W7 — Más idiomas en el panel ✅
 
 - Interfaz web en español, inglés, **chino simplificado (zh-CN)**,
   portugués de Brasil, francés y alemán, con paridad completa de
@@ -415,6 +415,22 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   guardados.
 - La CLI y los informes siguen en ES/EN. Detalle en
   [`fase-w7-idiomas.md`](fase-w7-idiomas.md).
+
+## Fase W9 — Asistente de nuevo encargo ✅ (actual)
+
+- **Encargos → Nuevo encargo** pasa de formulario largo a un
+  asistente de cinco pasos con progreso visible: Plantilla, Datos,
+  Contrato, Configuración y Revisión.
+- Tarjetas de plantillas con aplicar en un clic y eliminar con
+  diálogo de confirmación; chips de categoría y contadores; zona
+  para soltar el contrato JSON con validación en vivo y resumen del
+  alcance; modelos con su precio real; barra de acciones fija con
+  Guardar plantilla y Crear encargo.
+- Sin cambios de lógica W8: mismos campos, rutas, CSRF y
+  aislamiento por empresa; la contraseña de la cuenta de prueba
+  sigue solo en memoria. Funciona sin JavaScript. Seis idiomas.
+  430 pruebas. Detalle en
+  [`fase-w9-asistente-encargo.md`](fase-w9-asistente-encargo.md).
 
 ## Pendientes explícitos
 

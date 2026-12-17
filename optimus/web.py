@@ -817,6 +817,12 @@ _ICONOS = {
     "ojo": '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
     "cadena": '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
     "selector": '<path d="m7 15 5 5 5-5M7 9l5-5 5 5"/>',
+    # W9: asistente de nuevo encargo
+    "plantilla": '<path d="m12 3 9 4.5-9 4.5-9-4.5z"/><path d="m3 12 9 4.5 9-4.5M3 16.5 12 21l9-4.5"/>',
+    "subir": '<path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
+    "basura": '<path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l.8 12a2 2 0 0 0 2 1.9h5.4a2 2 0 0 0 2-1.9l.8-12M10 11v6M14 11v6"/>',
+    "editar": '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
+    "flecha_izq": '<path d="M19 12H5M11 6l-6 6 6 6"/>',
 }
 
 _NAV_SECCIONES = (
@@ -2944,7 +2950,7 @@ def _selector_empresa(app: AplicacionWeb, lang: str) -> str:
 
 def _pagina(app: AplicacionWeb, lang: str, titulo: str, cuerpo: str,
             activa: str = "/", subtitulo: str = "",
-            scripts: str = "") -> bytes:
+            scripts: str = "", estilos: str = "") -> bytes:
     t = _TEXTOS[lang]
     encargos = app.encargos_activos()
     total_hallazgos = app.estado.conteos_hallazgos(empresa_id=app.empresa_activa_id)["total"]
@@ -2984,7 +2990,7 @@ def _pagina(app: AplicacionWeb, lang: str, titulo: str, cuerpo: str,
 <script>{_JS_TEMA_INICIO}</script>
 <title>{_esc(titulo)} · Optimus Prime</title>
 <link rel="icon" href="/assets/logo.svg">
-<style>{_CSS}</style></head><body>
+<style>{_CSS}{estilos}</style></head><body>
 <a class="saltar-contenido" href="#contenido">{_esc(t['ir_contenido'])}</a>
 <input type="checkbox" id="menu-movil" aria-hidden="true" tabindex="-1">
 <div class="disposicion">
@@ -3887,41 +3893,130 @@ def _resumen(app: AplicacionWeb, lang: str, mensaje: str = "",
 _dashboard = _resumen
 
 
-def _plantillas_html(app: AplicacionWeb, lang: str) -> str:
+_CATEGORIAS_ASIS = ("web", "api", "red", "ad", "movil")
+_MODOS_ASIS = ("equilibrado", "meta", "cobertura")
+
+
+def _precio_modelo(nivel: str) -> PerfilModelo | None:
+    from .modelos import PERFILES
+    return PERFILES.get(nivel)
+
+
+def _asis_cab_paso(n: int, t: dict, extra: str = "",
+                   titulo: str = "") -> str:
+    return (f'<header class="asis-paso-cab"><span class="asis-num" '
+            f'aria-hidden="true">{n}</span><div>'
+            f'<h4 id="asis-t{n}" tabindex="-1">{_esc(titulo or t[f"asis_p{n}"])}</h4>'
+            f'<p class="suave">{_esc(t[f"asis_p{n}_sub"])}</p></div>'
+            f'{extra}</header>')
+
+
+def _plantillas_html(app: AplicacionWeb, lang: str,
+                     actual=None) -> tuple[str, str]:
+    """Paso 1 del asistente: tarjetas de plantillas de la empresa activa.
+
+    Devuelve (contenido del paso, formularios de borrado). Los
+    formularios de borrado van fuera del formulario principal (no se
+    anidan formularios) y sus botones los usan con ``form=``."""
     t = _TEXTOS[lang]
-    tarjetas = []
-    for p in app.plantillas():
+    plantillas = app.plantillas()
+    tarjetas, borrados = [], []
+    csrf = app.csrf()
+    for p in plantillas:
+        config = p.configuracion or {}
+        categoria = (config.get("categoria") or "").strip()
         tope = (f"US${p.presupuesto_usd:.2f}"
-                if p.presupuesto_usd is not None else _esc(t["sin_tope"]))
+                if p.presupuesto_usd is not None else t["sin_tope"])
+        en_uso = actual is not None and actual.id == p.id
+        modelo = p.modelo if p.modelo in ("eco", "pro", "local") else "eco"
+        borrados.append(
+            f'<form id="borrar-plantilla-{p.id}" method="post"'
+            f' action="/plantillas/{p.id}/eliminar" hidden'
+            f' data-confirmar="{_esc(t["asis_confirmar_texto"].format(nombre=p.nombre))}">'
+            f'<input type="hidden" name="csrf" value="{csrf}">'
+            f'<input type="hidden" name="confirmar" value="1"></form>')
         tarjetas.append(f"""
-<article class="encargo-card">
-<h3>{_esc(p.nombre)}</h3>
-<p class="suave">{_esc(p.descripcion)}</p>
-<div class="metrica-fila"><span>{_esc(t['tope'])}</span>
-<strong>{tope}</strong></div>
-<div class="metrica-fila"><span>{_esc(t['lbl_concurrencia'])} ·
-{_esc(t['lbl_iteraciones'])} · {_esc(t['modelo'])}</span>
-<strong>{p.concurrencia} · {p.iteraciones} · {_esc(p.modelo)}</strong></div>
-<div class="pie-card">
-<a class="boton secundario" href="/encargos?plantilla={p.id}#nuevo">
-{_esc(t['plantilla_aplicar'])}</a>
-<form method="post" action="/plantillas/{p.id}/eliminar"
- onsubmit="return confirm('{_esc(t['plantilla_confirmar'])}')">
-<input type="hidden" name="csrf" value="{app.csrf()}">
-<input type="hidden" name="confirmar" value="1">
-<button type="submit" class="secundario">
-{_esc(t['plantilla_eliminar'])}</button></form>
+<article class="plantilla-card{' en-uso' if en_uso else ''}" aria-labelledby="pl-{p.id}">
+<div class="pc-cab"><span class="pc-icono">{_icono('plantilla')}</span>
+<div class="pc-titulo"><h5 id="pl-{p.id}">{_esc(p.nombre)}</h5>
+<span class="chip-cat{'' if categoria else ' vacia'}">{_esc(categoria or t['asis_sin_categoria'])}</span></div>
+{f'<span class="insignia est-ok pc-uso">{_icono("check")}{_esc(t["asis_en_uso"])}</span>' if en_uso else ''}</div>
+<p class="pc-desc">{_esc(p.descripcion or '')}</p>
+<dl class="pc-meta">
+<div><dt>{_esc(t['tope'])}</dt><dd>{_esc(tope)}</dd></div>
+<div><dt>{_esc(t['modelo'])}</dt><dd><span class="chip-modelo m-{modelo}">{modelo}</span></dd></div>
+<div><dt>{_esc(t['lbl_concurrencia'])} · {_esc(t['lbl_iteraciones'])}</dt><dd>{p.concurrencia} · {p.iteraciones}</dd></div>
+</dl>
+<div class="pc-pie">
+<a class="boton pc-aplicar" data-aplicar href="/encargos?plantilla={p.id}#nuevo"
+ aria-describedby="pl-{p.id}">{_icono('check') if en_uso else _icono('flecha')}<span>{_esc(t['plantilla_aplicar'])}</span></a>
+<button type="submit" form="borrar-plantilla-{p.id}" class="secundario pc-borrar"
+ data-gestion title="{_esc(t['plantilla_eliminar'])}: {_esc(p.nombre)}"
+ aria-label="{_esc(t['plantilla_eliminar'])}: {_esc(p.nombre)}">{_icono('basura')}<span>{_esc(t['plantilla_eliminar'])}</span></button>
 </div></article>""")
-    cuerpo = ("".join(tarjetas) or
-              f'<p class="suave">{_esc(t["sin_plantillas"])}</p>')
+    en_blanco_href = "/encargos#nuevo"
+    blanco_ir = "" if actual else ' data-ir="2"'
+    if plantillas:
+        cuerpo = (f'<a class="plantilla-card en-blanco" href="{en_blanco_href}"'
+                  f'{blanco_ir}>'
+                  f'<span class="pc-icono">{_icono("mas")}</span>'
+                  f'<strong>{_esc(t["asis_en_blanco"])}</strong>'
+                  f'<span class="suave">{_esc(t["asis_en_blanco_sub"])}</span></a>'
+                  + "".join(tarjetas))
+        cuerpo = f'<div class="plantillas-rejilla">{cuerpo}</div>'
+    else:
+        cuerpo = f"""
+<div class="asis-vacio"><span class="asis-vacio-icono">{_icono('plantilla')}</span>
+<h5>{_esc(t['sin_plantillas'])}</h5>
+<p class="suave">{_esc(t['asis_vacio_texto'])}</p>
+<a class="boton" href="#asis-paso-2" data-ir="2">{_icono('mas')}<span>{_esc(t['asis_en_blanco'])}</span></a></div>"""
+    opciones = "".join(
+        f'<option value="{p.id}"'
+        f'{" selected" if actual is not None and p.id == actual.id else ""}>'
+        f"{_esc(p.nombre)}</option>" for p in plantillas)
+    deshabilitar = "" if plantillas else " disabled"
+    herramientas = f"""
+<div class="asis-herr">
+<div class="asis-rapido"><label for="sel-plantilla">{_esc(t['asis_aplicar_rapido'])}</label>
+<select id="sel-plantilla"{deshabilitar} onchange="if(this.value)
+ location.href='/encargos?plantilla='+this.value+'#nuevo'">
+<option value="">{_esc(t['plantilla_elegir'])}</option>{opciones}</select></div>
+<button type="button" class="secundario" data-gestionar aria-pressed="false"{deshabilitar}
+ data-texto-listo="{_esc(t['asis_listo'])}" data-texto-gestionar="{_esc(t['plantillas_gestionar'])}">{_esc(t['plantillas_gestionar'])}</button></div>"""
+    contenido = (_asis_cab_paso(1, t, herramientas, t["plantillas"])
+                 + f'<p class="suave asis-intro">{_esc(t["plantillas_ayuda"])}</p>'
+                 + cuerpo)
+    return contenido, "".join(borrados)
+
+
+def _campo_contador(ident: str, etiqueta: str, valor: str, maximo: int,
+                    t: dict, placeholder: str) -> str:
     return f"""
-<section class="tarjeta" id="plantillas"><h3>{_esc(t['plantillas'])}</h3>
-<p class="suave">{_esc(t['plantillas_ayuda'])}</p>
-<div class="tarjetas-encargo">{cuerpo}</div></section>"""
+<div class="campo"><div class="campo-cab"><label for="{ident}">{_esc(etiqueta)}</label>
+<span class="contador" data-contador="{ident}" data-max="{maximo}">{_esc(t['asis_caracteres'].format(n=len(valor), max=maximo))}</span></div>
+<textarea id="{ident}" name="{ident}" maxlength="{maximo}" rows="4"
+ placeholder="{_esc(placeholder)}">{_esc(valor)}</textarea></div>"""
+
+
+def _stepper(ident: str, etiqueta: str, valor: int, minimo: int, maximo: int,
+             ayuda: str, t: dict) -> str:
+    return f"""
+<div class="campo"><label for="{ident}">{_esc(etiqueta)}</label>
+<div class="stepper">
+<button type="button" class="secundario" data-paso-num="-1" aria-controls="{ident}"
+ aria-label="{_esc(t['asis_menos'])}: {_esc(etiqueta)}">{_icono('menos')}</button>
+<input id="{ident}" name="{ident}" type="number" inputmode="numeric" min="{minimo}" max="{maximo}"
+ value="{valor}" aria-describedby="{ident}-ayuda">
+<button type="button" class="secundario" data-paso-num="1" aria-controls="{ident}"
+ aria-label="{_esc(t['asis_mas'])}: {_esc(etiqueta)}">{_icono('mas')}</button></div>
+<p class="ayuda" id="{ident}-ayuda">{_esc(ayuda)}</p></div>"""
 
 
 def _formulario_nuevo_encargo(app: AplicacionWeb, lang: str,
                               plantilla=None) -> str:
+    """Asistente de nuevo encargo (W9): cinco pasos sobre UN solo
+    formulario POST /encargos con los mismos nombres de campo de W8.
+    Sin JS se ven todos los pasos seguidos y todo sigue funcionando."""
     t = _TEXTOS[lang]
     config = (plantilla.configuracion or {}) if plantilla else {}
     contrato_txt = (json.dumps(plantilla.contrato, ensure_ascii=False,
@@ -3936,104 +4031,1026 @@ def _formulario_nuevo_encargo(app: AplicacionWeb, lang: str,
     nombre_p = plantilla.nombre if plantilla else ""
     cuentas = config.get("cuentas_prueba") or [{}]
     cuenta = cuentas[0] if cuentas else {}
-    opciones_modelo = "".join(
-        f'<option value="{m}"{" selected" if m == modelo else ""}>{m}'
-        "</option>" for m in ("eco", "pro", "local"))
     modo = config.get("modo", "equilibrado")
-    opciones_modo = "".join(
-        f'<option value="{m}"{" selected" if m == modo else ""}>'
-        f"{_esc(t['modo_' + m])}</option>"
-        for m in ("equilibrado", "meta", "cobertura"))
-    opciones_plantilla = "".join(
-        f'<option value="{p.id}"'
-        f'{" selected" if plantilla and p.id == plantilla.id else ""}>'
-        f"{_esc(p.nombre)}</option>" for p in app.plantillas())
+    tiempo = config.get("tiempo_limite_min", 0)
+    cobertura = config.get("cobertura_activos", 100)
+    categoria = config.get("categoria", "")
+    objetivo = config.get("objetivo", "")
+    avanzada_abierta = bool(tiempo or modo != "equilibrado"
+                            or cobertura != 100 or cuenta.get("usuario"))
+    paso1, borrados = _plantillas_html(app, lang, plantilla)
+
+    chips = "".join(
+        f'<button type="button" class="chip" data-categoria="{_esc(t["asis_cat_" + c])}"'
+        f' aria-pressed="{"true" if categoria.strip().lower() == t["asis_cat_" + c].lower() else "false"}">'
+        f'{_esc(t["asis_cat_" + c])}</button>' for c in _CATEGORIAS_ASIS)
+
+    precios = {}
+    tarjetas_modelo = []
+    for nivel in ("eco", "pro", "local"):
+        perfil = _precio_modelo(nivel)
+        if perfil is None:
+            continue
+        precios[nivel] = {"salida": perfil.precio_salida, "modelo": perfil.modelo}
+        precio = (t["asis_precio"].format(entrada=f"{perfil.precio_entrada:.2f}",
+                                          salida=f"{perfil.precio_salida:.2f}")
+                  if perfil.precio_salida else t["asis_precio_local"])
+        tarjetas_modelo.append(f"""
+<label class="radio-card"><input type="radio" name="modelo" value="{nivel}"{" checked" if nivel == modelo else ""}>
+<span class="rc-cab"><b class="chip-modelo m-{nivel}">{nivel}</b><small>{_esc(perfil.modelo)}</small></span>
+<span class="rc-desc">{_esc(t['asis_modelo_' + nivel])}</span>
+<span class="rc-precio">{_esc(precio)}</span></label>""")
+
+    tarjetas_modo = "".join(f"""
+<label class="radio-card compacta"><input type="radio" name="modo" value="{m}"{" checked" if m == modo else ""}>
+<span class="rc-cab"><b>{_esc(t['modo_' + m])}</b></span>
+<span class="rc-desc">{_esc(t['asis_modo_' + m])}</span></label>""" for m in _MODOS_ASIS)
+
+    textos_js = {
+        k[5:]: v for k, v in t.items() if k.startswith("asis_")}
+    textos_js.update({
+        "sin_tope": t["sin_tope"], "lang": lang,
+        "precios": precios,
+        "modos": {m: t["modo_" + m] for m in _MODOS_ASIS},
+    })
+    textos_json = json.dumps(textos_js, ensure_ascii=False).replace("</", "<\\/")
+
+    def rev(clave: str, etiqueta: str) -> str:
+        return (f'<div><dt>{_esc(etiqueta)}</dt>'
+                f'<dd data-rev="{clave}">{_esc(t["asis_sin_definir"])}</dd></div>')
+
+    def rev_bloque(n: int, filas: str) -> str:
+        return (f'<section class="rev-bloque"><header><h5>{_esc(t[f"asis_p{n}"])}</h5>'
+                f'<a class="enlace-btn" href="#asis-paso-{n}" data-ir="{n}">'
+                f'{_icono("editar")}<span>{_esc(t["asis_editar"])}</span></a></header>'
+                f'<dl>{filas}</dl></section>')
+
+    actual_paso = ' aria-current="step"'
+    nav = "".join(
+        f'<li><a href="#asis-paso-{n}" data-ir="{n}" data-nav-paso="{n}"'
+        f'{actual_paso if n == 1 else ""}>'
+        f'<span class="asis-num" aria-hidden="true"><i>{n}</i>{_icono("check")}{_icono("alerta")}</span>'
+        f'<span class="asis-nav-txt"><b>{_esc(t[f"asis_p{n}"])}</b>'
+        f'<small>{_esc(t[f"asis_p{n}_sub"])}</small></span>'
+        f'<span class="solo-lector" data-nav-estado></span></a></li>'
+        for n in range(1, 6))
+    paso_inicial = 2 if plantilla else 1
+
     return f"""
-<section class="tarjeta" id="nuevo"><h3>{_esc(t['nuevo_encargo'])}</h3>
-<p class="suave">{_esc(t['contrato_ayuda'])}</p>
-<div class="fila-form"><div>
-<label for="sel-plantilla">{_esc(t['plantillas'])}</label>
-<select id="sel-plantilla" onchange="if(this.value)
- location.href='/encargos?plantilla='+this.value+'#nuevo'">
-<option value="">{_esc(t['plantilla_elegir'])}</option>
-{opciones_plantilla}</select></div>
-<div><a class="boton secundario" href="#plantillas">
-{_esc(t['plantillas_gestionar'])}</a></div></div>
-<form method="post" action="/encargos">
+<section class="tarjeta asistente" id="nuevo" data-asistente data-paso-inicial="{paso_inicial}"
+ aria-labelledby="asis-titulo">
+<header class="asis-cab">
+<div class="asis-cab-txt"><span class="asis-eyebrow">{_icono('rayo')}{_esc(t['asis_eyebrow'])}</span>
+<h3 id="asis-titulo">{_esc(t['nuevo_encargo'])}</h3>
+<p class="suave">{_esc(t['asis_bajada'])}</p></div>
+<div class="asis-progreso"><span data-progreso-texto>{_esc(t['asis_paso_de'].format(n=1, total=5))}</span>
+<div class="asis-barra-prog" role="progressbar" aria-valuemin="1" aria-valuemax="5" aria-valuenow="1"
+ aria-label="{_esc(t['asis_pasos'])}"><i style="width:20%"></i></div></div>
+</header>
+<div class="asis-cuerpo">
+<nav class="asis-nav" aria-label="{_esc(t['asis_pasos'])}"><ol>{nav}</ol></nav>
+<form method="post" action="/encargos" id="form-encargo" class="asis-form">
+<button type="submit" class="asis-defecto" tabindex="-1" aria-hidden="true">{_esc(t['crear'])}</button>
 <input type="hidden" name="csrf" value="{app.csrf()}">
-<div class="fila-form"><div>
-<label for="nombre_encargo">{_esc(t['nombre_encargo'])}</label>
-<input id="nombre_encargo" name="nombre_encargo" maxlength="160"
- value="{_esc(config.get('nombre_encargo', ''))}"></div>
-<div><label for="categoria">{_esc(t['categoria'])}</label>
-<input id="categoria" name="categoria" maxlength="80"
- value="{_esc(config.get('categoria', ''))}"
- placeholder="{_esc(t['categoria_ayuda'])}"></div></div>
-<label for="descripcion">{_esc(t['descripcion'])}</label>
-<textarea id="descripcion" name="descripcion" maxlength="4000"
- placeholder="{_esc(t['descripcion_ayuda'])}">{_esc(descripcion)}</textarea>
-<label for="objetivo">{_esc(t['objetivo_meta'])}</label>
-<textarea id="objetivo" name="objetivo" maxlength="2000"
- placeholder="{_esc(t['objetivo_ayuda'])}"
->{_esc(config.get('objetivo', ''))}</textarea>
-<label for="archivo">{_esc(t['subir'])}</label>
-<input id="archivo" type="file" accept=".json,application/json">
-<label for="contrato">{_esc(t['lbl_contrato_json'])}</label>
-<textarea id="contrato" name="contrato" required
+
+<section class="asis-paso" data-paso="1" id="asis-paso-1" aria-labelledby="asis-t1">
+<div id="plantillas">{paso1}</div></section>
+
+<section class="asis-paso" data-paso="2" id="asis-paso-2" aria-labelledby="asis-t2">
+{_asis_cab_paso(2, t)}
+<div class="asis-grid">
+<div class="asis-campos">
+<div class="campo"><label for="nombre_encargo">{_esc(t['nombre_encargo'])}</label>
+<input id="nombre_encargo" name="nombre_encargo" maxlength="160" autocomplete="off"
+ value="{_esc(config.get('nombre_encargo', ''))}" aria-describedby="nombre_encargo-ayuda">
+<p class="ayuda" id="nombre_encargo-ayuda">{_esc(t['asis_nombre_ayuda'])}</p></div>
+<div class="campo"><label for="categoria">{_esc(t['categoria'])}</label>
+<input id="categoria" name="categoria" maxlength="80" autocomplete="off"
+ value="{_esc(categoria)}" placeholder="{_esc(t['categoria_ayuda'])}">
+<div class="chips" role="group" aria-label="{_esc(t['asis_cat_sugeridas'])}">{chips}</div></div>
+{_campo_contador('descripcion', t['descripcion'], descripcion, 4000, t, t['descripcion_ayuda'])}
+{_campo_contador('objetivo', t['objetivo_meta'], objetivo, 2000, t, t['objetivo_ayuda'])}
+</div>
+<aside class="asis-consejo">{_icono('info')}<div><h5>{_esc(t['asis_consejo_t'])}</h5>
+<p>{_esc(t['asis_consejo'])}</p></div></aside>
+</div></section>
+
+<section class="asis-paso" data-paso="3" id="asis-paso-3" aria-labelledby="asis-t3">
+{_asis_cab_paso(3, t)}
+<p class="suave asis-intro">{_esc(t['contrato_ayuda'])}</p>
+<div class="asis-grid asis-grid-contrato">
+<div class="asis-campos">
+<input id="archivo" type="file" accept=".json,application/json" class="archivo-oculto">
+<label class="zona-soltar" for="archivo" data-soltar>
+<span class="zs-icono">{_icono('subir')}</span>
+<strong>{_esc(t['asis_soltar'])}</strong>
+<span>{_esc(t['asis_soltar_o'])} <span class="solo-lector">({_esc(t['subir'])})</span></span>
+<small>{_esc(t['asis_soltar_nota'])}</small></label>
+<p class="asis-archivo-estado" data-archivo-estado role="status"></p>
+<div class="campo"><div class="campo-cab"><label for="contrato">{_esc(t['lbl_contrato_json'])}</label>
+<button type="button" class="enlace-btn" data-formatear>{_icono('diseno_arbol')}<span>{_esc(t['asis_formatear'])}</span></button></div>
+<textarea id="contrato" name="contrato" required spellcheck="false" autocapitalize="off" rows="14"
+ class="mono" aria-describedby="asis-validacion"
  placeholder='{{"nombre": "...", "autorizacion": {{...}}, "objetivos": [...]}}'
->{_esc(contrato_txt)}</textarea>
-<div class="fila-form"><div>
-<label for="presupuesto">{_esc(t['fijar'])}</label>
-<input id="presupuesto" name="presupuesto" type="number" step="0.01"
- min="0.01" placeholder="0.50" value="{presupuesto}"></div>
-<div><label for="modelo">{_esc(t['modelo'])}</label>
-<select id="modelo" name="modelo">{opciones_modelo}</select></div>
-<div><label for="concurrencia">{_esc(t['lbl_concurrencia'])}</label>
-<input id="concurrencia" name="concurrencia" type="number" min="1" max="8"
- value="{concurrencia}"></div>
-<div><label for="iteraciones">{_esc(t['lbl_iteraciones'])}</label>
-<input id="iteraciones" name="iteraciones" type="number" min="1" max="10"
- value="{iteraciones}"></div></div>
-<details><summary>{_esc(t['config_avanzada'])}</summary>
-<div class="fila-form"><div>
-<label for="tiempo_limite_min">{_esc(t['tiempo_limite'])}</label>
-<input id="tiempo_limite_min" name="tiempo_limite_min" type="number"
- min="0" max="1440" value="{config.get('tiempo_limite_min', 0)}"></div>
-<div><label for="modo">{_esc(t['modo'])}</label>
-<select id="modo" name="modo">{opciones_modo}</select></div>
-<div><label for="cobertura_activos">{_esc(t['cobertura_activos'])}</label>
-<input id="cobertura_activos" name="cobertura_activos" type="number"
- min="1" max="100" value="{config.get('cobertura_activos', 100)}"></div></div>
-<div class="fila-form"><div>
-<label for="cuenta_usuario">{_esc(t['cuenta_usuario'])}</label>
+>{_esc(contrato_txt)}</textarea></div>
+</div>
+<aside class="asis-lateral">
+<div class="validacion" id="asis-validacion" data-validacion data-estado="vacio">
+<div class="val-cab" role="status"><span class="val-icono">{_icono('info')}{_icono('check')}{_icono('alerta')}</span>
+<strong data-val-titulo>{_esc(t['asis_val_vacio'])}</strong></div>
+<ul class="val-lista" data-val-lista></ul>
+<p class="val-nota">{_esc(t['asis_val_nota'])}</p></div>
+<div class="alcance" data-alcance hidden><h5>{_esc(t['asis_alcance'])}</h5>
+<dl>
+<div><dt>{_esc(t['asis_autorizacion'])}</dt><dd data-alc="autorizacion"></dd></div>
+<div><dt>{_esc(t['objetivos'])}</dt><dd><ul class="alc-objetivos" data-alc="objetivos"></ul></dd></div>
+<div><dt>{_esc(t['asis_ventana'])}</dt><dd data-alc="ventana"></dd></div>
+<div><dt>{_esc(t['asis_ritmo'])}</dt><dd data-alc="ritmo"></dd></div>
+<div><dt>{_esc(t['asis_permitidas'])}</dt><dd class="alc-chips" data-alc="permitidas"></dd></div>
+<div><dt>{_esc(t['asis_prohibidas'])}</dt><dd class="alc-chips" data-alc="prohibidas"></dd></div>
+</dl></div>
+</aside>
+</div></section>
+
+<section class="asis-paso" data-paso="4" id="asis-paso-4" aria-labelledby="asis-t4">
+{_asis_cab_paso(4, t)}
+<div class="asis-campos">
+<div class="campo campo-tope"><label for="presupuesto">{_esc(t['fijar'])}</label>
+<div class="con-prefijo"><span aria-hidden="true">US$</span>
+<input id="presupuesto" name="presupuesto" type="number" step="0.01" inputmode="decimal"
+ min="0.01" placeholder="0.50" value="{presupuesto}" aria-describedby="presupuesto-ayuda presupuesto-estimacion"></div>
+<p class="ayuda" id="presupuesto-ayuda">{_esc(t['asis_tope_ayuda'])}</p>
+<p class="ayuda estimacion" id="presupuesto-estimacion" data-estimacion aria-live="polite"></p></div>
+<fieldset class="campo"><legend>{_esc(t['modelo'])}</legend>
+<div class="tarjetas-radio">{''.join(tarjetas_modelo)}</div></fieldset>
+<div class="fila-2">
+{_stepper('concurrencia', t['lbl_concurrencia'], concurrencia, 1, 8, t['asis_concurrencia_ayuda'], t)}
+{_stepper('iteraciones', t['lbl_iteraciones'], iteraciones, 1, 10, t['asis_iteraciones_ayuda'], t)}
+</div>
+<details{" open" if avanzada_abierta else ""}><summary>{_esc(t['config_avanzada'])}</summary>
+<div class="avanzada-cuerpo">
+<div class="fila-2">
+<div class="campo"><label for="tiempo_limite_min">{_esc(t['tiempo_limite'])}</label>
+<div class="con-prefijo sufijo"><input id="tiempo_limite_min" name="tiempo_limite_min" type="number"
+ inputmode="numeric" min="0" max="1440" value="{tiempo}"><span aria-hidden="true">min</span></div></div>
+<div class="campo"><label for="cobertura_activos">{_esc(t['cobertura_activos'])}</label>
+<div class="con-prefijo sufijo"><input id="cobertura_activos" name="cobertura_activos" type="number"
+ inputmode="numeric" min="1" max="100" value="{cobertura}"><span aria-hidden="true">%</span></div></div>
+</div>
+<fieldset class="campo"><legend>{_esc(t['modo'])}</legend>
+<div class="tarjetas-radio tres">{tarjetas_modo}</div></fieldset>
+<fieldset class="campo cuenta"><legend>{_esc(t['asis_cuenta_t'])}</legend>
+<div class="fila-3">
+<div class="campo"><label for="cuenta_usuario">{_esc(t['cuenta_usuario'])}</label>
 <input id="cuenta_usuario" name="cuenta_usuario" maxlength="120"
  autocomplete="off" value="{_esc(cuenta.get('usuario', ''))}"></div>
-<div><label for="cuenta_rol">{_esc(t['cuenta_rol'])}</label>
+<div class="campo"><label for="cuenta_rol">{_esc(t['cuenta_rol'])}</label>
 <input id="cuenta_rol" name="cuenta_rol" maxlength="80"
  value="{_esc(cuenta.get('rol', ''))}"></div>
-<div><label for="cuenta_clave">{_esc(t['cuenta_clave'])}</label>
+<div class="campo"><label for="cuenta_clave">{_esc(t['cuenta_clave'])}</label>
 <input id="cuenta_clave" name="cuenta_clave" type="password"
- autocomplete="new-password"></div></div>
-<p class="suave">{_esc(t['cuenta_aviso'])}</p>
+ autocomplete="new-password" aria-describedby="cuenta-aviso"></div></div>
+<p class="aviso-candado" id="cuenta-aviso">{_icono('candado')}<span>{_esc(t['cuenta_aviso'])}</span></p>
+</fieldset></div>
 </details>
-<div class="fila-form"><div>
-<button type="submit">{_icono('mas')} {_esc(t['crear'])}</button></div>
-<div><label for="plantilla_nombre">{_esc(t['plantilla_nombre'])}</label>
+</div></section>
+
+<section class="asis-paso" data-paso="5" id="asis-paso-5" aria-labelledby="asis-t5">
+{_asis_cab_paso(5, t)}
+<p class="suave asis-intro">{_esc(t['asis_revision_ayuda'])}</p>
+<div class="revision" data-revision>
+{rev_bloque(2, rev('nombre_encargo', t['nombre_encargo']) + rev('categoria', t['categoria']) + rev('descripcion', t['descripcion']) + rev('objetivo', t['objetivo_meta']))}
+{rev_bloque(3, rev('contrato_nombre', t['lbl_contrato_json']) + rev('contrato_objetivos', t['objetivos']) + rev('contrato_ventana', t['asis_ventana']) + rev('contrato_ritmo', t['asis_ritmo']))}
+{rev_bloque(4, rev('presupuesto', t['tope']) + rev('modelo', t['modelo']) + rev('ritmo_tareas', t['lbl_concurrencia'] + ' · ' + t['lbl_iteraciones']) + rev('tiempo', t['tiempo_limite']) + rev('modo', t['modo']) + rev('cobertura', t['cobertura_activos']) + rev('cuenta', t['asis_cuenta_t']) + rev('clave', t['cuenta_clave']))}
+</div>
+<div class="guardar-plantilla">
+<div class="gp-texto"><h5>{_esc(t['asis_guardar_t'])}</h5>
+<p class="suave">{_esc(t['asis_guardar_ayuda'])}</p></div>
+<div class="gp-fila">
+<div class="campo"><label for="plantilla_nombre">{_esc(t['plantilla_nombre'])}</label>
 <input id="plantilla_nombre" name="plantilla_nombre" maxlength="120"
- value="{_esc(nombre_p)}"></div>
-<div><button type="submit" class="secundario" formaction="/plantillas">
-{_esc(t['guardar_plantilla'])}</button></div></div>
-</form></section>
-<script>
-document.getElementById('archivo').addEventListener('change', function (e) {{
-  var f = e.target.files[0]; if (!f) return;
-  var lector = new FileReader();
-  lector.onload = function () {{
-    document.getElementById('contrato').value = lector.result;
-  }};
-  lector.readAsText(f);
-}});
-</script>"""
+ value="{_esc(nombre_p)}" autocomplete="off"></div>
+<button type="submit" class="secundario" formaction="/plantillas" data-guardar
+ data-cargando="{_esc(t['asis_guardando'])}">{_icono('plantilla')}<span>{_esc(t['guardar_plantilla'])}</span></button></div></div>
+</section>
+
+<div class="asis-barra">
+<button type="button" class="secundario" data-anterior>{_icono('flecha_izq')}<span>{_esc(t['asis_anterior'])}</span></button>
+<span class="asis-barra-estado" data-estado-paso aria-hidden="true">{_esc(t['asis_paso_de'].format(n=1, total=5))}</span>
+<div class="asis-barra-acc">
+<button type="submit" class="secundario" formaction="/plantillas" data-guardar-barra
+ data-cargando="{_esc(t['asis_guardando'])}">{_icono('plantilla')}<span>{_esc(t['guardar_plantilla'])}</span></button>
+<button type="button" class="secundario" data-siguiente><span>{_esc(t['asis_siguiente'])}</span>{_icono('flecha')}</button>
+<button type="submit" class="crear-encargo" data-crear
+ data-cargando="{_esc(t['asis_creando'])}">{_icono('mas')}<span>{_esc(t['crear'])}</span></button>
+</div></div>
+</form>
+</div>
+{borrados}
+<div class="asis-aplicando" aria-hidden="true"><span class="asis-spinner"></span>{_esc(t['asis_aplicando'])}</div>
+<dialog class="asis-dialogo" id="asis-dialogo" aria-labelledby="asis-dialogo-t">
+<form method="dialog"><h4 id="asis-dialogo-t">{_icono('alerta')}{_esc(t['asis_confirmar_t'])}</h4>
+<p data-dialogo-texto></p>
+<div class="dlg-acc"><button value="no" class="secundario" autofocus>{_esc(t['asis_cancelar'])}</button>
+<button value="si" class="peligro">{_icono('basura')}<span>{_esc(t['plantilla_eliminar'])}</span></button></div></form></dialog>
+</section>
+<script type="application/json" id="asis-textos">{textos_json}</script>
+<script>{_JS_ASISTENTE}</script>"""
+
+
+_CSS_ASISTENTE = """
+/* W9 · asistente de nuevo encargo (solo se envía en /encargos) */
+.asistente{position:relative;padding:0;scroll-margin-top:4.5rem}
+.asistente label{margin:0}
+.asistente input,.asistente select,.asistente textarea{margin:0}
+.asistente input:not([type=radio]):not([type=checkbox]):not([type=file]),.asistente select{min-height:2.75rem}
+.asistente textarea:not(.mono){font-family:var(--fuente);font-size:var(--t-base);min-height:6.5rem;line-height:1.5}
+.asistente textarea.mono{min-height:17rem;line-height:1.55;tab-size:2}
+.asistente button svg,.asistente .boton svg{width:16px;height:16px;flex:none}
+.asistente fieldset{display:block;border:0;padding:0;margin:0;min-width:0;border-radius:0}
+.asistente legend{color:var(--texto);font-size:.85rem;font-weight:500;padding:0;margin-bottom:.5rem}
+.asis-cab{display:flex;justify-content:space-between;align-items:flex-end;gap:1.5rem;padding:1.5rem 1.75rem 1.25rem;border-bottom:1px solid var(--borde)}
+.asis-cab h3{margin:.35rem 0 .3rem;font-size:var(--t-xl);letter-spacing:-.02em}
+.asis-cab p{margin:0;max-width:62ch;font-size:var(--t-sm)}
+.asis-eyebrow{display:inline-flex;align-items:center;gap:.4rem;font-size:var(--t-xs);font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--energia)}
+.asis-eyebrow svg{width:14px;height:14px}
+.asis-progreso{flex:none;width:min(260px,100%);display:flex;flex-direction:column;gap:.45rem;font-size:var(--t-sm);color:var(--suave);font-variant-numeric:tabular-nums}
+.asis-barra-prog{height:6px;border-radius:999px;background:var(--panel2);overflow:hidden;box-shadow:inset 0 0 0 1px var(--borde)}
+.asis-barra-prog i{display:block;height:100%;border-radius:inherit;background:var(--energia);transition:width .35s var(--curva)}
+.asis-cuerpo{display:grid;grid-template-columns:232px minmax(0,1fr)}
+.asis-nav{border-right:1px solid var(--borde);padding:1.25rem .75rem}
+.asis-nav ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.35rem;position:sticky;top:5rem}
+.asis-nav li{position:relative}
+.asis-nav li:not(:last-child)::after{content:"";position:absolute;left:calc(.7rem + 14px);top:calc(.6rem + 30px);height:calc(100% - 30px - .25rem);width:1.5px;background:var(--borde);transition:background var(--dur)}
+.asis-nav li:has(a[data-estado=ok])::after{background:var(--verde)}
+.asis-nav a{display:flex;align-items:flex-start;gap:.75rem;padding:.6rem .7rem;border-radius:var(--r-m);color:var(--texto);text-decoration:none;min-height:44px;transition:background var(--dur)}
+.asis-nav a:hover{background:var(--panel2)}
+.asis-nav a[aria-current=step]{background:color-mix(in srgb,var(--energia) 10%,transparent)}
+.asis-nav a:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
+.asis-num{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--borde3);background:var(--panel);font-size:.78rem;font-weight:650;color:var(--suave);font-variant-numeric:tabular-nums;transition:background var(--dur),border-color var(--dur),color var(--dur)}
+.asis-num i{font-style:normal}
+.asis-num svg{display:none;width:15px;height:15px}
+a[aria-current=step] .asis-num{border-color:var(--energia);background:var(--energia);color:#fff}
+a[data-estado=ok] .asis-num{border-color:var(--verde);background:var(--verde);color:#fff}
+a[data-estado=ok] .asis-num i,a[data-estado=error] .asis-num i{display:none}
+a[data-estado=ok] .asis-num svg:first-of-type{display:block}
+a[data-estado=error] .asis-num{border-color:var(--rojo);background:color-mix(in srgb,var(--rojo) 12%,var(--panel));color:var(--rojo)}
+a[data-estado=error] .asis-num svg:last-of-type{display:block}
+.asis-nav-txt{display:flex;flex-direction:column;min-width:0;padding-top:.2rem}
+.asis-nav-txt b{font-size:var(--t-sm);font-weight:600;line-height:1.25}
+.asis-nav-txt small{font-size:var(--t-xs);color:var(--suave);line-height:1.35}
+.asis-form{padding:1.5rem 1.75rem 0;min-width:0;position:relative}
+.asis-defecto{position:absolute;width:1px;height:1px;min-height:0;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0)}
+.asis-paso{min-width:0}
+html:not(.asis-js) .asis-paso{padding-bottom:2rem;margin-bottom:2rem;border-bottom:1px dashed var(--borde3)}
+.asis-js .asis-paso{display:none}
+.asis-js .asis-paso.activo{display:block;animation:asis-entra .26s var(--curva) both}
+.asis-js .asis-paso.activo.desde-atras{animation-name:asis-entra-atras}
+@keyframes asis-entra{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}
+@keyframes asis-entra-atras{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}
+.asis-paso-cab{display:flex;align-items:flex-start;gap:.85rem;margin-bottom:1.25rem;flex-wrap:wrap}
+.asis-paso-cab .asis-num{width:34px;height:34px;font-size:.9rem;border-color:color-mix(in srgb,var(--energia) 40%,var(--borde));background:color-mix(in srgb,var(--energia) 10%,var(--panel));color:var(--energia)}
+.asis-paso-cab h4{margin:0;font-size:var(--t-lg);font-weight:650;color:var(--texto);letter-spacing:-.01em;line-height:1.3}
+.asis-paso-cab h4:focus{outline:none}
+.asis-paso-cab p{margin:.1rem 0 0;font-size:var(--t-sm)}
+.asis-intro{margin:-.5rem 0 1.1rem;font-size:var(--t-sm)}
+.asis-herr{margin-left:auto;display:flex;align-items:flex-end;gap:.5rem;flex-wrap:wrap}
+.asis-rapido{display:flex;flex-direction:column;gap:.3rem}
+.asis-rapido label{font-size:var(--t-xs);color:var(--suave)}
+.asis-rapido select{min-width:13rem}
+.asis-herr>button{min-height:2.75rem}
+.plantillas-rejilla{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:1rem}
+.plantilla-card{position:relative;display:flex;flex-direction:column;gap:.75rem;padding:1.1rem;border:1px solid var(--borde);border-radius:var(--r-l);background:var(--panel);box-shadow:var(--sombra);transition:border-color var(--dur),box-shadow var(--dur),transform var(--dur) var(--curva)}
+.plantilla-card:hover{border-color:var(--borde3);box-shadow:var(--sombra2);transform:translateY(-1px)}
+.plantilla-card.en-uso{border-color:var(--energia);box-shadow:0 0 0 3px color-mix(in srgb,var(--energia) 18%,transparent)}
+.plantilla-card.en-blanco{align-items:center;justify-content:center;text-align:center;gap:.4rem;border-style:dashed;border-width:1.5px;border-color:var(--borde3);background:var(--panel2);box-shadow:none;color:var(--texto);text-decoration:none;min-height:12rem}
+.plantilla-card.en-blanco:hover{border-color:var(--energia);background:color-mix(in srgb,var(--energia) 6%,var(--panel))}
+.plantilla-card.en-blanco:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
+.plantilla-card.en-blanco .suave{font-size:var(--t-sm)}
+.pc-cab{display:flex;gap:.7rem;align-items:flex-start}
+.pc-icono{flex:none;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--energia) 12%,transparent);color:var(--energia)}
+.pc-icono svg{width:18px;height:18px}
+.pc-titulo{min-width:0}
+.pc-titulo h5{margin:0;font-size:var(--t-md);font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+.chip-cat{display:inline-block;margin-top:.3rem;font-size:var(--t-xs);padding:.05rem .5rem;border-radius:999px;background:var(--panel2);color:var(--suave);border:1px solid var(--borde)}
+.chip-cat.vacia{font-style:italic}
+.pc-uso{position:absolute;top:-.7rem;right:.9rem;display:inline-flex;align-items:center;gap:.25rem;background:var(--panel);box-shadow:var(--sombra)}
+.pc-uso svg{width:12px;height:12px}
+.pc-desc{margin:0;color:var(--suave);font-size:var(--t-sm);line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.9em}
+.pc-meta{display:flex;flex-wrap:wrap;gap:.35rem 1.25rem;margin:0;padding-top:.75rem;border-top:1px solid var(--borde)}
+.pc-meta dt{font-size:var(--t-xs);color:var(--suave)}
+.pc-meta dd{margin:0;font-weight:600;font-size:var(--t-sm);font-variant-numeric:tabular-nums}
+.chip-modelo{display:inline-block;font-size:.68rem;font-weight:700;padding:.08rem .45rem;border-radius:5px;text-transform:uppercase;letter-spacing:.05em;border:1px solid transparent}
+.m-eco{background:color-mix(in srgb,var(--verde) 14%,transparent);color:var(--verde);border-color:color-mix(in srgb,var(--verde) 30%,transparent)}
+.m-pro{background:color-mix(in srgb,var(--violeta) 14%,transparent);color:var(--violeta);border-color:color-mix(in srgb,var(--violeta) 30%,transparent)}
+.m-local{background:var(--panel2);color:var(--suave);border-color:var(--borde)}
+.pc-pie{display:flex;gap:.5rem;margin-top:auto}
+.pc-aplicar{flex:1;justify-content:center;min-height:2.75rem;height:auto;display:inline-flex;align-items:center;gap:.4rem;text-decoration:none}
+.pc-borrar{min-height:2.75rem;height:auto;display:inline-flex;align-items:center;gap:.35rem;color:var(--rojo)!important}
+.pc-borrar:hover{border-color:color-mix(in srgb,var(--rojo) 45%,var(--borde))!important;background:color-mix(in srgb,var(--rojo) 7%,var(--panel))!important}
+.asis-js .asistente:not(.gestionando) .pc-borrar{display:none}
+.gestionando .plantilla-card:not(.en-blanco){border-style:dashed}
+.asis-vacio{text-align:center;padding:2.5rem 1.25rem;border:1.5px dashed var(--borde3);border-radius:var(--r-l);background:radial-gradient(120% 80% at 50% 0%,color-mix(in srgb,var(--energia) 7%,transparent),transparent 70%),var(--panel2)}
+.asis-vacio-icono{width:56px;height:56px;margin:0 auto .9rem;border-radius:16px;display:grid;place-items:center;background:var(--panel);border:1px solid var(--borde);color:var(--energia);box-shadow:var(--sombra2)}
+.asis-vacio-icono svg{width:24px;height:24px}
+.asis-vacio h5{margin:0 0 .35rem;font-size:var(--t-md)}
+.asis-vacio p{margin:0 auto 1.1rem;max-width:46ch;font-size:var(--t-sm)}
+.asis-vacio .boton{display:inline-flex;align-items:center;gap:.4rem;min-height:2.75rem;height:auto;text-decoration:none}
+.asis-grid{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:1.75rem;align-items:start}
+.asis-grid-contrato{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+.asis-campos{display:flex;flex-direction:column;gap:1.15rem;min-width:0}
+.asis-paso .campo{display:flex;flex-direction:column;gap:.35rem;min-width:0}
+.campo-cab{display:flex;justify-content:space-between;align-items:center;gap:.5rem}
+.contador{font-size:var(--t-xs);color:var(--suave);font-variant-numeric:tabular-nums}
+.contador.cerca{color:var(--ambar);font-weight:600}
+.asis-paso .ayuda{margin:0;font-size:var(--t-xs);color:var(--suave);line-height:1.45}
+.asis-paso .ayuda:empty,.error-campo:empty,.asis-archivo-estado:empty{display:none}
+.error-campo{margin:0;font-size:var(--t-xs);color:var(--rojo);font-weight:550}
+.asistente [aria-invalid=true]{border-color:var(--rojo)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--rojo) 16%,transparent)!important}
+.chips{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.15rem}
+.chip{height:auto;min-height:2.25rem;padding:.25rem .8rem;border-radius:999px;font-size:var(--t-sm);font-weight:500;background:var(--panel);color:var(--texto);border:1px solid var(--borde)}
+.chip:hover{background:var(--panel2);border-color:var(--borde3);color:var(--texto)}
+.chip[aria-pressed=true]{background:color-mix(in srgb,var(--energia) 12%,var(--panel));border-color:var(--energia);color:var(--texto);font-weight:600}
+.asis-consejo{display:flex;gap:.75rem;padding:1rem 1.1rem;border-radius:var(--r-l);background:color-mix(in srgb,var(--energia) 6%,var(--panel));border:1px solid color-mix(in srgb,var(--energia) 24%,var(--borde));font-size:var(--t-sm);line-height:1.5;position:sticky;top:5rem}
+.asis-consejo>svg{flex:none;width:18px;height:18px;color:var(--energia);margin-top:.1rem}
+.asis-consejo h5{margin:0 0 .25rem;font-size:var(--t-sm)}
+.asis-consejo p{margin:0;color:var(--texto)}
+.archivo-oculto{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;min-height:0!important}
+.archivo-oculto:focus-visible+.zona-soltar{outline:2px solid var(--foco);outline-offset:2px}
+.zona-soltar{display:flex;flex-direction:column;align-items:center;gap:.25rem;padding:1.4rem 1rem;border:1.5px dashed var(--borde3);border-radius:var(--r-l);background:var(--panel2);text-align:center;cursor:pointer;font-size:var(--t-sm);transition:border-color var(--dur),background var(--dur),transform var(--dur) var(--curva)}
+.zona-soltar:hover,.zona-soltar.arrastrando{border-color:var(--energia);background:color-mix(in srgb,var(--energia) 7%,var(--panel))}
+.zona-soltar.arrastrando{transform:scale(1.01)}
+.zona-soltar strong{font-size:var(--t-base)}
+.zona-soltar small{color:var(--suave);font-size:var(--t-xs)}
+.zs-icono{width:44px;height:44px;margin-bottom:.35rem;border-radius:12px;display:grid;place-items:center;background:var(--panel);border:1px solid var(--borde);color:var(--energia);box-shadow:var(--sombra)}
+.zs-icono svg{width:20px;height:20px}
+.asis-archivo-estado{margin:-.4rem 0 0;font-size:var(--t-xs);font-weight:550}
+.asis-archivo-estado.ok{color:var(--verde)}
+.asis-archivo-estado.error{color:var(--rojo)}
+.enlace-btn{display:inline-flex;align-items:center;gap:.3rem;height:auto;min-height:2rem;padding:.2rem .5rem;border:0;border-radius:6px;background:none;color:var(--energia);font-size:var(--t-xs);font-weight:600;text-decoration:none;cursor:pointer}
+.enlace-btn:hover{background:color-mix(in srgb,var(--energia) 9%,transparent);color:var(--energia);opacity:1}
+.enlace-btn svg{width:14px!important;height:14px!important}
+.asis-lateral{display:flex;flex-direction:column;gap:1rem;position:sticky;top:5rem;min-width:0}
+.validacion{padding:1rem 1.1rem;border-radius:var(--r-l);border:1px solid var(--borde);background:var(--panel);transition:border-color var(--dur),background var(--dur)}
+.validacion[data-estado=ok]{border-color:color-mix(in srgb,var(--verde) 45%,var(--borde));background:color-mix(in srgb,var(--verde) 6%,var(--panel))}
+.validacion[data-estado=error]{border-color:color-mix(in srgb,var(--rojo) 45%,var(--borde));background:color-mix(in srgb,var(--rojo) 5%,var(--panel))}
+.val-cab{display:flex;gap:.6rem;align-items:center;font-size:var(--t-sm)}
+.val-icono{display:grid;place-items:center;flex:none}
+.val-icono svg{display:none;width:18px;height:18px}
+[data-estado=vacio] .val-icono svg:nth-child(1){display:block;color:var(--suave)}
+[data-estado=ok] .val-icono svg:nth-child(2){display:block;color:var(--verde)}
+[data-estado=error] .val-icono svg:nth-child(3){display:block;color:var(--rojo)}
+.val-lista{margin:.65rem 0 0;padding-left:1.1rem;font-size:var(--t-xs);color:var(--rojo);display:flex;flex-direction:column;gap:.25rem;font-family:var(--mono);overflow-wrap:anywhere}
+.val-lista:empty{display:none}
+.val-nota{margin:.65rem 0 0;font-size:var(--t-xs);color:var(--suave)}
+.alcance{padding:1rem 1.1rem;border:1px solid var(--borde);border-radius:var(--r-l);background:var(--panel);animation:asis-aparece .25s var(--curva)}
+.alcance h5,.rev-bloque h5{margin:0 0 .8rem;font-size:var(--t-xs);font-weight:650;text-transform:uppercase;letter-spacing:.06em;color:var(--suave)}
+.alcance dl{margin:0;display:flex;flex-direction:column;gap:.75rem}
+.alcance dt,.rev-bloque dt{font-size:var(--t-xs);color:var(--suave)}
+.alcance dd{margin:.2rem 0 0;font-size:var(--t-sm);overflow-wrap:anywhere}
+.alc-objetivos{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.35rem}
+.alc-objetivos li{display:flex;gap:.45rem;align-items:center;flex-wrap:wrap}
+.alc-objetivos code{font-family:var(--mono);font-size:.78rem}
+.chip-tipo{font-size:.66rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding:.05rem .4rem;border-radius:5px;background:var(--panel2);border:1px solid var(--borde);color:var(--suave)}
+.alc-chips{display:flex;flex-wrap:wrap;gap:.3rem}
+.chip-alc{font-size:var(--t-xs);padding:.1rem .55rem;border-radius:999px;background:color-mix(in srgb,var(--verde) 10%,var(--panel));border:1px solid color-mix(in srgb,var(--verde) 30%,var(--borde))}
+[data-alc=prohibidas] .chip-alc{background:color-mix(in srgb,var(--rojo) 8%,var(--panel));border-color:color-mix(in srgb,var(--rojo) 30%,var(--borde))}
+@keyframes asis-aparece{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.con-prefijo{position:relative}
+.con-prefijo>span{position:absolute;left:.8rem;top:50%;transform:translateY(-50%);color:var(--suave);font-size:var(--t-sm);pointer-events:none}
+.con-prefijo>input{width:100%;padding-left:2.9rem}
+.con-prefijo.sufijo>span{left:auto;right:.85rem}
+.con-prefijo.sufijo>input{padding-left:.75rem;padding-right:3rem}
+.campo-tope .con-prefijo{max-width:15rem}
+.asis-paso .estimacion{color:var(--energia);font-weight:550}
+.tarjetas-radio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem}
+.radio-card{position:relative;display:flex;flex-direction:column;gap:.3rem;padding:.9rem 1rem;border:1px solid var(--borde);border-radius:var(--r-l);background:var(--panel);cursor:pointer;min-height:44px;transition:border-color var(--dur),box-shadow var(--dur),background var(--dur)}
+.radio-card:hover{border-color:var(--borde3)}
+.radio-card input{position:absolute;opacity:0;width:1px;height:1px;min-height:0!important}
+.radio-card::after{content:"";position:absolute;top:.95rem;right:.95rem;width:16px;height:16px;box-sizing:border-box;border-radius:50%;border:1.5px solid var(--borde3);background:var(--panel);transition:border var(--dur)}
+.radio-card:has(input:checked){border-color:var(--energia);background:color-mix(in srgb,var(--energia) 5%,var(--panel));box-shadow:0 0 0 3px color-mix(in srgb,var(--energia) 15%,transparent)}
+.radio-card:has(input:checked)::after{border:5px solid var(--energia)}
+.radio-card:has(input:focus-visible){outline:2px solid var(--foco);outline-offset:2px}
+.rc-cab{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;padding-right:1.6rem}
+.rc-cab small{color:var(--suave);font-family:var(--mono);font-size:.72rem}
+.rc-desc{font-size:var(--t-sm);font-weight:500;line-height:1.4}
+.rc-precio{font-size:var(--t-xs);color:var(--suave);font-variant-numeric:tabular-nums;line-height:1.4}
+.radio-card.compacta .rc-cab b{font-size:var(--t-sm)}
+.radio-card.compacta .rc-desc{font-weight:400;color:var(--suave);font-size:var(--t-xs)}
+.fila-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.fila-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
+.stepper{display:flex;align-items:stretch;max-width:12rem}
+.stepper button{width:2.75rem;min-width:2.75rem;height:2.75rem;min-height:2.75rem;padding:0;display:grid;place-items:center}
+.stepper button:first-child{border-radius:9px 0 0 9px}
+.stepper button:last-child{border-radius:0 9px 9px 0}
+.stepper input{flex:1;min-width:0;margin:0;height:2.75rem;text-align:center;border-radius:0;border-left:0;border-right:0;font-variant-numeric:tabular-nums;font-weight:600;-moz-appearance:textfield;appearance:textfield}
+.stepper input::-webkit-inner-spin-button,.stepper input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.asis-paso details{padding:0;margin:0}
+.asis-paso details>summary{padding:.85rem 1rem;min-height:2.75rem;font-weight:600}
+.avanzada-cuerpo{padding:.25rem 1rem 1.1rem;display:flex;flex-direction:column;gap:1.15rem}
+.aviso-candado{display:flex;gap:.55rem;align-items:flex-start;margin:.75rem 0 0;font-size:var(--t-xs);line-height:1.45;color:var(--suave);padding:.65rem .8rem;border-radius:var(--r-m);background:var(--panel2);border:1px solid var(--borde)}
+.aviso-candado svg{flex:none;width:15px;height:15px;color:var(--verde);margin-top:.05rem}
+.revision{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;margin-bottom:1.25rem}
+html:not(.asis-js) .revision{display:none}
+.rev-bloque{border:1px solid var(--borde);border-radius:var(--r-l);padding:1rem 1.1rem;background:var(--panel);min-width:0}
+.rev-bloque header{display:flex;justify-content:space-between;align-items:center;margin-bottom:.3rem}
+.rev-bloque h5{margin:0}
+.rev-bloque dl{margin:0;display:flex;flex-direction:column;gap:.6rem}
+.rev-bloque dd{margin:.1rem 0 0;font-size:var(--t-sm);font-weight:500;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.rev-bloque dd.rev-vacio{color:var(--tenue);font-weight:400;font-style:italic}
+.rev-bloque dd.error{color:var(--rojo)}
+.guardar-plantilla{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:1.25rem;align-items:end;padding:1.1rem 1.25rem;border-radius:var(--r-l);border:1px dashed var(--borde3);background:var(--panel2)}
+.gp-texto h5{margin:0 0 .25rem;font-size:var(--t-md)}
+.gp-texto p{margin:0;font-size:var(--t-sm)}
+.gp-fila{display:flex;gap:.6rem;align-items:flex-end;min-width:0}
+.gp-fila .campo{flex:1}
+.gp-fila>button{flex:none;min-height:2.75rem;display:inline-flex;align-items:center;gap:.4rem}
+.asis-barra{position:sticky;bottom:0;z-index:6;display:flex;align-items:center;gap:.75rem;margin:1.5rem -1.75rem 0;padding:.8rem 1.75rem;border-top:1px solid var(--borde);background:color-mix(in srgb,var(--panel) 90%,transparent);-webkit-backdrop-filter:blur(12px) saturate(1.3);backdrop-filter:blur(12px) saturate(1.3);border-radius:0 0 var(--radio) 0}
+.asis-barra button{min-height:2.75rem;height:2.75rem;display:inline-flex;align-items:center;gap:.45rem;padding:0 1rem;white-space:nowrap}
+.asis-barra button[disabled],.asis-herr [disabled]{opacity:.45;cursor:not-allowed}
+.asis-barra button[hidden]{display:none}
+.asis-barra-estado{font-size:var(--t-xs);color:var(--suave);font-variant-numeric:tabular-nums}
+.asis-barra-acc{margin-left:auto;display:flex;gap:.5rem;align-items:center}
+.crear-encargo{padding:0 1.3rem!important;font-weight:650;background:var(--primario);color:var(--primario-texto);box-shadow:0 1px 2px rgba(0,0,0,.1),0 8px 20px -8px color-mix(in srgb,var(--energia) 70%,transparent)}
+.crear-encargo:hover{transform:translateY(-1px)}
+html:not(.asis-js) [data-anterior],html:not(.asis-js) [data-siguiente],html:not(.asis-js) .asis-barra-estado{display:none}
+.asis-aplicando{display:none}
+.asistente.aplicando .asis-aplicando{display:flex;position:absolute;inset:0;z-index:20;align-items:center;justify-content:center;gap:.6rem;font-weight:600;background:color-mix(in srgb,var(--panel) 55%,transparent);border-radius:var(--radio)}
+.asistente.aplicando .asis-paso.activo :is(input:not([type=radio]),textarea,select,.radio-card,.plantilla-card){background:linear-gradient(90deg,var(--panel2) 20%,var(--panel) 50%,var(--panel2) 80%);background-size:220% 100%;animation:asis-brillo 1.1s linear infinite;color:transparent}
+@keyframes asis-brillo{from{background-position:120% 0}to{background-position:-120% 0}}
+.asis-spinner{width:18px;height:18px;border-radius:50%;border:2px solid var(--borde3);border-top-color:var(--energia);animation:asis-gira .7s linear infinite}
+@keyframes asis-gira{to{transform:rotate(360deg)}}
+body:has(.asistente) .toasts{bottom:5.75rem}
+html:has(.asistente){scroll-padding-bottom:6rem}
+.asis-dialogo{border:1px solid var(--borde);border-radius:var(--r-l);padding:1.3rem 1.4rem;width:min(92vw,27rem);background:var(--panel);color:var(--texto);box-shadow:var(--sombra3)}
+.asis-dialogo[open]{animation:asis-aparece .2s var(--curva)}
+.asis-dialogo::backdrop{background:rgba(9,9,11,.5);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+.asis-dialogo h4{display:flex;gap:.55rem;align-items:center;margin:0 0 .5rem;font-size:var(--t-lg)}
+.asis-dialogo h4 svg{width:20px;height:20px;color:var(--rojo)}
+.asis-dialogo p{margin:0 0 1.2rem;color:var(--suave);font-size:var(--t-sm);line-height:1.5}
+.dlg-acc{display:flex;justify-content:flex-end;gap:.5rem}
+.dlg-acc button{min-height:2.75rem;display:inline-flex;align-items:center;gap:.4rem}
+@media(max-width:1180px){.asis-grid,.asis-grid-contrato{grid-template-columns:1fr}.asis-consejo,.asis-lateral{position:static}.revision{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:900px){.asis-cuerpo{grid-template-columns:1fr}
+.asis-nav{border-right:0;border-bottom:1px solid var(--borde);padding:.6rem .75rem;overflow-x:auto;scrollbar-width:none}
+.asis-nav ol{position:static;flex-direction:row;gap:.25rem}
+.asis-nav li{flex:1 0 auto}
+.asis-nav li:not(:last-child)::after{display:none}
+.asis-nav a{flex-direction:column;align-items:center;text-align:center;gap:.3rem;padding:.45rem .5rem}
+.asis-nav-txt{padding:0}
+.asis-nav-txt small{display:none}
+.asis-nav-txt b{font-size:.72rem}
+.tarjetas-radio,.fila-3{grid-template-columns:1fr}
+.guardar-plantilla{grid-template-columns:1fr}
+.asis-barra{border-radius:0 0 var(--radio) var(--radio)}}
+@media(max-width:640px){.asis-cab{flex-direction:column;align-items:stretch;padding:1.1rem 1rem 1rem;gap:.9rem}
+.asis-progreso{width:100%}
+.asis-form{padding:1.1rem 1rem 0}
+.revision,.fila-2{grid-template-columns:1fr}
+.asis-herr{margin-left:0;width:100%}
+.asis-rapido{flex:1}
+.asis-rapido select{min-width:0;width:100%}
+.plantillas-rejilla{grid-template-columns:1fr}
+.plantilla-card.en-blanco{min-height:0;padding:1rem}
+.gp-fila{flex-direction:column;align-items:stretch}
+.asis-barra{margin:1.25rem -1rem 0;padding:.6rem 1rem calc(.6rem + env(safe-area-inset-bottom));gap:.5rem}
+.asis-barra-estado{display:none}
+.asis-barra-acc{flex:1;gap:.4rem}
+.asis-barra [data-anterior],.asis-barra [data-guardar-barra],.asis-barra [data-siguiente]{width:2.75rem;padding:0;justify-content:center;flex:none}
+.asis-barra [data-anterior] span,.asis-barra [data-guardar-barra] span,.asis-barra [data-siguiente] span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.asis-barra .crear-encargo{flex:1;justify-content:center;padding:0 .8rem!important;order:3}
+.asis-barra [data-siguiente]{order:2}
+.asis-cab h3{font-size:1.375rem}}
+@media(max-width:480px){.asis-nav{padding:.5rem}
+.asis-nav ol{gap:.15rem}
+.asis-nav li{flex:0 0 auto}
+.asis-nav li:has(a[aria-current=step]){flex:1 1 auto}
+.asis-nav a{flex-direction:row;padding:.4rem;gap:.45rem}
+.asis-nav a:not([aria-current=step]) .asis-nav-txt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.asis-nav-txt b{font-size:var(--t-sm)}}
+@media(pointer:coarse){.chip,.enlace-btn{min-height:2.75rem}}
+@media(prefers-reduced-motion:reduce){.asis-js .asis-paso.activo,.alcance,.asis-dialogo[open]{animation:none}
+.asis-barra-prog i,.plantilla-card,.zona-soltar,.asis-nav a,.asis-num{transition:none}
+.plantilla-card:hover,.crear-encargo:hover,.zona-soltar.arrastrando{transform:none}
+.asistente.aplicando .asis-paso.activo :is(input:not([type=radio]),textarea,select,.radio-card,.plantilla-card){animation:none}
+.asis-spinner{animation-duration:2.4s}}
+"""
+
+_JS_ASISTENTE = r"""
+(function () {
+  var raiz = document.querySelector('[data-asistente]');
+  var datos = document.getElementById('asis-textos');
+  if (!raiz || !datos) return;
+  var T = JSON.parse(datos.textContent);
+  var form = document.getElementById('form-encargo');
+  var pasos = [].slice.call(raiz.querySelectorAll('.asis-paso'));
+  var enlacesNav = [].slice.call(raiz.querySelectorAll('[data-nav-paso]'));
+  var total = pasos.length, actual = 0, visitados = {};
+  var reducido = window.matchMedia &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var contrato = document.getElementById('contrato');
+  var ultimoContrato = {ok: false, vacio: true, datos: null, errores: []};
+  document.documentElement.classList.add('asis-js');
+  form.noValidate = true;
+
+  function fmt(s, o) {
+    return String(s).replace(/\{(\w+)\}/g, function (m, k) {
+      return Object.prototype.hasOwnProperty.call(o, k) ? o[k] : m;
+    });
+  }
+  function q(sel, base) { return (base || raiz).querySelector(sel); }
+  function qa(sel, base) { return [].slice.call((base || raiz).querySelectorAll(sel)); }
+  function vaciar(el) { while (el.firstChild) el.removeChild(el.firstChild); }
+  function el(tag, clase, texto) {
+    var e = document.createElement(tag);
+    if (clase) e.className = clase;
+    if (texto != null) e.textContent = texto;
+    return e;
+  }
+  function campoDe(c) { return c.closest('.campo') || c.parentNode; }
+
+  /* ---------- errores junto al campo ---------- */
+  function marcar(c, msg) {
+    c.setAttribute('aria-invalid', 'true');
+    var id = (c.id || c.name) + '-error';
+    var p = document.getElementById(id);
+    if (!p) {
+      p = el('p', 'error-campo');
+      p.id = id;
+      campoDe(c).appendChild(p);
+      var desc = (c.getAttribute('aria-describedby') || '').split(' ')
+        .filter(Boolean);
+      if (desc.indexOf(id) < 0) desc.push(id);
+      c.setAttribute('aria-describedby', desc.join(' '));
+    }
+    p.textContent = msg;
+  }
+  function limpiar(c) {
+    c.removeAttribute('aria-invalid');
+    var p = document.getElementById((c.id || c.name) + '-error');
+    if (p) p.textContent = '';
+  }
+
+  /* ---------- validación del contrato (subconjunto del servidor) ---------- */
+  function texto(v) { return typeof v === 'string' && v.trim() !== ''; }
+  function entero(v) { return typeof v === 'number' && isFinite(v) && Math.floor(v) === v; }
+  function fechaIso(v) {
+    if (!texto(v)) return null;
+    if (!/(Z|[+-]\d{2}:?\d{2})$/.test(v.trim())) return null;
+    var d = new Date(v);
+    return isNaN(d.getTime()) ? null : d;
+  }
+  function validarDatos(dat) {
+    var e = [];
+    if (!dat || typeof dat !== 'object' || Array.isArray(dat)) {
+      return [T.err_objeto];
+    }
+    if (!texto(dat.nombre)) e.push(fmt(T.err_obligatorio, {campo: 'nombre'}));
+    var a = dat.autorizacion;
+    if (!a || typeof a !== 'object') {
+      e.push(fmt(T.err_obligatorio, {campo: 'autorizacion'}));
+    } else {
+      ['referencia', 'otorgada_por', 'fecha'].forEach(function (k) {
+        if (!texto(a[k])) e.push(fmt(T.err_obligatorio, {campo: 'autorizacion.' + k}));
+      });
+    }
+    var obs = dat.objetivos;
+    if (!Array.isArray(obs) || !obs.length) {
+      e.push(T.err_objetivos);
+    } else {
+      obs.forEach(function (o, i) {
+        var base = 'objetivos[' + i + ']';
+        if (!o || typeof o !== 'object') { e.push(fmt(T.err_obligatorio, {campo: base})); return; }
+        if (['ip', 'cidr', 'dominio', 'wifi'].indexOf(o.tipo) < 0)
+          e.push(fmt(T.err_tipo, {campo: base + '.tipo'}));
+        if (!texto(o.valor)) e.push(fmt(T.err_obligatorio, {campo: base + '.valor'}));
+        if (o.puertos !== undefined && (!Array.isArray(o.puertos) ||
+            o.puertos.some(function (p) { return !entero(p) || p < 1 || p > 65535; })))
+          e.push(fmt(T.err_puertos, {campo: base + '.puertos'}));
+      });
+    }
+    var v = dat.ventana;
+    if (!v || typeof v !== 'object') {
+      e.push(fmt(T.err_obligatorio, {campo: 'ventana'}));
+    } else {
+      var ini = fechaIso(v.inicio), fin = fechaIso(v.fin);
+      if (!ini) e.push(fmt(T.err_fecha, {campo: 'ventana.inicio'}));
+      if (!fin) e.push(fmt(T.err_fecha, {campo: 'ventana.fin'}));
+      if (ini && fin && ini >= fin) e.push(T.err_ventana);
+    }
+    function acciones(campo, obligatoria) {
+      var l = dat[campo];
+      if (l === undefined && !obligatoria) return [];
+      if (!Array.isArray(l) || (obligatoria && !l.length) ||
+          l.some(function (x) { return !texto(x); })) {
+        e.push(fmt(T.err_acciones, {campo: campo}));
+        return [];
+      }
+      return l.map(function (x) { return x.trim(); });
+    }
+    var per = acciones('acciones_permitidas', true);
+    var pro = acciones('acciones_prohibidas', false);
+    var choque = per.filter(function (x) { return pro.indexOf(x) >= 0; });
+    if (choque.length) e.push(fmt(T.err_conflicto, {lista: choque.join(', ')}));
+    var lim = dat.limites;
+    var ritmo = lim && typeof lim === 'object' ? lim.max_peticiones_por_segundo : null;
+    if (!entero(ritmo) || ritmo <= 0) e.push(T.err_ritmo);
+    return e;
+  }
+  function fecha(v) {
+    var d = fechaIso(v);
+    if (!d) return String(v || '');
+    try {
+      return d.toLocaleString(T.lang, {dateStyle: 'medium', timeStyle: 'short'});
+    } catch (x) { return d.toISOString(); }
+  }
+  function chips(dd, lista) {
+    vaciar(dd);
+    if (!lista || !lista.length) { dd.appendChild(el('span', 'suave', T.ninguna)); return; }
+    lista.forEach(function (x) { dd.appendChild(el('span', 'chip-alc', String(x))); });
+  }
+  function pintarAlcance(dat) {
+    var caja = q('[data-alcance]');
+    if (!dat) { caja.hidden = true; return; }
+    caja.hidden = false;
+    var a = dat.autorizacion || {};
+    q('[data-alc="autorizacion"]').textContent =
+      [a.referencia, a.otorgada_por, fecha(a.fecha)].filter(Boolean).join(' · ');
+    var ul = q('[data-alc="objetivos"]');
+    vaciar(ul);
+    (dat.objetivos || []).forEach(function (o) {
+      var li = el('li');
+      li.appendChild(el('span', 'chip-tipo', String(o.tipo || '?')));
+      li.appendChild(el('code', '', String(o.valor || '')));
+      if (Array.isArray(o.puertos) && o.puertos.length)
+        li.appendChild(el('span', 'suave', ':' + o.puertos.join(', ')));
+      ul.appendChild(li);
+    });
+    var v = dat.ventana || {};
+    q('[data-alc="ventana"]').textContent = fecha(v.inicio) + ' → ' + fecha(v.fin);
+    var r = (dat.limites || {}).max_peticiones_por_segundo;
+    q('[data-alc="ritmo"]').textContent = fmt(T.ritmo_valor, {n: r});
+    chips(q('[data-alc="permitidas"]'), dat.acciones_permitidas);
+    chips(q('[data-alc="prohibidas"]'), dat.acciones_prohibidas);
+  }
+  function validarContrato() {
+    var caja = q('[data-validacion]'), titulo = q('[data-val-titulo]');
+    var lista = q('[data-val-lista]');
+    var valor = contrato.value.trim();
+    var res = {ok: false, vacio: !valor, datos: null, errores: []};
+    vaciar(lista);
+    if (!valor) {
+      caja.dataset.estado = 'vacio';
+      titulo.textContent = T.val_vacio;
+      contrato.removeAttribute('aria-invalid');
+      pintarAlcance(null);
+      ultimoContrato = res;
+      return res;
+    }
+    try {
+      res.datos = JSON.parse(valor);
+      res.errores = validarDatos(res.datos);
+    } catch (x) {
+      res.errores = [fmt(T.err_json, {detalle: x.message})];
+    }
+    res.ok = !res.errores.length;
+    caja.dataset.estado = res.ok ? 'ok' : 'error';
+    titulo.textContent = res.ok ? T.val_ok : fmt(T.val_errores, {n: res.errores.length});
+    res.errores.slice(0, 12).forEach(function (m) { lista.appendChild(el('li', '', m)); });
+    if (res.ok) contrato.removeAttribute('aria-invalid');
+    else contrato.setAttribute('aria-invalid', 'true');
+    pintarAlcance(res.ok ? res.datos : null);
+    ultimoContrato = res;
+    return res;
+  }
+
+  /* ---------- validación por paso ---------- */
+  function validarPaso(n, mostrar) {
+    var p = pasos[n - 1], ok = true, primero = null;
+    qa('input,textarea,select', p).forEach(function (c) {
+      if (c.type === 'file' || c.type === 'hidden' || c.disabled || c.id === 'contrato') return;
+      if (!c.checkValidity()) {
+        ok = false;
+        if (!primero) primero = c;
+        if (mostrar) marcar(c, c.validationMessage);
+      } else {
+        limpiar(c);
+      }
+    });
+    if (n === 3) {
+      var r = validarContrato();
+      if (!r.ok) {
+        ok = false;
+        if (!primero) primero = contrato;
+        if (r.vacio && mostrar) {
+          contrato.setAttribute('aria-invalid', 'true');
+          q('[data-validacion]').dataset.estado = 'error';
+          q('[data-val-titulo]').textContent = T.contrato_falta;
+        }
+      }
+    }
+    return {ok: ok, primero: primero};
+  }
+  function estadoNav(n, estado) {
+    var a = enlacesNav[n - 1];
+    if (!a) return;
+    a.dataset.estado = estado || '';
+    var s = q('[data-nav-estado]', a);
+    if (s) s.textContent = estado === 'ok' ? ' · ' + T.listo_paso :
+      estado === 'error' ? ' · ' + T.con_error : '';
+  }
+  function refrescarNav() {
+    for (var n = 1; n <= total; n++) {
+      if (!visitados[n] || n === actual) { if (n !== actual) estadoNav(n, ''); continue; }
+      estadoNav(n, validarPaso(n, false).ok ? 'ok' : 'error');
+    }
+    if (actual) estadoNav(actual, '');
+  }
+
+  /* ---------- navegación ---------- */
+  function ir(n, enfocar) {
+    n = Math.max(1, Math.min(total, n));
+    if (actual) visitados[actual] = true;
+    var antes = actual;
+    actual = n;
+    pasos.forEach(function (p, i) {
+      var activo = i + 1 === n;
+      p.classList.toggle('activo', activo);
+      p.classList.toggle('desde-atras', activo && antes > n);
+    });
+    enlacesNav.forEach(function (a, i) {
+      if (i + 1 === n) a.setAttribute('aria-current', 'step');
+      else a.removeAttribute('aria-current');
+    });
+    var txt = fmt(T.paso_de, {n: n, total: total});
+    q('[data-progreso-texto]').textContent = txt + ' · ' + T['p' + n];
+    q('[data-estado-paso]').textContent = txt;
+    var barra = q('.asis-barra-prog');
+    barra.setAttribute('aria-valuenow', n);
+    barra.setAttribute('aria-valuetext', txt + ' · ' + T['p' + n]);
+    q('.asis-barra-prog i').style.width = (100 * n / total) + '%';
+    q('[data-anterior]').disabled = n === 1;
+    q('[data-siguiente]').hidden = n === total;
+    raiz.dataset.paso = n;
+    if (n === total) revisar();
+    refrescarNav();
+    if (enfocar) {
+      var h = q('#asis-t' + n);
+      var top = raiz.getBoundingClientRect().top;
+      if (top < 0 || top > window.innerHeight * 0.6)
+        raiz.scrollIntoView({behavior: reducido ? 'auto' : 'smooth', block: 'start'});
+      if (h) h.focus({preventScroll: true});
+    }
+  }
+  function siguiente() {
+    var r = validarPaso(actual, true);
+    if (!r.ok) {
+      estadoNav(actual, 'error');
+      if (r.primero) r.primero.focus();
+      return;
+    }
+    ir(actual + 1, true);
+  }
+  raiz.addEventListener('click', function (e) {
+    var a = e.target.closest('[data-ir]');
+    if (a && raiz.contains(a)) { e.preventDefault(); ir(+a.dataset.ir, true); return; }
+    if (e.target.closest('[data-siguiente]')) { siguiente(); return; }
+    if (e.target.closest('[data-anterior]')) { ir(actual - 1, true); return; }
+    var b = e.target.closest('[data-paso-num]');
+    if (b) {
+      var inp = document.getElementById(b.getAttribute('aria-controls'));
+      if (!inp) return;
+      if (+b.dataset.pasoNum > 0) inp.stepUp(); else inp.stepDown();
+      inp.dispatchEvent(new Event('input', {bubbles: true}));
+      return;
+    }
+    var ch = e.target.closest('[data-categoria]');
+    if (ch) {
+      var cat = document.getElementById('categoria');
+      cat.value = ch.dataset.categoria;
+      cat.dispatchEvent(new Event('input', {bubbles: true}));
+      return;
+    }
+    var g = e.target.closest('[data-gestionar]');
+    if (g) {
+      var on = !raiz.classList.contains('gestionando');
+      raiz.classList.toggle('gestionando', on);
+      g.setAttribute('aria-pressed', on ? 'true' : 'false');
+      g.textContent = on ? g.dataset.textoListo : g.dataset.textoGestionar;
+      return;
+    }
+    if (e.target.closest('[data-formatear]')) {
+      try {
+        contrato.value = JSON.stringify(JSON.parse(contrato.value), null, 2);
+        validarContrato();
+      } catch (x) { validarContrato(); contrato.focus(); }
+      return;
+    }
+    if (e.target.closest('[data-aplicar]')) raiz.classList.add('aplicando');
+  });
+  var selRapido = document.getElementById('sel-plantilla');
+  if (selRapido) selRapido.addEventListener('change', function () {
+    if (selRapido.value) raiz.classList.add('aplicando');
+  });
+
+  /* Enter en un campo de una línea avanza de paso en vez de enviar. */
+  form.addEventListener('keydown', function (e) {
+    var c = e.target;
+    if (e.key !== 'Enter' || e.isComposing || c.tagName !== 'INPUT' ||
+        ['submit', 'button', 'file', 'radio', 'checkbox'].indexOf(c.type) >= 0) return;
+    e.preventDefault();
+    if (c.id === 'plantilla_nombre') { q('[data-guardar]').click(); return; }
+    if (actual < total) siguiente();
+  });
+
+  /* ---------- campos vivos ---------- */
+  var temporizador = null;
+  form.addEventListener('input', function (e) {
+    var c = e.target;
+    if (c.getAttribute('aria-invalid') === 'true' && c.id !== 'contrato' && c.checkValidity()) limpiar(c);
+    if (c.id === 'contrato') {
+      clearTimeout(temporizador);
+      temporizador = setTimeout(function () { validarContrato(); refrescarNav(); }, 180);
+    }
+    if (c.dataset && c.id && q('[data-contador="' + c.id + '"]')) contador(c);
+    if (c.id === 'categoria') marcarChips();
+    if (c.id === 'presupuesto' || c.name === 'modelo') estimar();
+    if (c.id === 'plantilla_nombre' && c.value.trim()) limpiar(c);
+  });
+  form.addEventListener('change', function (e) {
+    if (e.target.name === 'modelo') estimar();
+  });
+  function contador(c) {
+    var s = q('[data-contador="' + c.id + '"]');
+    var max = +s.dataset.max;
+    s.textContent = fmt(T.caracteres, {n: c.value.length, max: max});
+    s.classList.toggle('cerca', c.value.length > max * 0.9);
+  }
+  function marcarChips() {
+    var v = document.getElementById('categoria').value.trim().toLowerCase();
+    qa('[data-categoria]').forEach(function (b) {
+      b.setAttribute('aria-pressed', b.dataset.categoria.toLowerCase() === v ? 'true' : 'false');
+    });
+  }
+  function numero(n, opciones) {
+    try { return new Intl.NumberFormat(T.lang, opciones).format(n); }
+    catch (x) { return String(Math.round(n)); }
+  }
+  function estimar() {
+    var s = q('[data-estimacion]');
+    var tope = parseFloat(document.getElementById('presupuesto').value);
+    var m = (q('input[name="modelo"]:checked') || {}).value;
+    var p = T.precios[m];
+    if (!(tope > 0) || !p || !p.salida) { s.textContent = ''; return; }
+    s.textContent = fmt(T.estimacion, {
+      tokens: numero(tope / p.salida * 1e6, {notation: 'compact', maximumFractionDigits: 1}),
+      modelo: p.modelo});
+  }
+
+  /* ---------- archivo: arrastrar y soltar ---------- */
+  var zona = q('[data-soltar]'), estadoArchivo = q('[data-archivo-estado]');
+  var entrada = document.getElementById('archivo');
+  function leer(f) {
+    if (!f) return;
+    var lector = new FileReader();
+    lector.onload = function () {
+      contrato.value = String(lector.result);
+      estadoArchivo.textContent = fmt(T.archivo_cargado, {nombre: f.name});
+      estadoArchivo.className = 'asis-archivo-estado ok';
+      validarContrato();
+      refrescarNav();
+    };
+    lector.onerror = function () {
+      estadoArchivo.textContent = T.archivo_error;
+      estadoArchivo.className = 'asis-archivo-estado error';
+    };
+    lector.readAsText(f);
+  }
+  entrada.addEventListener('change', function () { leer(entrada.files[0]); });
+  ['dragenter', 'dragover'].forEach(function (ev) {
+    zona.addEventListener(ev, function (e) { e.preventDefault(); zona.classList.add('arrastrando'); });
+  });
+  ['dragleave', 'dragend', 'drop'].forEach(function (ev) {
+    zona.addEventListener(ev, function () { zona.classList.remove('arrastrando'); });
+  });
+  zona.addEventListener('drop', function (e) {
+    e.preventDefault();
+    if (e.dataTransfer && e.dataTransfer.files.length) leer(e.dataTransfer.files[0]);
+  });
+
+  /* ---------- revisión ---------- */
+  function valor(id) { var c = document.getElementById(id); return c ? c.value.trim() : ''; }
+  function poner(clave, texto) {
+    var dd = q('[data-rev="' + clave + '"]');
+    if (!dd) return;
+    dd.textContent = texto || T.sin_definir;
+    dd.classList.toggle('rev-vacio', !texto);
+  }
+  function revisar() {
+    poner('nombre_encargo', valor('nombre_encargo'));
+    poner('categoria', valor('categoria'));
+    poner('descripcion', valor('descripcion'));
+    poner('objetivo', valor('objetivo'));
+    var r = validarContrato(), d = r.ok ? r.datos : null;
+    poner('contrato_nombre', d ? d.nombre : (r.vacio ? '' : T.contrato_falta));
+    poner('contrato_objetivos', d ? d.objetivos.map(function (o) {
+      return o.tipo + ' ' + o.valor + (o.puertos && o.puertos.length ? ':' + o.puertos.join(',') : '');
+    }).join(' · ') : '');
+    poner('contrato_ventana', d ? fecha(d.ventana.inicio) + ' → ' + fecha(d.ventana.fin) : '');
+    poner('contrato_ritmo', d ? fmt(T.ritmo_valor, {n: d.limites.max_peticiones_por_segundo}) : '');
+    var tope = valor('presupuesto');
+    poner('presupuesto', tope ? 'US$' + tope : T.sin_tope);
+    var m = (q('input[name="modelo"]:checked') || {}).value || '';
+    poner('modelo', m && T.precios[m] ? m + ' · ' + T.precios[m].modelo : m);
+    poner('ritmo_tareas', valor('concurrencia') + ' · ' + valor('iteraciones'));
+    var min = parseInt(valor('tiempo_limite_min'), 10);
+    poner('tiempo', min > 0 ? fmt(T.minutos, {n: min}) : T.sin_limite);
+    var modo = (q('input[name="modo"]:checked') || {}).value;
+    poner('modo', modo ? T.modos[modo] : '');
+    poner('cobertura', valor('cobertura_activos') ? valor('cobertura_activos') + '%' : '');
+    var u = valor('cuenta_usuario'), rol = valor('cuenta_rol');
+    poner('cuenta', u ? u + (rol ? ' · ' + rol : '') : '');
+    /* La contraseña nunca se muestra: solo si está definida. */
+    poner('clave', document.getElementById('cuenta_clave').value ? T.clave_memoria : '');
+    var dc = q('[data-rev="contrato_nombre"]');
+    if (dc) dc.classList.toggle('error', !r.ok && !r.vacio);
+  }
+
+  /* ---------- envío: crear o guardar plantilla ---------- */
+  form.addEventListener('submit', function (e) {
+    var b = e.submitter;
+    var guardar = b && b.getAttribute('formaction') === '/plantillas';
+    if (guardar) {
+      var nom = document.getElementById('plantilla_nombre');
+      if (!nom.value.trim()) {
+        e.preventDefault();
+        ir(total, false);
+        marcar(nom, T.nombre_falta);
+        nom.focus();
+        return;
+      }
+      if (!validarContrato().ok) {
+        e.preventDefault();
+        ir(3, true);
+        contrato.focus();
+        return;
+      }
+    } else {
+      for (var n = 1; n <= total; n++) {
+        var r = validarPaso(n, true);
+        if (!r.ok) {
+          e.preventDefault();
+          ir(n, true);
+          estadoNav(n, 'error');
+          if (r.primero) r.primero.focus();
+          return;
+        }
+      }
+    }
+    if (b && b.dataset.cargando) {
+      var s = q('span', b);
+      if (s) s.textContent = b.dataset.cargando;
+    }
+  });
+
+  /* ---------- eliminar plantilla con confirmación ---------- */
+  var dialogo = document.getElementById('asis-dialogo');
+  qa('form[data-confirmar]', document).forEach(function (f) {
+    f.addEventListener('submit', function (e) {
+      if (f.dataset.confirmado === '1') return;
+      e.preventDefault();
+      if (!dialogo || typeof dialogo.showModal !== 'function') {
+        if (window.confirm(f.dataset.confirmar)) { f.dataset.confirmado = '1'; f.submit(); }
+        return;
+      }
+      q('[data-dialogo-texto]', dialogo).textContent = f.dataset.confirmar;
+      dialogo.returnValue = '';
+      dialogo.onclose = function () {
+        if (dialogo.returnValue === 'si') {
+          f.dataset.confirmado = '1';
+          var boton = document.querySelector('[form="' + f.id + '"]');
+          if (boton) { boton.classList.add('cargando'); boton.setAttribute('aria-busy', 'true'); }
+          f.submit();
+        }
+      };
+      dialogo.showModal();
+    });
+  });
+
+  /* ---------- arranque ---------- */
+  qa('[data-contador]').forEach(function (s) {
+    var c = document.getElementById(s.dataset.contador);
+    if (c) contador(c);
+  });
+  marcarChips();
+  estimar();
+  if (contrato.value.trim()) validarContrato();
+  var inicial = +raiz.dataset.pasoInicial || 1;
+  if (location.hash === '#plantillas') inicial = 1;
+  ir(inicial, false);
+  window.addEventListener('pageshow', function () { raiz.classList.remove('aplicando'); });
+})();
+"""
 
 
 def _encargos(app: AplicacionWeb, lang: str, mensaje: str = "",
@@ -4111,6 +5128,7 @@ def _encargos(app: AplicacionWeb, lang: str, mensaje: str = "",
     if plantilla_id:
         try:
             plantilla = app.plantilla(int(plantilla_id))
+            mensaje = mensaje or f"{t['asis_aplicada']}: {plantilla.nombre}"
         except (ValueError, KeyError):
             error = error or t["sin_plantillas"]
     cuerpo = f"""
@@ -4119,7 +5137,7 @@ def _encargos(app: AplicacionWeb, lang: str, mensaje: str = "",
 <div class="tarjetas-encargo">{''.join(tarjetas) or
  f'<section class="tarjeta">{_vacio(t["sin_encargos"], lang, "encargos")}</section>'}</div>
 <section class="tarjeta"><div class="cab"><h3>{_esc(t['encargos'])}</h3>
-<a href="#nuevo">{_esc(t['nuevo_encargo'])}</a></div>
+<a class="boton" href="#nuevo">{_icono('mas')}<span>{_esc(t['asis_titulo'])}</span></a></div>
 <div class="tabla-envoltura"><table>
 <tr><th>{cab('nombre', t['encargos'])}</th>
 <th>{cab('estado', t['estado'])}</th>
@@ -4130,9 +5148,9 @@ def _encargos(app: AplicacionWeb, lang: str, mensaje: str = "",
 {''.join(filas)}</table></div>
 {_paginacion_html('/encargos', consulta, pagina, paginas, total_filas, por_pagina, lang)}
 </section>
-{_plantillas_html(app, lang)}
 {_formulario_nuevo_encargo(app, lang, plantilla)}"""
-    return _pagina(app, lang, t["encargos"], cuerpo, activa="/encargos")
+    return _pagina(app, lang, t["encargos"], cuerpo, activa="/encargos",
+                   estilos=_CSS_ASISTENTE)
 
 
 def _insignia_aprobacion(estado: str, lang: str) -> str:
