@@ -115,7 +115,7 @@ class TestSSRFFormulario(unittest.TestCase):
         ssrf = [a for a in acciones if "/profile/image/url" in a[-1]]
         self.assertTrue(ssrf)
         for argv in ssrf:
-            self.assertIn("--data-urlencode", argv)
+            self.assertIn("-F", argv)  # multipart Fase 10.4
             self.assertTrue(any(x.startswith("imageUrl=http://"
                                              "localhost:3000/")
                                 for x in argv))

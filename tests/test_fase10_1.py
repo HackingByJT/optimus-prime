@@ -105,8 +105,11 @@ class TestSSRFDiferencialSubida(unittest.TestCase):
         cuerpos = [" ".join(a) for a in acciones]
         i_control = next(i for i, c in enumerate(cuerpos)
                          if "optimus-inexistente" in c)
+        # Fase 10.4: la verificación previa del destino va antes;
+        # el orden diferencial es entre descargas imageUrl.
         i_version = next(i for i, c in enumerate(cuerpos)
-                         if "application-version" in c)
+                         if "imageUrl=" in c
+                         and "application-version" in c)
         self.assertLess(i_control, i_version)
         self.assertTrue(any("/uploads/42.jpg" in u for u in urls))
 
