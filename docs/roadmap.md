@@ -343,5 +343,5 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   e ignorados por Git. Scripts levantar/verificar/corrida/detener/reset.
 - Benchmark esperado vs detectado: 15 hallazgos Fase 12 desde
   nmap/LDIF reales del sandbox. Primera corrida en el VPS por medir.
-- 377 pruebas automatizadas en verde. Detalle en
+- 380 pruebas automatizadas en verde. Detalle en
   [`fase-ad-lab.md`](fase-ad-lab.md).

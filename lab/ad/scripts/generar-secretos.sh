@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd "$(dirname "$0")/../../.."
-DIR="lab/ad/.lab-secrets"
+source "$(cd "$(dirname "$0")" && pwd)/comun.sh"
+optimus_ad_migrar_secretos
+DIR="$OPTIMUS_AD_LAB_DIR/.lab-secrets"
 mkdir -p "$DIR"
 chmod 700 "$DIR"
 if [ -f "$DIR/ad.env" ] && [ "${1:-}" != "--forzar" ]; then

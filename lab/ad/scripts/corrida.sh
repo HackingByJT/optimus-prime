@@ -1,7 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd "$(dirname "$0")/../../.."
+source "$(cd "$(dirname "$0")" && pwd)/comun.sh"
 SALIDA="${1:-lab/ad/resultados}"
+for contenedor in optimus-ad-dc optimus-sandbox; do
+  if [ "$(docker inspect -f '{{.State.Running}}' "$contenedor" 2>/dev/null || echo false)" != true ]; then
+    echo "FALLA: $contenedor no está levantado; ejecuta primero: bash lab/ad/scripts/levantar.sh" >&2
+    exit 1
+  fi
+done
 mkdir -p "$SALIDA"
 bash lab/ad/scripts/verificar.sh
 python3 -m optimus red plan examples/contrato-ad-lab.json --json "$SALIDA/plan.json"

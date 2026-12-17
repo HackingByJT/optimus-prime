@@ -8,7 +8,7 @@ name: optimus-prime
 services:
   ad-dc:
     build:
-      context: ../..
+      context: ${OPTIMUS_AD_REPO_DIR:-../..}
       dockerfile: lab/ad/Dockerfile.samba-ad
     image: optimus-prime-ad-lab:local
     container_name: optimus-ad-dc
@@ -26,7 +26,7 @@ services:
       OPTIMUS_AD_DOMAIN: LAB
       OPTIMUS_AD_DC_IP: 10.77.10.10
     env_file:
-      - .lab-secrets/ad.env
+      - ${OPTIMUS_AD_LAB_DIR:-lab/ad}/.lab-secrets/ad.env
     volumes:
       - ad-data:/var/lib/samba
       - ad-etc:/etc/samba
@@ -50,8 +50,8 @@ services:
     networks:
       - optimus-ad-lab-net
     volumes:
-      - ./.lab-secrets/optimus-ldap-password:/run/secrets/optimus-ldap-password:ro
-      - ./.lab-secrets/optimus-smb-credentials:/run/secrets/optimus-smb-credentials:ro
+      - ${OPTIMUS_AD_LAB_DIR:-lab/ad}/.lab-secrets/optimus-ldap-password:/run/secrets/optimus-ldap-password:ro
+      - ${OPTIMUS_AD_LAB_DIR:-lab/ad}/.lab-secrets/optimus-smb-credentials:/run/secrets/optimus-smb-credentials:ro
 
 networks:
   optimus-ad-lab-net:

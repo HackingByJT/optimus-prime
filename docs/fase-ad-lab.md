@@ -1,6 +1,6 @@
 # Fase AD-Lab — Active Directory real reproducible
 
-Sobre `e575c3f` (W5: ocho grafos + login robot). Versión **0.17.0**.
+Sobre `e575c3f` (W5: ocho grafos + login robot). Versión **0.17.1**.
 Cierra también el cosmético W5 en README/versión.
 
 ## Qué es
@@ -105,3 +105,8 @@ optimus-abrir  # Red interna / AD y Activos/Grafo
 - RBCD con descriptor binario no se siembra en Samba; el detector ya
   existe para LDIF/BloodHound. Tampoco hay relay/coerción/DCSync:
   Fase 12 detecta y documenta rutas, no explota el dominio.
+
+
+## AD-Lab.1 — rutas de secretos
+
+Los scripts resuelven rutas absolutas desde su propia ubicación y funcionan desde la raíz o `lab/ad`. Los secretos canónicos viven en `lab/ad/.lab-secrets/`; si existían en `.lab-secrets/` en la raíz se migran sin sobrescribir. Detener es idempotente aunque no existan contenedor ni red, y la corrida falla indicando `levantar.sh` si el laboratorio no está levantado.

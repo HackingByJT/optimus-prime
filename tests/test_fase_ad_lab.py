@@ -1,5 +1,7 @@
 """Fase AD-Lab: laboratorio Samba reproducible y benchmark."""
 import json
+import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -119,11 +121,46 @@ class TestADLab(unittest.TestCase):
         self.assertEqual(resultado["cobertura_pct"], 100.0)
 
     def test_version_y_readme_w5_ad_lab(self):
-        self.assertEqual(__version__, "0.17.0")
+        self.assertEqual(__version__, "0.17.1")
         self.assertIn("Fase AD-Lab", leer("README.md"))
         self.assertIn("AD-Lab", leer("README.en.md"))
         self.assertIn("ocho", leer("README.md").lower())
 
+
+
+
+class TestADLab1Rutas(unittest.TestCase):
+    def test_env_file_resuelve_desde_raiz_y_lab_ad(self):
+        compose = leer("lab/ad/docker-compose.ad-lab.yml")
+        self.assertIn("${OPTIMUS_AD_LAB_DIR:-lab/ad}/.lab-secrets/ad.env", compose)
+        self.assertNotIn("- .lab-secrets/ad.env", compose)
+        for cwd in (RAIZ, RAIZ / "lab/ad"):
+            salida = subprocess.run(
+                ["bash", "-c", 'source lab/ad/scripts/comun.sh 2>/dev/null || source scripts/comun.sh; printf %s "$OPTIMUS_AD_LAB_DIR/.lab-secrets/ad.env"'],
+                cwd=cwd, capture_output=True, text=True)
+            self.assertEqual(salida.returncode, 0, salida.stderr)
+            self.assertEqual(Path(salida.stdout), RAIZ / "lab/ad/.lab-secrets/ad.env")
+
+    def test_migracion_secretos_legado_sin_sobrescribir(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            raiz = Path(tmp); scripts = raiz / "lab/ad/scripts"; scripts.mkdir(parents=True)
+            shutil.copy(RAIZ / "lab/ad/scripts/comun.sh", scripts)
+            legado = raiz / ".lab-secrets"; legado.mkdir(); (legado / "ad.env").write_text("viejo")
+            canon = raiz / "lab/ad/.lab-secrets"; canon.mkdir(parents=True); (canon / "optimus-ldap-password").write_text("actual")
+            (legado / "optimus-ldap-password").write_text("legado")
+            r = subprocess.run(["bash", "-c", "source lab/ad/scripts/comun.sh; optimus_ad_migrar_secretos"], cwd=raiz, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual((canon / "ad.env").read_text(), "viejo")
+            self.assertEqual((canon / "optimus-ldap-password").read_text(), "actual")
+
+    def test_detener_y_corrida_sin_lab(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = Path(tmp) / "docker"; fake.write_text("#!/bin/sh\nexit 1\n"); fake.chmod(0o755)
+            env = dict(os.environ, PATH=f"{tmp}:{os.environ['PATH']}")
+            d = subprocess.run(["bash", str(RAIZ / "lab/ad/scripts/detener.sh")], cwd=RAIZ / "lab/ad", env=env, capture_output=True, text=True)
+            self.assertEqual(d.returncode, 0, d.stderr); self.assertIn("ya estaba detenido", d.stdout)
+            c = subprocess.run(["bash", "lab/ad/scripts/corrida.sh"], cwd=RAIZ, env=env, capture_output=True, text=True)
+            self.assertNotEqual(c.returncode, 0); self.assertIn("levantar.sh", c.stderr)
 
 if __name__ == "__main__":
     unittest.main()

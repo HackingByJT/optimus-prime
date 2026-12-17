@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd "$(dirname "$0")/../../.."
+source "$(cd "$(dirname "$0")" && pwd)/comun.sh"
+if ! docker container inspect optimus-ad-dc >/dev/null 2>&1; then
+  echo "FALLA: AD Lab no está levantado; ejecuta: bash lab/ad/scripts/levantar.sh" >&2; exit 1
+fi
 puertos=$(docker port optimus-ad-dc 2>/dev/null || true)
 if [ -n "$puertos" ]; then echo "FALLA: DC publica puertos: $puertos" >&2; exit 1; fi
 interna=$(docker network inspect optimus-ad-lab-net -f '{{.Internal}}')
