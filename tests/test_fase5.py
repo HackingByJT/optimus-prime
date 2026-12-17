@@ -296,8 +296,11 @@ class TestCorrida(unittest.TestCase):
         for argv in ejecutados:
             self.assertIn("10.77.0.1", " ".join(argv))
             self.assertNotIn("bash", argv)
-        self.assertEqual(resumen["hallazgos"], 1)
-        self.assertEqual(datos["hallazgos"][0]["severidad"], "media")
+        # Fase 6.2: los detectores deterministas registran desde las
+        # salidas además del hallazgo del modelo (sin duplicarlo).
+        self.assertGreaterEqual(resumen["hallazgos"], 1)
+        titulos = [h["titulo"] for h in datos["hallazgos"]]
+        self.assertIn("Falta cabecera CSP en Juice Shop", titulos)
         self.assertGreater(datos["costo_usd"], 0)
         self.assertLess(datos["costo_usd"], 0.50)
         self.assertTrue(estado.listar_eventos(encargo_id, "denegacion"))
