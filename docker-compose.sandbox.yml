@@ -18,9 +18,12 @@ services:
       - "no-new-privileges:true"
     cap_drop:
       - ALL
-    # NET_ADMIN solo si se aplican reglas de egress dentro del contenedor;
-    # por defecto apagado: las reglas se generan en seco (dry-run).
-    # cap_add: ["NET_ADMIN"]
+    # NET_ADMIN: solo para aplicar la allowlist de egress dentro del
+    # namespace de red de ESTE contenedor (sandbox/aplicar-egress-sandbox.sh).
+    # Sin ella, iptables dentro del sandbox no puede crear la cadena.
+    # No da acceso a la red del host ni a otros contenedores.
+    cap_add:
+      - NET_ADMIN
     networks:
       - optimus-sandbox-net
     volumes:
@@ -34,7 +37,8 @@ services:
 networks:
   # Red operativa separada del plano de gestión y de ARTEX.
   # El egress real lo limita la allowlist del contrato
-  # (optimus/egress.py + sandbox/aplicar-egress.sh).
+  # (optimus/egress.py + sandbox/aplicar-egress-sandbox.sh, dentro del
+  # contenedor; nunca en el host, donde limitaría todo el servidor).
   optimus-sandbox-net:
     name: optimus-sandbox-net
     driver: bridge

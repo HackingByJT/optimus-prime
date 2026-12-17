@@ -20,7 +20,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-Apache--2.0-blue" alt="Licencia Apache-2.0"></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab" alt="Python 3.11 o superior">
   <img src="https://img.shields.io/badge/estado-Fase%202%20%C2%B7%20orquestador-orange" alt="Estado: Fase 2, orquestador">
-  <img src="https://img.shields.io/badge/pruebas-63%20OK-brightgreen" alt="Pruebas: 63 OK">
+  <img src="https://img.shields.io/badge/pruebas-67%20OK-brightgreen" alt="Pruebas: 67 OK">
   <img src="https://img.shields.io/badge/idiomas-espa%C3%B1ol%20%C2%B7%20English-red" alt="Idiomas: español e inglés">
 </p>
 
@@ -62,7 +62,7 @@ La Fase 0 construyó la base segura, la Fase 1 el sandbox Kali (preparado localm
 - ✅ CLI para validar contratos, registrar/verificar evidencia, sandbox y egress, en español e inglés.
 - ✅ Sandbox Kali mínimo (2 GB, sin root, sin puertos publicados) con egress solo al contrato y sesiones tmux persistentes. Ver [`docs/fase-1-sandbox.md`](docs/fase-1-sandbox.md).
 - ✅ Orquestador con plan por fases, estado SQLite (encargos, objetivos, tareas, hallazgos, eventos), puerta en cada acción, parada global y reanudación. Especialistas recon (parser nmap XML, inventario solo en alcance), web (hallazgos con severidad/CWE) y reporte (`informe.md` en español). Ver [`docs/fase-2-orquestador.md`](docs/fase-2-orquestador.md).
-- ✅ **63 pruebas automatizadas, todas pasando.**
+- ✅ **67 pruebas automatizadas, todas pasando.**
 
 Las fases siguientes están en el [`docs/roadmap.md`](docs/roadmap.md).
 
@@ -155,7 +155,7 @@ Cuando existan números medidos por nosotros, se publicarán aquí con su metodo
 |---|---|---|
 | 0 | Fundación segura: contrato, puerta, evidencia, CLI | ✅ Hecha |
 | 1 | Sandbox Kali y laboratorio aislado en Contabo | ✅ Preparada localmente; despliegue pendiente |
-| 2 | Orquestador y agentes por fase | ✅ Hecha (63 pruebas OK) |
+| 2 | Orquestador y agentes por fase | ✅ Hecha (67 pruebas OK) |
 | 3 | Grafo de conocimiento y reporte | Pendiente |
 | 4 | Modelos por niveles y modo local gratis | Pendiente |
 | 5 | MCP para Claude Code y Codex | Pendiente |

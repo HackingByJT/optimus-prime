@@ -20,7 +20,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache-2.0 license"></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab" alt="Python 3.11 or later">
   <img src="https://img.shields.io/badge/status-Phase%202%20%C2%B7%20orchestrator-orange" alt="Status: Phase 2, orchestrator">
-  <img src="https://img.shields.io/badge/tests-63%20OK-brightgreen" alt="Tests: 63 OK">
+  <img src="https://img.shields.io/badge/tests-67%20OK-brightgreen" alt="Tests: 67 OK">
   <img src="https://img.shields.io/badge/languages-Spanish%20%C2%B7%20English-red" alt="Languages: Spanish and English">
 </p>
 
@@ -62,7 +62,7 @@ Phase 0 built the secure base, Phase 1 the Kali sandbox (prepared locally, Conta
 - ✅ CLI to validate contracts and record/verify evidence, in Spanish and English.
 - ✅ Kali sandbox with contract-only egress and persistent tmux sessions. See [`docs/fase-1-sandbox.md`](docs/fase-1-sandbox.md) (Spanish).
 - ✅ Orchestrator with phase plan, SQLite state (engagements, targets, tasks, findings, events), gate on every action, global stop and resume. Recon (nmap XML parser, in-scope inventory only), web (findings with severity/CWE) and report (`informe.md` in Spanish) specialists. See [`docs/fase-2-orquestador.md`](docs/fase-2-orquestador.md) (Spanish).
-- ✅ **63 automated tests, all passing.**
+- ✅ **67 automated tests, all passing.**
 
 The following phases are in [`docs/roadmap.md`](docs/roadmap.md) (currently in Spanish).
 
@@ -155,7 +155,7 @@ When numbers measured by us exist, they will be published here with their method
 |---|---|---|
 | 0 | Secure foundation: contract, gate, evidence, CLI | ✅ Done |
 | 1 | Kali sandbox and isolated lab on Contabo | ✅ Prepared locally; deployment pending |
-| 2 | Orchestrator and agents by phase | ✅ Done (63 tests OK) |
+| 2 | Orchestrator and agents by phase | ✅ Done (67 tests OK) |
 | 3 | Knowledge graph and reporting | Pending |
 | 4 | Tiered models and free local mode | Pending |
 | 5 | MCP for Claude Code and Codex | Pending |
