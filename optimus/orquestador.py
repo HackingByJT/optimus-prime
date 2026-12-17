@@ -18,6 +18,7 @@ from datetime import datetime
 from pathlib import Path
 
 import json
+import threading
 
 from .contrato import ContratoAlcance, validar_contrato
 from .modelos import (NIVEL_POR_FASE, ClienteModelo, Presupuesto,
@@ -26,11 +27,12 @@ from .estado import Estado, Tarea
 from .evidencia import registrar as registrar_evidencia
 from .puerta import Decision, PuertaSeguridad
 
-FASES = ("recon", "web", "reporte")
+FASES = ("recon", "wifi", "web", "reporte")
 # Acción del contrato que gobierna cada fase del plan.
-_ACCION_FASE = {"recon": "reconocimiento", "web": "explotacion",
-                "reporte": "reporte"}
-_ESPECIALISTA_FASE = {"recon": "recon", "web": "web", "reporte": "reporte"}
+_ACCION_FASE = {"recon": "reconocimiento", "wifi": "reconocimiento",
+                "web": "explotacion", "reporte": "reporte"}
+_ESPECIALISTA_FASE = {"recon": "recon", "wifi": "wifi", "web": "web",
+                      "reporte": "reporte"}
 
 # Un ejecutor recibe el contexto acotado de la tarea y devuelve un dict
 # de resultado (o texto, que se envuelve en {"salida": ...}).
@@ -45,6 +47,13 @@ class Orquestador:
         self.ruta_evidencia = Path(ruta_evidencia) if ruta_evidencia else None
         self.cliente_modelo = cliente_modelo or ClienteModelo()
         self._puertas: dict[int, PuertaSeguridad] = {}
+        # Registro serializado: el distribuidor ejecuta en paralelo,
+        # pero estado + evidencia se escriben de uno en uno.
+        self._lock_eventos = threading.RLock()
+        # La caché de puertas se crea/consulta desde los hilos del
+        # distribuidor: sin lock, dos hilos crearían puertas distintas
+        # y una parada global podría no verse en la otra.
+        self._lock_puertas = threading.RLock()
 
     # -- creación y plan --------------------------------------------------
 
@@ -63,7 +72,8 @@ class Orquestador:
                 encargo.id, objetivo.tipo, objetivo.valor,
                 puertos=list(objetivo.puertos), origen="contrato",
             )
-        self._puertas[encargo.id] = PuertaSeguridad(contrato)
+        with self._lock_puertas:
+            self._puertas[encargo.id] = PuertaSeguridad(contrato)
         self.registrar_evento(
             encargo.id, "encargo_creado",
             f"Encargo creado: {contrato.nombre}",
@@ -112,6 +122,8 @@ class Orquestador:
         contrato = self.contrato_de(encargo_id)
         tareas: list[Tarea] = []
         for objetivo in contrato.objetivos:
+            if objetivo.tipo == "wifi":
+                continue
             puerto = objetivo.puertos[0] if objetivo.puertos else None
             tareas.append(self.estado.crear_tarea(
                 encargo_id, "recon", "recon",
@@ -122,6 +134,19 @@ class Orquestador:
                 host=objetivo.valor, puerto=puerto,
             ))
         for objetivo in contrato.objetivos:
+            if objetivo.tipo == "wifi":
+                tareas.append(self.estado.crear_tarea(
+                    encargo_id, "wifi", "wifi",
+                    f"Auditoría WiFi autorizada: {objetivo.valor}"
+                    + (f" ({objetivo.bssid})" if objetivo.bssid else ""),
+                    _ACCION_FASE["wifi"],
+                    descripcion="Inventario, cifrado, WPS y APs gemelos "
+                                "solo de la red propia/contratada, en "
+                                "agente local con adaptador monitor; "
+                                "sin desautenticación.",
+                    host=objetivo.bssid or objetivo.valor, puerto=None,
+                ))
+                continue
             puerto = objetivo.puertos[0] if objetivo.puertos else None
             tareas.append(self.estado.crear_tarea(
                 encargo_id, "web", "web",
@@ -151,12 +176,13 @@ class Orquestador:
     # -- puerta -----------------------------------------------------------
 
     def _puerta(self, encargo_id: int) -> PuertaSeguridad:
-        if encargo_id not in self._puertas:
-            puerta = PuertaSeguridad(self.contrato_de(encargo_id))
-            if self.estado.obtener_encargo(encargo_id).detenido:
-                puerta.detener()
-            self._puertas[encargo_id] = puerta
-        return self._puertas[encargo_id]
+        with self._lock_puertas:
+            if encargo_id not in self._puertas:
+                puerta = PuertaSeguridad(self.contrato_de(encargo_id))
+                if self.estado.obtener_encargo(encargo_id).detenido:
+                    puerta.detener()
+                self._puertas[encargo_id] = puerta
+            return self._puertas[encargo_id]
 
     def proponer_accion(self, encargo_id: int, host: str, accion: str,
                         puerto: int | None = None,
@@ -176,6 +202,28 @@ class Orquestador:
             )
         return decision
 
+    def proponer_escaneo_wifi(self, encargo_id: int,
+                              accion: str) -> Decision:
+        """Autoriza un escaneo WiFi de inventario (wash/iw/airodump).
+
+        Solo si el contrato declara al menos una red wifi propia; los
+        resultados se filtran después a esos SSID/BSSID. Sin red wifi
+        en el contrato: denegado y registrado.
+        """
+        contrato = self.contrato_de(encargo_id)
+        wifi = [o for o in contrato.objetivos if o.tipo == "wifi"]
+        if not wifi:
+            decision = Decision(
+                False, "escaneo WiFi sin red wifi declarada en el contrato")
+            self.registrar_evento(
+                encargo_id, "denegacion",
+                f"Acción denegada: {accion} wifi — {decision.motivo}",
+                {"host": "wifi:escaneo", "accion": accion,
+                 "motivo": decision.motivo})
+            return decision
+        return self.proponer_accion(
+            encargo_id, wifi[0].bssid or wifi[0].valor, accion)
+
     def parada_global(self, encargo_id: int) -> None:
         """Detiene el encargo: la puerta deniega todo desde este momento."""
         self._puerta(encargo_id).detener()
@@ -194,7 +242,8 @@ class Orquestador:
             self.estado.actualizar_tarea(tarea.id, estado="pendiente")
         self.estado.actualizar_encargo(encargo_id, estado="en_curso",
                                        detenido=False)
-        self._puertas.pop(encargo_id, None)  # puerta fresca, sin parada
+        with self._lock_puertas:
+            self._puertas.pop(encargo_id, None)  # puerta fresca
         pendientes = len(self.estado.listar_tareas(encargo_id,
                                                    estado="pendiente"))
         self.registrar_evento(
@@ -472,6 +521,11 @@ class Orquestador:
     def registrar_evento(self, encargo_id: int, tipo: str, detalle: str,
                          datos: dict | None = None) -> None:
         """Evento al estado y, si hay ruta, a la cadena SHA-256."""
+        with self._lock_eventos:
+            return self._registrar_evento(encargo_id, tipo, detalle, datos)
+
+    def _registrar_evento(self, encargo_id: int, tipo: str, detalle: str,
+                          datos: dict | None = None) -> None:
         hash_evidencia = None
         if self.ruta_evidencia is not None:
             registro = registrar_evidencia(

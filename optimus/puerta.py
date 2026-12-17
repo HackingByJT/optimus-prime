@@ -6,6 +6,7 @@ Lo que no está explícitamente permitido se deniega, con motivo.
 
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -23,15 +24,17 @@ class PuertaSeguridad:
 
     def __init__(self, contrato: ContratoAlcance) -> None:
         self.contrato = contrato
-        self._detenida = False
+        # Event: la parada puede activarse desde otro hilo mientras
+        # el distribuidor autoriza acciones en paralelo.
+        self._detenida = threading.Event()
 
     def detener(self) -> None:
         """Parada global: desde ahora la puerta deniega todo."""
-        self._detenida = True
+        self._detenida.set()
 
     @property
     def detenida(self) -> bool:
-        return self._detenida
+        return self._detenida.is_set()
 
     def autorizar(
         self,
@@ -40,11 +43,15 @@ class PuertaSeguridad:
         puerto: int | None = None,
         ahora: datetime | None = None,
     ) -> Decision:
-        if self._detenida:
+        if self._detenida.is_set():
             return Decision(False, "operación detenida por el operador (parada global)")
         if not self.contrato.vigente(ahora):
             return Decision(False, "fuera de la ventana temporal del contrato")
         accion_norm = accion.strip().lower()
+        if accion_norm in ("desautenticacion", "deauth", "dos"):
+            return Decision(
+                False,
+                f"acción siempre prohibida (DoS/deauth): {accion_norm}")
         if accion_norm in self.contrato.acciones_prohibidas:
             return Decision(False, f"acción prohibida por el contrato: {accion_norm}")
         if accion_norm not in self.contrato.acciones_permitidas:

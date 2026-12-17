@@ -420,6 +420,47 @@ class Corrida:
                 "iteraciones": iteraciones_hechas}
 
 
+    # -- verificación previa del objetivo ----------------------------------
+
+    def _verificar_objetivos(self, encargo_id: int, tareas) -> None:
+        """Sonda nc -z por objetivo antes de gastar modelo.
+
+        Lección del laboratorio (2026-12-16): una corrida real contra
+        un blanco caído gastó minutos y saldo proponiendo acciones
+        contra el vacío y cerró con 0 hallazgos. Si el puerto del
+        contrato no responde desde el sandbox, la corrida aborta
+        aquí, con las tareas intactas en pendiente.
+        """
+        vistos: set[tuple[str, int]] = set()
+        for tarea in tareas:
+            puerto = tarea.puerto or 80
+            clave = (tarea.host, puerto)
+            if clave in vistos:
+                continue
+            vistos.add(clave)
+            sonda = self.ejecutor.ejecutar(
+                encargo_id,
+                ["nc", "-z", "-w", "5", tarea.host, str(puerto)],
+                accion="reconocimiento", tarea_id=tarea.id)
+            if sonda["estado"] == "ejecutado" \
+                    and sonda.get("codigo") == 0:
+                continue
+            detalle = (sonda.get("motivo")
+                       or f"nc -z código {sonda.get('codigo')}")
+            self.orquestador.registrar_evento(
+                encargo_id, "corrida_abortada_objetivo",
+                f"Objetivo {tarea.host}:{puerto} no responde desde "
+                f"el sandbox ({detalle}); corrida abortada antes de "
+                "gastar modelo",
+                {"host": tarea.host, "puerto": puerto,
+                 "detalle": detalle})
+            raise ValueError(
+                f"el objetivo {tarea.host}:{puerto} no responde "
+                f"desde el sandbox ({detalle}); corrida abortada "
+                "antes de gastar modelo. Levanta el blanco o "
+                "reaplica el egress y vuelve a correr: las tareas "
+                "quedan pendientes, sin gasto")
+
     # -- corrida completa ---------------------------------------------------
 
     def ejecutar(self, encargo_id: int, simulacion: bool = True,
@@ -456,6 +497,8 @@ class Corrida:
                   and t.fase in ("recon", "web")]
         orden = {"recon": 0, "web": 1}
         tareas.sort(key=lambda t: (orden[t.fase], t.id))
+        if not simulacion:
+            self._verificar_objetivos(encargo_id, tareas)
         resultados: list[dict] = []
         parcial = False
         presupuesto_acciones = [max_acciones_total]

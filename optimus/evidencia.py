@@ -9,10 +9,21 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
 _HASH_GENESIS = "0" * 64
+# Un lock por ruta: leer el último hash y añadir el registro debe ser
+# atómico aunque varios hilos (o varias instancias) registren a la vez.
+_LOCKS: dict[str, threading.RLock] = {}
+_LOCKS_GUARDIA = threading.Lock()
+
+
+def _lock_para(ruta: Path) -> threading.RLock:
+    clave = str(ruta.resolve())
+    with _LOCKS_GUARDIA:
+        return _LOCKS.setdefault(clave, threading.RLock())
 _PATRONES_SECRETO = (
     re.compile(r"(?i)(api[_-]?key|token|password|contrasena|secret)\s*[:=]\s*\S+"),
     re.compile(r"Bearer\s+[A-Za-z0-9._\-]+"),
@@ -45,23 +56,30 @@ def _ultimo_hash(ruta: Path) -> str:
 def registrar(ruta: str | Path, tipo: str, detalle: str, datos: dict | None = None) -> dict:
     """Añade un evento encadenado al registro y devuelve el registro completo."""
     ruta = Path(ruta)
-    evento = {
-        "fecha": datetime.now(timezone.utc).isoformat(),
-        "tipo": tipo,
-        "detalle": redactar(detalle),
-        "datos": datos or {},
-    }
-    previo = _ultimo_hash(ruta)
-    registro = {**evento, "previo": previo, "hash": _hash_evento(previo, evento)}
-    ruta.parent.mkdir(parents=True, exist_ok=True)
-    with ruta.open("a", encoding="utf-8") as fh:
-        fh.write(json.dumps(registro, ensure_ascii=False) + "\n")
-    return registro
+    with _lock_para(ruta):
+        evento = {
+            "fecha": datetime.now(timezone.utc).isoformat(),
+            "tipo": tipo,
+            "detalle": redactar(detalle),
+            "datos": datos or {},
+        }
+        previo = _ultimo_hash(ruta)
+        registro = {**evento, "previo": previo,
+                    "hash": _hash_evento(previo, evento)}
+        ruta.parent.mkdir(parents=True, exist_ok=True)
+        with ruta.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(registro, ensure_ascii=False) + "\n")
+        return registro
 
 
 def verificar(ruta: str | Path) -> tuple[bool, list[str]]:
     """Verifica la cadena completa. Devuelve (ok, errores)."""
     ruta = Path(ruta)
+    with _lock_para(ruta):
+        return _verificar(ruta)
+
+
+def _verificar(ruta: Path) -> tuple[bool, list[str]]:
     if not ruta.exists():
         return False, [f"no existe el registro: {ruta}"]
     errores: list[str] = []

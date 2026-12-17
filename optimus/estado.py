@@ -9,8 +9,10 @@ Sin dependencias externas: solo la biblioteca estándar.
 
 from __future__ import annotations
 
+import functools
 import json
 import sqlite3
+import threading
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -175,9 +177,15 @@ class Estado:
         self.ruta = str(ruta)
         if self.ruta != ":memory:":
             Path(self.ruta).parent.mkdir(parents=True, exist_ok=True)
-        self._db = sqlite3.connect(self.ruta)
+        self._lock = threading.RLock()
+        # El distribuidor usa esta misma conexión desde varios hilos:
+        # check_same_thread=False lo permite y el RLock de abajo
+        # serializa cada método público (ver __getattribute__).
+        self._db = sqlite3.connect(
+            self.ruta, check_same_thread=False, timeout=30.0)
         self._db.row_factory = sqlite3.Row
         self._db.execute("PRAGMA foreign_keys = ON")
+        self._db.execute("PRAGMA busy_timeout = 30000")
         self._db.executescript(_ESQUEMA)
         # Migración Fase 3: tope de gasto por encargo en bases previas.
         columnas = {f["name"] for f in
@@ -186,6 +194,21 @@ class Estado:
             self._db.execute(
                 "ALTER TABLE encargos ADD COLUMN presupuesto_usd REAL")
         self._db.commit()
+
+    def __getattribute__(self, nombre):
+        # Fase 6.1: el distribuidor ejecuta en paralelo; el acceso a
+        # SQLite se serializa con un lock reentrante por método público.
+        atributo = super().__getattribute__(nombre)
+        if nombre.startswith("_") or not callable(atributo):
+            return atributo
+        lock = super().__getattribute__("_lock")
+
+        @functools.wraps(atributo)
+        def envuelto(*args, **kwargs):
+            with lock:
+                return atributo(*args, **kwargs)
+
+        return envuelto
 
     def cerrar(self) -> None:
         self._db.close()
