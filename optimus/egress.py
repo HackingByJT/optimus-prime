@@ -2,7 +2,10 @@
 
 Genera reglas (datos) y scripts iptables/nftables en modo simulación.
 Nada aquí aplica reglas: aplicar es un paso explícito del operador
-en el servidor, con sandbox/aplicar-egress.sh --aplicar.
+con sandbox/aplicar-egress-sandbox.sh --aplicar, que las aplica SOLO
+dentro del namespace de red del contenedor sandbox. Aplicar el script
+generado en el host engancharía la cadena a OUTPUT del servidor y
+limitaría la salida de todo el VPS: no hacerlo.
 """
 
 from __future__ import annotations
@@ -59,6 +62,8 @@ def render_iptables(plan: PlanEgress, cadena: str = "OPTIMUS-EGRESS") -> str:
         "#!/usr/bin/env bash",
         "# Generado por Optimus Prime desde el contrato de alcance.",
         "# Sin --aplicar solo imprime las reglas (simulación).",
+        "# APLICAR SOLO dentro del contenedor sandbox (su OUTPUT).",
+        "# En el host limitaría la salida de TODO el servidor.",
         "set -euo pipefail",
         'APLICAR=0; [ "${1:-}" = "--aplicar" ] && APLICAR=1',
         'run() { if [ "$APLICAR" = 1 ]; then "$@"; else echo "[simulación] $*"; fi; }',
