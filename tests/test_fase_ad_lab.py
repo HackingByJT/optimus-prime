@@ -15,6 +15,8 @@ sys.path.insert(0, str(RAIZ / "lab/ad/benchmark"))
 from comparar import comparar  # noqa: E402
 from optimus import __version__  # noqa: E402
 from optimus.contrato import cargar_contrato  # noqa: E402
+from optimus.ejecutor_sandbox import validar_argv  # noqa: E402
+from optimus.red_ad import acciones_red_interna  # noqa: E402
 
 
 def leer(ruta):
@@ -163,8 +165,43 @@ class TestADLab(unittest.TestCase):
                          resultado["esperados"], resultado)
         self.assertEqual(resultado["cobertura_pct"], 100.0)
 
+    def test_nmap_sin_file_capabilities_ni_privilegios(self):
+        # Regresión AD-Lab.5: en el VPS, nmap moría al exec con
+        # «Operation not permitted». Kali instala /usr/lib/nmap/nmap
+        # con file capabilities y el sandbox corre con
+        # no-new-privileges + cap_drop: ALL, así que el kernel
+        # rechaza el binario. La corrección quita las capabilities
+        # en la imagen y fuerza TCP connect sin privilegios; no se
+        # concede NET_RAW ni se quita no-new-privileges.
+        dockerfile = leer("sandbox/Dockerfile.kali")
+        self.assertIn("libcap2-bin", dockerfile)
+        self.assertIn("setcap -r /usr/lib/nmap/nmap", dockerfile)
+        self.assertIn('test -z "$(getcap /usr/lib/nmap/nmap)"',
+                      dockerfile)
+        for paquete in ("nmap", "ldap-utils", "smbclient", "dnsutils"):
+            self.assertIn(paquete, dockerfile)
+        compose = leer("docker-compose.sandbox.yml")
+        self.assertIn("no-new-privileges:true", compose)
+        self.assertIn("cap_drop:", compose)
+        self.assertNotIn("NET_RAW", compose)
+        corrida = leer("lab/ad/scripts/corrida.sh")
+        self.assertIn("nmap --unprivileged -sT -sV", corrida)
+        for herramienta in ("dig @10.77.10.10", "ldapsearch -x",
+                            "smbclient -N", "smbclient"):
+            self.assertIn(herramienta, corrida)
+        contrato = cargar_contrato(
+            str(RAIZ / "examples/contrato-ad-lab.json"))
+        nmaps = [a for a in acciones_red_interna(contrato)["acciones"]
+                 if a[0] == "nmap"]
+        self.assertTrue(nmaps)
+        for argv in nmaps:
+            self.assertIn("--unprivileged", argv)
+            self.assertIn("-sT", argv)
+            self.assertNotIn("-sS", argv)
+            validar_argv(argv)
+
     def test_version_y_readme_w5_ad_lab(self):
-        self.assertEqual(__version__, "0.17.4")
+        self.assertEqual(__version__, "0.17.5")
         self.assertIn("Fase AD-Lab", leer("README.md"))
         self.assertIn("AD-Lab", leer("README.en.md"))
         self.assertIn("ocho", leer("README.md").lower())

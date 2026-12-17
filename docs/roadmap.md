@@ -348,5 +348,22 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
 - AD-Lab.4: `samba-ad-provision` y recomendados del DC nombrados en
   el Dockerfile (con `--no-install-recommends` el provision fallaba
   sin el esquema AD).
-- 389 pruebas automatizadas en verde. Detalle en
+- AD-Lab.5: nmap del sandbox sin file capabilities (`setcap -r` en
+  build) y plan/corrida con `--unprivileged -sT`; con
+  `no-new-privileges` + `cap_drop: ALL` el kernel rechazaba el exec.
+  Sin NET_RAW ni privilegios amplios.
+- 390 pruebas automatizadas en verde. Detalle en
   [`fase-ad-lab.md`](fase-ad-lab.md).
+
+## Pendientes explícitos
+
+- **Ampliar idiomas de Optimus** (pedido de Enmanuel, 2026-12-17):
+  hoy ES/EN; añadir más idiomas, incluido **chino simplificado
+  (zh-CN)**, con paridad de claves i18n y revisión de la interfaz y
+  los informes. Pendiente de fase propia; no se implementa en
+  AD-Lab.5.
+- **Guía de instalación limpia para terceros** (pendiente explícito):
+  paso a paso completo —requisitos de Python/Docker, clonación, clave
+  API propia, sandbox, panel localhost, laboratorio y solución de
+  problemas—, porque el README actual explica el uso pero no todo el
+  proceso de instalación desde cero.

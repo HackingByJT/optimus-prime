@@ -12,7 +12,19 @@ RUN apt-get update \
       iproute2 iputils-ping ca-certificates iptables nftables \
       whatweb nikto sqlmap gobuster dirb hydra ffuf testssl.sh \
       aircrack-ng reaver iw wireless-tools ldap-utils smbclient \
+      libcap2-bin \
  && rm -rf /var/lib/apt/lists/*
+
+# AD-Lab.5: Kali/Debian instala /usr/lib/nmap/nmap con file capabilities
+# (cap_net_raw/cap_net_admin/cap_net_bind_service). El sandbox corre como
+# operador con no-new-privileges y cap_drop: ALL (solo NET_ADMIN para el
+# egress), así que el kernel rechaza el exec con EPERM («Operation not
+# permitted»). Optimus solo hace escaneo TCP connect autorizado
+# (--unprivileged -sT): se retiran las capabilities del binario en vez de
+# dar NET_RAW/NET_ADMIN amplios al proceso. ldapsearch/smbclient/dig no
+# llevan file capabilities y no necesitan privilegios.
+RUN setcap -r /usr/lib/nmap/nmap \
+ && test -z "$(getcap /usr/lib/nmap/nmap)"
 
 # Wordlist pequeña propia para gobuster (Fase 6); la lista blanca del
 # ejecutor solo permite esta y la de dirb.

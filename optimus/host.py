@@ -85,7 +85,8 @@ def _hallazgo(titulo, severidad, cwe, descripcion, evidencia, host,
 def acciones_host(host: str) -> list[list[str]]:
     """Sondas nmap seguras contra la máquina del contrato."""
     return [
-        ["nmap", "-sV", "-Pn", "-n", "--max-rate", "200",
+        ["nmap", "--unprivileged", "-sT", "-sV", "-Pn", "-n",
+         "--max-rate", "200",
          "-p", "21,22,23,25,53,80,110,135,139,143,443,445,993,995,"
                "1433,3306,3389,5432,5900,5985,5986,6379,8080,8443,"
                "9200,27017",

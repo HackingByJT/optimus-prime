@@ -1,6 +1,6 @@
 # Fase AD-Lab — Active Directory real reproducible
 
-Sobre `e575c3f` (W5: ocho grafos + login robot). Versión **0.17.4**.
+Sobre `e575c3f` (W5: ocho grafos + login robot). Versión **0.17.5**.
 Cierra también el cosmético W5 en README/versión.
 
 ## Qué es
@@ -138,3 +138,26 @@ SYSVOL/GPO), `attr`/`acl` (xattrs y ACL POSIX de SYSVOL) y
 `python3-gpg` (subcomandos AD de `samba-tool`). Quedan fuera
 `libnss/libpam-winbind` (login/NSS del host), `bind9` (se usa el DNS
 interno de Samba) y `logrotate`, innecesarios en el contenedor.
+
+## AD-Lab.5 — nmap sin file capabilities en el sandbox
+
+Con el DC ya sano y el egress aplicado, la corrida del VPS falló al
+ejecutar nmap: `/usr/bin/nmap: 8: exec: /usr/lib/nmap/nmap: Operation
+not permitted`. Causa: Kali/Debian instala el binario real con *file
+capabilities* (`cap_net_raw`/`cap_net_admin`/`cap_net_bind_service`),
+y el sandbox corre como `operador` con `no-new-privileges:true` y
+`cap_drop: ALL` (solo `NET_ADMIN` para aplicar el egress dentro de su
+namespace). Con las capabilities del archivo fuera del *bounding set*,
+el kernel rechaza el `exec` con EPERM; no es seccomp ni falta de
+`NET_RAW` para el escaneo en sí.
+
+Corrección segura, sin privilegios amplios: `sandbox/Dockerfile.kali`
+instala `libcap2-bin`, retira las capabilities con
+`setcap -r /usr/lib/nmap/nmap` y verifica en build que `getcap` queda
+vacío. La corrida AD y el plan Fase 12 (y las sondas de host) fuerzan
+`nmap --unprivileged -sT` —TCP connect autorizado, suficiente para
+`-sV` y los scripts NSE seguros— y el validador del sandbox acepta
+`--unprivileged`. Se mantienen `no-new-privileges`, `cap_drop: ALL` y
+sin `NET_RAW`. `dig`, `ldapsearch` y `smbclient` no llevan file
+capabilities ni necesitan privilegios; quedan como estaban, con
+credenciales solo en secretos montados.

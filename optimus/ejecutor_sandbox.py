@@ -244,7 +244,8 @@ def _objetivo_curl(args: list[str]) -> tuple[str, int | None]:
 
 
 def _objetivo_nmap(args: list[str]) -> tuple[str, int | None]:
-    flags_sin_valor = {"-sV", "-sT", "-sS", "-Pn", "-n", "-v", "-6"}
+    flags_sin_valor = {"-sV", "-sT", "-sS", "-Pn", "-n", "-v", "-6",
+                       "--unprivileged"}
     hosts: list[str] = []
     puerto: int | None = None
     i = 0

@@ -355,7 +355,8 @@ def forma_de_ataque(hallazgo: dict) -> dict:
                 "la lista blanca del sandbox; sin movimiento lateral "
                 "no contratado.",
             ],
-            "comando": f"nmap -sV -Pn -n --script banner,smb-protocols,"
+            "comando": f"nmap --unprivileged -sT -sV -Pn -n "
+                       f"--script banner,smb-protocols,"
                        f"smb-security-mode,ssh-hostkey {host}",
             "confirmacion": "El servicio/versión o la configuración "
                             "débil aparece en el inventario o en el "
@@ -423,7 +424,8 @@ def forma_de_ataque(hallazgo: dict) -> dict:
                 "derecho peligroso o sesión privilegiada) y cortar "
                 "ese eslabón; repetir la importación para verificar.",
             ],
-            "comando": f"nmap -sV -Pn -n -p 53,88,389,445,636,3268,3389,5985 "
+            "comando": f"nmap --unprivileged -sT -sV -Pn -n "
+                       f"-p 53,88,389,445,636,3268,3389,5985 "
                        f"--script banner,smb-protocols,smb-security-mode,"
                        f"ldap-rootdse {host}",
             "confirmacion": "El servicio/configuración o la arista del "

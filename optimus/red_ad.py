@@ -176,7 +176,8 @@ def acciones_red_interna(contrato,
         if not item["puertos"]:
             continue
         acciones.append([
-            "nmap", "-sV", "-Pn", "-n", "--max-rate", str(ritmo),
+            "nmap", "--unprivileged", "-sT", "-sV", "-Pn", "-n",
+            "--max-rate", str(ritmo),
             "-p", ",".join(str(p) for p in item["puertos"]),
             "--script", ",".join(SCRIPTS_NMAP_RED), item["host"]])
     dominios = [o.valor for o in contrato.objetivos
