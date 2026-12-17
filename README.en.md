@@ -75,7 +75,7 @@ Phase 0 built the secure base, Phase 1 the Kali sandbox (deployed on Contabo wit
 - ✅ Professional web panel with sidebar, KPIs, SVG charts, filterable findings, and visual graph. See [`docs/fase-9-web-profesional.md`](docs/fase-9-web-profesional.md) (Spanish).
 - ✅ Lab chain for XSS/NoSQL/SSRF/open redirect with redacted token and interactive professional web graph. See [`docs/fase-10-cuatro-clases-y-grafo.md`](docs/fase-10-cuatro-clases-y-grafo.md) (Spanish).
 - ✅ Authorized internal network/AD: contract-bounded inventory, BloodHound/LDAP/nmap import, AD graph and paths to Domain Admins, no relay/coercion/DCSync or full hashes. See [`docs/fase-12-red-interna-ad.md`](docs/fase-12-red-interna-ad.md).
-- ✅ Reproducible E2E stability diagnostic (`optimus diagnostic`) with redaction, finite-budget, and packaged-manifest fixes. See [`docs/fase-s1-estabilidad.md`](docs/fase-s1-estabilidad.md) (Spanish).
+- ✅ Reproducible E2E stability diagnostic (`optimus diagnostic`) with redaction, finite-budget, and packaged-manifest fixes. Operator confirmation on the real VPS on 2026-12-17: diagnostic **10/10** against the real database and evidence, and Juice Shop run 17 scored **94.2** (36 findings: 7 critical, 15 high, 11 medium, 3 low; 100% coverage and evidence; US$0.0218 in 2.308 min). See [`docs/fase-s1-estabilidad.md`](docs/fase-s1-estabilidad.md) (Spanish).
 - ✅ **349 automated tests, all passing.**
 
 The following phases are in [`docs/roadmap.md`](docs/roadmap.md) (currently in Spanish).
@@ -156,7 +156,7 @@ Honest A/B/C benchmark in an owned lab, same target and contract. Real measured 
 | Tool | Target | Result |
 |---|---|---|
 | ARTEX + DeepSeek | Juice Shop | 33 findings (5 critical), weighted coverage 96.4%, 32/33 with evidence, ~US$1.43, index 91.2 |
-| Optimus Prime | Juice Shop | Phase 5: index 45.7 · Phase 6.2: 67.2 · Phase 8: 74.4 · Phase 10: 83.5 · Phase 10.4: 88.7 · Phase 10.5 run 16: 41 findings, 100% coverage, US$0.0386, index **93.4** |
+| Optimus Prime | Juice Shop | Phase 5: index 45.7 · Phase 6.2: 67.2 · Phase 8: 74.4 · Phase 10: 83.5 · Phase 10.4: 88.7 · Phase 10.5 run 16: 41 findings, 100% coverage, US$0.0386, index 93.4 · S1 confirmation run 17 (2026-12-17): 36 findings (7 critical, 15 high, 11 medium, 3 low), 100% coverage, 100% evidence, US$0.0218 in 2.308 min, index **94.2** |
 | Decepticon (reference fork) | Juice Shop | No data: run pending |
 
 Methodology and index in [`docs/fase-4-benchmark.md`](docs/fase-4-benchmark.md) (Spanish).
@@ -190,7 +190,7 @@ Methodology and index in [`docs/fase-4-benchmark.md`](docs/fase-4-benchmark.md) 
 | W3 | Product visual polish (Claude Code) | ✅ Done (322 tests OK) |
 | L1.2 | One-command launcher: `optimus-abrir` on the VPS and PowerShell tunnels on the PC; runtime files and the script mode no longer block updates | ✅ Done (333 tests OK) |
 | 12 | Internal network/AD: contract-bounded inventory, SMB/LDAP/Kerberos/delegation/GPO detectors, BloodHound/LDAP/nmap, AD graph and paths to DA | ✅ Done (342 tests OK; AD lab run pending) |
-| S1 | Stability: synthetic E2E `optimus diagnostic` plus audit fixes (secrets, budget, manifest, packaging) | ✅ Done (349 tests OK) |
+| S1 | Stability: synthetic E2E `optimus diagnostic` plus audit fixes (secrets, budget, manifest, packaging) | ✅ Done (349 tests OK; real VPS: diagnostic 10/10 and run 17 index 94.2) |
 
 Detail in [`docs/roadmap.md`](docs/roadmap.md) (currently in Spanish).
 

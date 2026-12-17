@@ -72,10 +72,24 @@ Devuelve código 0 solo si las 10 comprobaciones pasan:
   `/encargo/1` ~12-17 ms, `/hallazgos` ~6-9 ms, `/api/estado`
   ~9 ms, resto de rutas 2-7 ms. Sin regresión frente a W2.1/W3.
 
+## Confirmación medida en el VPS real (2026-12-17)
+
+- `optimus diagnostico --db estado.db --evidencia evidencia.jsonl`:
+  **10/10 en verde** en el VPS real del operador, incluida la
+  verificación en solo lectura de su base de 16 encargos y de su
+  cadena de evidencia, ambas íntegras.
+- Corrida de confirmación 17 contra Juice Shop (concurrencia 2,
+  3 iteraciones, tope US$0.50): índice **94.2**, 36 hallazgos
+  (7 críticos, 15 altos, 11 medios y 3 bajos), cobertura de clases
+  100 %, evidencia 36/36 (100 %), costo US$0.0218 y duración
+  2.308 minutos. Supera el 93.4 de la corrida 16 y la línea base
+  ARTEX de 91.2.
+
 ## Límites honestos
 
-- No ejecuta corrida real ni sandbox: eso queda en el VPS con la
-  clave y el laboratorio del operador.
+- El diagnóstico en sí no ejecuta corrida real ni sandbox; la
+  corrida 17 de arriba la midió el operador en su VPS con su clave
+  y su laboratorio.
 - No prueba un AD real ni hardware WiFi: fixtures sintéticos.
 - El lanzador `optimus-abrir` se valida por su suite (L1.2) y por la
   instalación limpia simulada; su actualización/reinicio real se
@@ -92,9 +106,10 @@ python3 -m optimus diagnostico --db estado.db --evidencia evidencia.jsonl
 1. `optimus-abrir` actualiza sin bloquear y el panel abre en
    `http://localhost:8790` con token nuevo (sin fotografiarlo).
 2. El diagnóstico da 10/10 en verde, incluida tu DB y tu evidencia
-   reales en solo lectura.
+   reales en solo lectura. ✅ Medido el 2026-12-17.
 3. En el panel: tema quieto al navegar, Resumen/Hallazgos/Activos
    rápidos, sección Red interna/AD visible.
 4. Corrida real Juice Shop (concurrencia 2) y benchmark: el índice
-   se compara contra el 93.4 de la corrida 16.
+   se compara contra el 93.4 de la corrida 16. ✅ Corrida 17 medida
+   el 2026-12-17: índice 94.2.
 5. Al quedar estable: rotar la clave DeepSeek, como se acordó.

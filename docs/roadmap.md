@@ -268,7 +268,12 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   NaN/infinito que anulaba el tope duro, manifiesto del benchmark
   dependiente del cwd (ahora también dentro del paquete) y versión
   de `pyproject.toml` desincronizada (ahora dinámica).
-- 349 pruebas automatizadas en verde. La corrida real Juice Shop y
-  el laboratorio AD real siguen siendo del operador en su VPS.
+- 349 pruebas automatizadas en verde. Confirmación medida por el
+  operador el 2026-12-17 en su VPS real: `optimus diagnostico`
+  **10/10** con su base y evidencia reales en solo lectura, y
+  corrida 17 contra Juice Shop con índice **94.2** (36 hallazgos:
+  7 críticos, 15 altos, 11 medios y 3 bajos; cobertura 100 %,
+  evidencia 100 %; US$0.0218 en 2.308 minutos), por encima del
+  93.4 de la corrida 16. El laboratorio AD real sigue pendiente.
   Detalle y checklist en
   [`fase-s1-estabilidad.md`](fase-s1-estabilidad.md).
