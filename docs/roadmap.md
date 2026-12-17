@@ -476,3 +476,8 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   DAC_OVERRIDE, no leía los secretos 0400 de `operador`. Ahora
   ejecuta siempre con `--user operador`. Versión 0.18.4, 433
   pruebas.
+- **AD-Lab.15** ✅: el entrypoint pedía `--bounding-set=-all` a
+  setpriv, que exige SETPCAP (retirado por cap_drop ALL): EPERM y
+  sandbox exit 127 en el VPS. Fuera el bounding-set; al bajar a
+  operador las efectivas quedan en 0 y no-new-privileges impide
+  recuperarlas. Versión 0.18.5, 434 pruebas.

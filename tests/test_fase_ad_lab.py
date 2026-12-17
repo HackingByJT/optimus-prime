@@ -301,7 +301,7 @@ class TestADLab(unittest.TestCase):
             validar_argv(argv)
 
     def test_version_y_readme_w5_ad_lab(self):
-        self.assertEqual(__version__, "0.18.4")
+        self.assertEqual(__version__, "0.18.5")
         self.assertIn("Fase AD-Lab", leer("README.md"))
         self.assertIn("AD-Lab", leer("README.en.md"))
         self.assertIn("ocho", leer("README.md").lower())
@@ -634,7 +634,7 @@ class TestADLab11SecretoSandbox(unittest.TestCase):
         self.assertNotIn('chown "$UID_USUARIO:$GID_USUARIO" "$DESTINO"', entry)
         self.assertIn("setpriv --reuid=", entry)
         self.assertIn("--clear-groups", entry)
-        self.assertIn("--bounding-set=-all", entry)
+        self.assertNotIn("--bounding-set=-all", entry)
         dockerfile = leer("sandbox/Dockerfile.kali")
         self.assertIn("useradd --uid 1000", dockerfile)
         self.assertIn("util-linux", dockerfile)
@@ -664,6 +664,20 @@ class TestADLab14EjecutorComoOperador(unittest.TestCase):
         self.assertEqual(vistos[0][:5], [
             "docker", "exec", "--user", "operador", "optimus-sandbox"])
         self.assertIn("user: \"0:0\"", leer("lab/ad/docker-compose.ad-lab.yml"))
+
+
+class TestADLab15SinBoundingSet(unittest.TestCase):
+    def test_entrypoint_no_exige_setpcap(self):
+        # --bounding-set exige SETPCAP, retirado por cap_drop ALL:
+        # en el VPS setpriv daba EPERM y el sandbox salía 127.
+        entry = leer("sandbox/entrypoint.sh")
+        comandos = [l for l in entry.splitlines()
+                    if not l.lstrip().startswith("#")]
+        self.assertFalse(any("--bounding-set" in l for l in comandos))
+        self.assertIn("--inh-caps=-all", entry)
+        self.assertIn("--ambient-caps=-all", entry)
+        compose = leer("lab/ad/docker-compose.ad-lab.yml")
+        self.assertNotIn("- SETPCAP", compose)
 
 
 class TestADLab12TmpfsSinChmod(unittest.TestCase):

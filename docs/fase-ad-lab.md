@@ -314,3 +314,17 @@ herramientas corrían como root con SETUID/SETGID y, sin
 secretos 0400 de `operador` (simulado: `Permission denied`). Ahora el
 ejecutor pasa siempre `--user operador`; el egress sigue aplicándose
 con `docker exec -u root` aparte.
+
+## AD-Lab.15 — sin bounding-set en setpriv
+
+En el VPS el sandbox salió con código 127: `setpriv: apply bounding
+set: Operation not permitted`. Aplicar `--bounding-set` exige
+`SETPCAP`, retirado por `cap_drop: ALL` (el `cap_add` solo trae
+`SETUID`/`SETGID`). Se retira `--bounding-set=-all` de las dos
+llamadas a setpriv del entrypoint; no hace falta para la seguridad:
+al bajar a `operador` las capabilities efectivas quedan en 0,
+`--inh-caps=-all`/`--ambient-caps=-all` siguen, y
+`no-new-privileges` impide recuperarlas vía binarios setuid o file
+capabilities. Simulado sin SETPCAP/DAC_OVERRIDE/FOWNER/CHOWN y con
+no-new-privileges: el fallo viejo se reproduce (exit 127) y el
+entrypoint nuevo crea los secretos 0400 de operador con CapEff 0.

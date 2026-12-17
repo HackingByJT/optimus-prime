@@ -1,6 +1,6 @@
 #!/bin/sh
 # Optimus Prime — entrypoint del sandbox.
-# AD-Lab.13: los secretos llegan a /run/secrets como 600 de root
+# AD-Lab.13/15: los secretos llegan a /run/secrets como 600 de root
 # (Compose fuera de Swarm ignora uid/gid/mode) y el tmpfs destino
 # nace 0700 de operador. Con cap_drop ALL root no tiene
 # DAC_OVERRIDE: no puede ni entrar al tmpfs de operador, así que
@@ -25,14 +25,18 @@ if [ "$(id -u)" = "0" ] && id "$USUARIO" >/dev/null 2>&1; then
             # vía temporal del propio operador y mv en el mismo dir.
             cat "$ORIGEN/$nombre" | setpriv \
                 --reuid="$UID_USUARIO" --regid="$GID_USUARIO" --clear-groups \
-                --inh-caps=-all --ambient-caps=-all --bounding-set=-all \
+                --inh-caps=-all --ambient-caps=-all \
                 /bin/sh -c 'umask 077; cat > "$1.tmp" && chmod 0400 "$1.tmp" && mv -f "$1.tmp" "$1"' \
                 sh "$DESTINO/$nombre"
         fi
     done
     # Baja a operador sin capabilities heredadas ni ambientales.
+    # AD-Lab.15: sin --bounding-set: aplicarlo exige SETPCAP, que
+    # cap_drop ALL retira (EPERM, sandbox exit 127 en el VPS). No
+    # hace falta: al bajar a operador las efectivas quedan en 0 y
+    # no-new-privileges impide recuperarlas vía setuid/file caps.
     exec setpriv --reuid="$UID_USUARIO" --regid="$GID_USUARIO" --clear-groups \
-        --inh-caps=-all --ambient-caps=-all --bounding-set=-all "$@"
+        --inh-caps=-all --ambient-caps=-all "$@"
 fi
 
 exec "$@"
