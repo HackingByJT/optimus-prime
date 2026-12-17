@@ -47,13 +47,24 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
 - Corrida completa plan → modelo → puerta → sandbox → hallazgos → informe + JSON propio para el benchmark; simulación segura por defecto, real solo con `--ejecutar`, tope duro que corta y deja la corrida parcial registrada.
 - 108 pruebas automatizadas en verde. Detalle en [`fase-5-mcp-y-ejecucion.md`](fase-5-mcp-y-ejecucion.md).
 
-## Fase 6 — Especialistas OWASP, arsenal ampliado e iteraciones ✅ (actual)
+## Fase 6 — Especialistas OWASP, arsenal ampliado e iteraciones ✅
 
 - Primera corrida real medida: índice 45.7 (7 hallazgos, US$0.0068) frente al 91.2 de ARTEX; la brecha era lista blanca corta, 6 acciones/tarea y una sola pasada.
 - Seis especialistas por clase OWASP (inyección, XSS, autenticación/JWT, control de acceso/IDOR, exposición, SSRF/subida) con prompt propio y acciones base deterministas; recon ampliado.
 - Arsenal con lista blanca estricta por binario: whatweb, nikto, sqlmap acotado (sin volcado ni shell), gobuster con wordlist pequeña propia, scripts NSE de lista cerrada segura y curl con métodos/cabeceras/cuerpo acotados. Objetivo extraído del argv y puerta antes de ejecutar; sin exfiltración ni DoS.
 - Iteraciones múltiples por tarea (`--iteraciones`, defecto 3) con contexto acumulado entre fases, deduplicación global y topes duros de gasto y de acciones totales (`--max-acciones`, defecto 120).
 - 125 pruebas automatizadas en verde. Detalle en [`fase-6-especialistas.md`](fase-6-especialistas.md).
+
+## Fase 6.1 — Distribuidor, plantillas, API, WiFi y forma de ataque ✅ (actual)
+
+- Distribuidor de agentes por función/clase y sub-agentes por técnica: cola, concurrencia acotada (`--concurrencia`), deduplicación global, contexto compartido acotado y parada global; cada acción pasa por la puerta.
+- 12 plantillas propias (CORS, JWT alg-none/confusión, IDOR, mass assignment, open redirect, SSRF al contrato, subida, rutas sensibles, GraphQL, cabeceras, métodos API) que generan argv curl validados.
+- Especialistas API REST/GraphQL con descubrimiento OpenAPI en alcance, BOLA, mass assignment y ritmo del contrato; encadenado de hallazgos dentro del contrato.
+- Arsenal potente validado: hydra solo laboratorio con listas pequeñas, ffuf con `-rate` del contrato, testssl.sh de lectura, gobuster vhost. Navegador headless queda como gancho (Chromium no cabe sin disparar la imagen).
+- WiFi autorizado: objetivos SSID/BSSID en contrato, inventario/cifrado/WPS/rogue/clientes y clave débil contra captura propia; sin deauth (prohibido siempre); captura en agente local con modo monitor porque el VPS no tiene adaptador.
+- Informe y JSON con «Cómo se ataca» reproducible y «Cómo se corrige» por hallazgo.
+- Aplicaciones: web y API ahora; móvil APK/IPA y escritorio/AD fases futuras con requisitos documentados.
+- 146 pruebas automatizadas en verde. Detalle en [`fase-6-1-arsenal-y-distribuidor.md`](fase-6-1-arsenal-y-distribuidor.md).
 
 ## Fase 7 — Interfaz web en localhost
 
