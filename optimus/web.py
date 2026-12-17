@@ -377,6 +377,39 @@ _TEXTOS = {
         "tabla_por_pagina": "Por página",
         "tabla_resultados": "resultados",
         "ordenar_por": "Ordenar por",
+        "postura_riesgo": "Postura de riesgo",
+        "ir_contenido": "Saltar al contenido",
+        "informe_hallazgos": "Informe por hallazgo",
+        "riesgo_critico": "Crítico", "riesgo_alto": "Alto",
+        "riesgo_moderado": "Moderado", "riesgo_bajo": "Bajo",
+        "riesgo_sin": "Sin hallazgos",
+        "riesgo_desc_critico": "Hay hallazgos críticos confirmados. Corrígelos antes que cualquier otra cosa.",
+        "riesgo_desc_alto": "No hay críticos, pero sí hallazgos altos que exponen el entorno.",
+        "riesgo_desc_moderado": "Los hallazgos confirmados son de severidad media o menor.",
+        "riesgo_desc_bajo": "Solo hay hallazgos de severidad baja o informativa.",
+        "riesgo_desc_sin": "Todavía no hay hallazgos confirmados para esta empresa.",
+        "proximos_pasos": "Próximos pasos",
+        "paso_aprobaciones": "Revisar {n} aprobaciones pendientes",
+        "paso_criticos": "Corregir {n} hallazgos críticos (P1)",
+        "paso_altos": "Planificar la corrección de {n} hallazgos altos",
+        "paso_tope": "Fijar tope de gasto en {n} encargos sin tope",
+        "paso_evidencia": "Revisar la cadena de evidencia: no verifica",
+        "paso_nuevo": "Crear el primer encargo con un contrato firmado",
+        "paso_listo": "Sin acciones pendientes: todo al día.",
+        "cobertura_tareas": "Cobertura",
+        "cobertura_desc": "tareas completadas",
+        "distribucion_sev": "Distribución por severidad",
+        "abrir_busqueda": "Buscar (Ctrl K)",
+        "acceso_titular": "Consola de operación autorizada",
+        "acceso_bajada": "Ingresa el token de arranque para operar el panel en este equipo.",
+        "acceso_entrando": "Verificando…",
+        "acceso_error_ayuda": "Copia el token completo desde la consola. Cada arranque genera uno nuevo.",
+        "acceso_local": "Solo 127.0.0.1", "acceso_cookie": "Sesión HttpOnly",
+        "acceso_evidencia": "Evidencia encadenada",
+        "mostrar_token": "Mostrar token", "ocultar_token": "Ocultar token",
+        "descripcion_impacto": "Descripción e impacto",
+        "evidencia_h": "Evidencia", "deteccion": "Detección sugerida",
+        "plazo": "Plazo",
     },
     "en": {
         "titulo": "Optimus Prime — local panel",
@@ -670,6 +703,39 @@ _TEXTOS = {
         "tabla_por_pagina": "Per page",
         "tabla_resultados": "results",
         "ordenar_por": "Sort by",
+        "postura_riesgo": "Risk posture",
+        "ir_contenido": "Skip to content",
+        "informe_hallazgos": "Per-finding report",
+        "riesgo_critico": "Critical", "riesgo_alto": "High",
+        "riesgo_moderado": "Moderate", "riesgo_bajo": "Low",
+        "riesgo_sin": "No findings",
+        "riesgo_desc_critico": "There are confirmed critical findings. Fix them before anything else.",
+        "riesgo_desc_alto": "No criticals, but high findings expose the environment.",
+        "riesgo_desc_moderado": "Confirmed findings are medium severity or lower.",
+        "riesgo_desc_bajo": "Only low or informational findings remain.",
+        "riesgo_desc_sin": "No confirmed findings for this company yet.",
+        "proximos_pasos": "Next steps",
+        "paso_aprobaciones": "Review {n} pending approvals",
+        "paso_criticos": "Fix {n} critical findings (P1)",
+        "paso_altos": "Plan remediation for {n} high findings",
+        "paso_tope": "Set a spend cap on {n} engagements without one",
+        "paso_evidencia": "Check the evidence chain: it does not verify",
+        "paso_nuevo": "Create the first engagement with a signed contract",
+        "paso_listo": "Nothing pending: all caught up.",
+        "cobertura_tareas": "Coverage",
+        "cobertura_desc": "tasks completed",
+        "distribucion_sev": "Severity distribution",
+        "abrir_busqueda": "Search (Ctrl K)",
+        "acceso_titular": "Authorized operations console",
+        "acceso_bajada": "Enter the startup token to operate the panel on this machine.",
+        "acceso_entrando": "Verifying…",
+        "acceso_error_ayuda": "Copy the full token from the console. Every start generates a new one.",
+        "acceso_local": "127.0.0.1 only", "acceso_cookie": "HttpOnly session",
+        "acceso_evidencia": "Chained evidence",
+        "mostrar_token": "Show token", "ocultar_token": "Hide token",
+        "descripcion_impacto": "Description and impact",
+        "evidencia_h": "Evidence", "deteccion": "Suggested detection",
+        "plazo": "Timeframe",
     },
 }
 
@@ -708,6 +774,15 @@ _ICONOS = {
     "panel": '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/>',
     "sol": '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
     "luna": '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+    "empresa": '<path d="M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16M15 9h4a1 1 0 0 1 1 1v11M3 21h18"/><path d="M8 8h3M8 12h3M8 16h3"/>',
+    "alerta": '<path d="M12 3.5 2.6 19.5a1 1 0 0 0 .9 1.5h17a1 1 0 0 0 .9-1.5L12 3.5z"/><path d="M12 10v4.5M12 17.5h.01"/>',
+    "info": '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+    "check": '<circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/>',
+    "flecha": '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    "candado": '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+    "ojo": '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    "cadena": '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+    "selector": '<path d="m7 15 5 5 5-5M7 9l5-5 5 5"/>',
 }
 
 _NAV_SECCIONES = (
@@ -1422,6 +1497,271 @@ footer{padding:1.5rem 2rem 2rem;color:var(--tenue)}
 .pestanas{display:flex}
 .vacio{padding:1.6rem .8rem}}
 @media(prefers-reduced-motion:reduce){.encargo-card:hover,.kpi:hover{transform:none}}
+/* ==== W6: sistema de diseño S+ (tokens, superficies, componentes) ==== */
+:root{--t-xs:.75rem;--t-sm:.8125rem;--t-base:.875rem;--t-md:1rem;--t-lg:1.125rem;--t-xl:1.625rem;
+--e1:.25rem;--e2:.5rem;--e3:.75rem;--e4:1rem;--e5:1.25rem;--e6:1.5rem;--e8:2rem;
+--r-s:6px;--r-m:10px;--r-l:14px;--radio:14px;--dur:.18s;--curva:cubic-bezier(.2,.7,.3,1);
+--marca:#d42a3a;--energia:#2563eb;--foco:#2563eb;
+--fondo:#f5f6f8;--lienzo:#f5f6f8;--panel:#ffffff;--panel2:#f1f3f6;--panel3:#e8ebf0;--lateral:#fbfbfc;
+--borde:#e2e5ea;--borde2:#e2e5ea;--borde3:#cbd1da;--texto:#0c111b;--suave:#556070;--tenue:#68717f;
+--primario:#111827;--primario-texto:#ffffff;--anillo:#94a3b8;
+--sombra:0 1px 2px rgba(16,24,40,.05);--sombra2:0 1px 2px rgba(16,24,40,.04),0 3px 10px -2px rgba(16,24,40,.06);
+--sombra3:0 16px 40px -10px rgba(16,24,40,.22),0 2px 6px rgba(16,24,40,.06);--brillo:inset 0 1px 0 rgba(255,255,255,.7);
+--cristal:rgba(245,246,248,.84);--grafo-fondo:#fbfcfd}
+html.oscuro{--marca:#f0505c;--energia:#5b8cff;--foco:#7aa2ff;--brillo:inset 0 1px 0 rgba(255,255,255,.04);
+--sombra3:0 20px 48px -12px rgba(0,0,0,.75),0 2px 8px rgba(0,0,0,.4)}
+html[data-tema="oscuro"]{--fondo:#08090c;--lienzo:#08090c;--panel:#0f1218;--panel2:#151922;--panel3:#1d222d;--lateral:#0b0d12;
+--borde:rgba(255,255,255,.075);--borde2:rgba(255,255,255,.1);--borde3:rgba(255,255,255,.18);
+--texto:#eceff4;--suave:#9aa3b2;--tenue:#808a9a;--primario:#eceff4;--primario-texto:#0c0f14;--anillo:#5b6474;
+--sombra:0 1px 2px rgba(0,0,0,.5);--sombra2:0 1px 2px rgba(0,0,0,.45),0 6px 18px -6px rgba(0,0,0,.55);
+--cristal:rgba(8,9,12,.8);--grafo-fondo:#0b0d12;--grafo-punto:rgba(154,163,178,.13)}
+html[data-tema="medianoche"]{--marca:#fb7185;--energia:#818cf8;--foco:#a5b4fc}
+html[data-tema="esmeralda"]{--marca:#fb7185;--energia:#34d399;--foco:#6ee7b7}
+html[data-tema="contraste"]{--marca:#ff5555;--energia:#66ccff;--foco:#ffff00;--brillo:none}
+body{font-size:var(--t-base);letter-spacing:-.003em}
+:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
+.saltar-contenido{position:absolute;left:.75rem;top:-3rem;z-index:100;background:var(--primario);color:var(--primario-texto);
+padding:.5rem .9rem;border-radius:var(--r-s);font-weight:600;text-decoration:none;transition:top var(--dur) var(--curva)}
+.saltar-contenido:focus{top:.75rem}
+/* ---- barra lateral ---- */
+.lateral{background:var(--lateral);padding:.9rem .75rem .75rem;gap:.9rem}
+.marca{padding:.15rem .35rem;gap:.7rem}
+.marca img{width:34px;height:34px;border-radius:9px;padding:4px;
+background:linear-gradient(145deg,color-mix(in srgb,var(--marca) 92%,#fff),color-mix(in srgb,var(--marca) 70%,#000));
+box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 2px 8px -2px color-mix(in srgb,var(--marca) 55%,transparent)}
+.marca h1{font-size:.8rem;font-weight:700;letter-spacing:.14em}
+.marca p{font-size:var(--t-xs);color:var(--suave)}
+.empresa-activa{margin:0;padding:.6rem .65rem .65rem;border:1px solid var(--borde);border-radius:var(--r-m);
+background:var(--panel);box-shadow:var(--sombra),var(--brillo);display:flex;flex-direction:column;gap:.35rem}
+.empresa-activa>strong{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.empresa-rotulo,.rotulo{font-size:.6875rem;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--suave)}
+.empresa-activa .selector-empresa{position:relative;display:flex;width:100%}
+.empresa-activa .selector-empresa select{max-width:none;width:100%;height:2.25rem;margin:0;padding:0 1.9rem 0 2.1rem;
+appearance:none;-webkit-appearance:none;font-weight:600;font-size:var(--t-sm);background:var(--panel2);box-shadow:none;cursor:pointer;
+text-overflow:ellipsis}
+.empresa-icono,.empresa-flecha{position:absolute;top:50%;transform:translateY(-50%);display:inline-flex;pointer-events:none;color:var(--suave)}
+.empresa-icono{left:.6rem}.empresa-flecha{right:.55rem}
+.empresa-icono svg,.empresa-flecha svg{width:15px;height:15px}
+nav.menu{gap:1px}
+nav.menu .seccion{font-size:.6875rem;font-weight:600;letter-spacing:.07em;text-transform:uppercase;padding:.9rem .6rem .35rem}
+nav.menu a{height:2.25rem;padding:0 .6rem;border-radius:8px;color:var(--suave);font-weight:500;transition:background var(--dur),color var(--dur)}
+nav.menu a:hover{color:var(--texto);background:var(--panel2)}
+nav.menu a.activo{color:var(--texto);background:var(--panel2);font-weight:600}
+nav.menu a.activo::before{content:"";position:absolute;left:-.75rem;top:.45rem;bottom:.45rem;width:3px;border-radius:0 3px 3px 0;background:var(--energia)}
+nav.menu a.activo svg{color:var(--energia)}
+nav.menu .conteo{min-width:1.5rem;height:1.25rem;padding:0 .4rem;display:inline-grid;place-items:center;border-radius:999px;
+background:var(--panel2);border:1px solid var(--borde);color:var(--suave);font-size:.6875rem}
+nav.menu a.activo .conteo{background:var(--panel)}
+.lateral .pie{border-top:1px solid var(--borde);padding:.75rem .25rem 0;display:flex;flex-direction:column;gap:.55rem}
+.lateral .pie .sello{margin:0;padding:.4rem .6rem;gap:.45rem}
+.lateral .pie .sello::before{display:none}
+.lateral .pie .sello svg{width:13px;height:13px;flex:none}
+.pie-meta{display:flex;align-items:center;gap:.45rem;padding:0 .35rem;font-size:var(--t-xs);color:var(--suave);font-variant-numeric:tabular-nums}
+.pie-meta span:last-child{font-family:var(--mono);font-size:.6875rem;margin-left:auto}
+html.mini .empresa-activa{display:none}
+html.mini nav.menu a.activo::before{left:-.4rem}
+/* ---- barra superior ---- */
+.barra-superior{height:3.5rem;gap:.6rem;padding:0 1.25rem 0 1rem;background:var(--cristal);border-bottom:1px solid var(--borde)}
+.barra-acciones{display:flex;align-items:center;gap:.5rem;margin-left:auto;min-width:0}
+.barra-acciones .buscador{margin-left:0;width:clamp(12rem,24vw,20rem);flex:none}
+.buscador input{height:2.25rem;border-radius:9px;background:var(--panel);font-size:var(--t-sm);padding-right:3.6rem}
+.buscador kbd{position:absolute;right:.5rem;top:50%;transform:translateY(-50%);pointer-events:none;background:var(--panel2);font-size:.6875rem}
+.boton-paleta,.empresa-chip{display:none}
+.estado-pill{height:2.25rem;border-radius:9px}
+.idiomas{height:2.25rem;align-items:center;border-radius:9px}
+.idiomas a{padding:.3rem .55rem}
+.selector-tema select{height:2.25rem;margin:0;font-size:var(--t-sm);border-radius:9px}
+.icono-btn{width:2.25rem;height:2.25rem;border-radius:9px;border:1px solid var(--borde);background:var(--panel);box-shadow:var(--sombra)}
+.boton-lateral{border-color:transparent;background:transparent;box-shadow:none}
+.titulo-pagina h2{font-size:var(--t-base);font-weight:600}
+/* ---- página ---- */
+main{padding:2rem 2.25rem 3rem;animation:entrada-pagina .2s var(--curva) both}
+@keyframes entrada-pagina{from{opacity:.4;transform:translateY(4px)}}
+.cab-pagina{margin-bottom:1.75rem}
+.cab-pagina h1{font-size:var(--t-xl);font-weight:680;letter-spacing:-.03em}
+.cab-pagina p{font-size:.9375rem}
+.tarjeta{border-radius:var(--radio);padding:1.35rem 1.5rem;box-shadow:var(--sombra2),var(--brillo)}
+.tarjeta h3,.tarjeta .cab h3{font-size:.9375rem;font-weight:620;letter-spacing:-.01em}
+.tarjeta .cab{margin-bottom:1.1rem}
+.tarjeta .cab>a,.tarjeta .cab .derecha{font-size:var(--t-sm);color:var(--suave);text-decoration:none;font-weight:500}
+.tarjeta .cab>a:hover{color:var(--texto)}
+.rejilla{gap:1.25rem;margin-bottom:1.25rem}
+.kpis{gap:1.25rem;margin-bottom:1.25rem}
+.kpi{background:var(--panel);border-radius:var(--radio);padding:1.15rem 1.25rem 1rem;box-shadow:var(--sombra2),var(--brillo);transition:border-color var(--dur),box-shadow var(--dur)}
+.kpi:hover{border-color:var(--borde3)}
+.kpi .etiqueta{font-size:var(--t-sm);font-weight:500;color:var(--suave)}
+.kpi .numero{font-size:1.75rem;font-weight:650;margin:.4rem 0 .5rem}
+.kpi-icono{border-radius:8px;background:color-mix(in srgb,var(--acento,var(--suave)) 10%,var(--panel));border-color:color-mix(in srgb,var(--acento,var(--suave)) 25%,var(--borde))}
+.sparkline{height:32px}
+/* ---- postura de riesgo (Resumen) ---- */
+.postura{--nivel:var(--verde);display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);margin:0 0 1.25rem;
+background:var(--panel);border:1px solid var(--borde);border-radius:var(--radio);box-shadow:var(--sombra2),var(--brillo);overflow:hidden;position:relative}
+.postura::before{content:"";position:absolute;inset:0 0 auto 0;height:3px;background:var(--nivel)}
+.postura.nivel-critico{--nivel:var(--critica)}.postura.nivel-alto{--nivel:var(--alta)}
+.postura.nivel-moderado{--nivel:var(--media)}.postura.nivel-bajo{--nivel:var(--baja)}.postura.nivel-sin{--nivel:var(--tenue)}
+.postura-principal{padding:1.5rem 1.6rem;display:flex;flex-direction:column;gap:1.1rem;min-width:0}
+.postura-cab{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap}
+.nivel-insignia{display:inline-flex;align-items:center;gap:.45rem;height:2rem;padding:0 .8rem 0 .6rem;border-radius:999px;font-weight:650;font-size:var(--t-base);
+color:color-mix(in srgb,var(--nivel) 82%,var(--texto));background:color-mix(in srgb,var(--nivel) 11%,var(--panel));
+border:1px solid color-mix(in srgb,var(--nivel) 35%,transparent)}
+.nivel-insignia svg{width:16px;height:16px}
+.postura-desc{margin:0;font-size:1.0625rem;font-weight:500;line-height:1.45;letter-spacing:-.01em;max-width:60ch}
+.postura-sev .rotulo{display:flex;align-items:baseline;gap:.5rem;margin-bottom:.55rem}
+.postura-sev .rotulo b{font-size:var(--t-sm);color:var(--texto);letter-spacing:0;font-variant-numeric:tabular-nums}
+.segmentos{display:flex;gap:2px;height:10px;border-radius:999px;overflow:hidden;background:var(--panel3)}
+.segmentos i{display:block;min-width:4px;background:var(--c);transition:filter var(--dur)}
+.segmentos i:hover{filter:brightness(1.15)}
+.segmentos-leyenda{list-style:none;margin:.7rem 0 0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.5rem}
+.segmentos-leyenda li{display:grid;grid-template-columns:auto 1fr;grid-template-areas:"p n" "p c";column-gap:.45rem;font-size:var(--t-xs);color:var(--suave);min-width:0}
+.segmentos-leyenda li i{grid-area:p;width:8px;height:8px;border-radius:2px;background:var(--c);margin-top:.3rem}
+.segmentos-leyenda li span{grid-area:n;text-transform:capitalize;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.segmentos-leyenda li b{grid-area:c;color:var(--texto);font-size:var(--t-base);font-weight:650;font-variant-numeric:tabular-nums}
+.segmentos-leyenda li em{display:none}
+.postura-dato{display:grid;grid-template-columns:auto auto 1fr;align-items:baseline;column-gap:.6rem;row-gap:.35rem}
+.postura-dato .rotulo{grid-column:1/-1}
+.postura-dato strong{font-size:1.25rem;font-weight:650;font-variant-numeric:tabular-nums}
+.postura-dato .barra{grid-column:1/-1;margin:0}
+.postura-pasos{padding:1.5rem 1.4rem;border-left:1px solid var(--borde);background:color-mix(in srgb,var(--panel2) 50%,var(--panel));display:flex;flex-direction:column;gap:.7rem;min-width:0}
+.postura-pasos ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.4rem}
+.paso{display:flex;align-items:center;gap:.7rem;min-height:2.75rem;padding:.45rem .65rem;border-radius:var(--r-m);text-decoration:none;
+color:var(--texto);font-weight:500;font-size:var(--t-sm);border:1px solid var(--borde);background:var(--panel);
+transition:border-color var(--dur),background var(--dur),transform var(--dur) var(--curva)}
+.paso:hover{border-color:var(--borde3);transform:translateX(2px)}
+.paso>span:nth-child(2){flex:1;min-width:0}
+.paso>svg{width:15px;height:15px;color:var(--suave);flex:none;transition:transform var(--dur) var(--curva)}
+.paso:hover>svg{transform:translateX(2px);color:var(--texto)}
+.paso-icono{width:1.9rem;height:1.9rem;flex:none;display:grid;place-items:center;border-radius:8px;color:var(--c);
+background:color-mix(in srgb,var(--c) 11%,var(--panel));border:1px solid color-mix(in srgb,var(--c) 28%,transparent)}
+.paso-icono svg{width:15px;height:15px}
+.paso-listo{display:flex;align-items:center;gap:.6rem;color:var(--suave);font-size:var(--t-sm);padding:.6rem .2rem}
+.paso-listo svg{width:18px;height:18px;color:var(--verde)}
+.postura .paso,.segmentos-leyenda li{color:var(--texto);background:var(--panel);border-color:var(--borde)}
+.segmentos-leyenda li{background:none;border:0;color:var(--suave)}
+/* ---- tablas ---- */
+.tabla-envoltura{border-radius:var(--r-m);background:var(--panel)}
+th{font-size:.6875rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--suave);background:color-mix(in srgb,var(--panel2) 70%,var(--panel));padding:.6rem .875rem}
+td{padding:.7rem .875rem;font-variant-numeric:tabular-nums}
+tbody tr,table tr{transition:background var(--dur)}
+.insignia{font-size:var(--t-xs);font-weight:600;letter-spacing:.01em}
+.insignia[class*="sev-"]{text-transform:capitalize}
+/* ---- avisos y estados ---- */
+.aviso,.error,.ok{align-items:flex-start;gap:.65rem;font-size:var(--t-sm);border-radius:var(--r-m)}
+.aviso>svg,.error>svg,.ok>svg{width:16px;height:16px;flex:none;margin-top:.12rem}
+.vacio{border-radius:var(--r-l);padding:2.5rem 1.25rem}
+.vacio svg{border-radius:12px;color:var(--energia)}
+/* ---- botones y formularios ---- */
+button,.boton{height:2.25rem;border-radius:9px;font-weight:550;letter-spacing:-.005em}
+button:not(.secundario):not(.icono-btn):not(.peligro):not(.exito):hover,.boton:not(.secundario):hover{opacity:.88}
+button:focus-visible,.boton:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
+button.peligro{background:#c81e1e;color:#fff}
+button.exito{background:#047857;color:#fff}
+html[data-tema="contraste"] button.peligro,html[data-tema="contraste"] button.exito{background:var(--panel);color:var(--texto);border:2px solid var(--texto)}
+button.peligro:hover{filter:brightness(1.08);opacity:1}
+.cargando{position:relative;pointer-events:none;opacity:.8}
+.cargando::before{content:"";width:13px;height:13px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:girar .7s linear infinite;flex:none}
+@keyframes girar{to{transform:rotate(360deg)}}
+input,select,textarea{border-radius:9px}
+input:focus,select:focus,textarea:focus{border-color:var(--foco);box-shadow:0 0 0 3px color-mix(in srgb,var(--foco) 22%,transparent)}
+input[aria-invalid="true"]{border-color:var(--rojo)}
+/* ---- pestañas, detalles e informe de hallazgo ---- */
+.pestanas{border-radius:11px}
+.pestanas button{font-weight:550}
+details{border-radius:var(--r-m);padding:.75rem 1rem;transition:border-color var(--dur),box-shadow var(--dur)}
+details[open]{box-shadow:var(--sombra2);border-color:var(--borde3)}
+details.informe-h>summary{gap:.6rem}
+.informe-titulo{font-weight:600}
+.informe-cuerpo{margin-top:.9rem;padding-top:1rem;border-top:1px solid var(--borde);display:flex;flex-direction:column;gap:1rem;animation:aparecer .22s var(--curva)}
+.informe-cuerpo h4{margin:0 0 .5rem;font-size:.6875rem;font-weight:650;letter-spacing:.07em;text-transform:uppercase;color:var(--suave)}
+.informe-cuerpo h5{margin:.8rem 0 .35rem;font-size:var(--t-xs);font-weight:600;color:var(--suave)}
+.informe-cuerpo p{margin:.25rem 0}.informe-cuerpo ol,.informe-cuerpo ul{margin:.2rem 0;padding-left:1.2rem}
+.informe-cuerpo li{margin:.2rem 0}
+.informe-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.75rem 1.25rem;margin:0;padding:.85rem 1rem;
+background:var(--panel2);border:1px solid var(--borde);border-radius:var(--r-m)}
+.informe-meta dt{font-size:.6875rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--suave)}
+.informe-meta dd{margin:.15rem 0 0;font-size:var(--t-sm);overflow-wrap:anywhere}
+.informe-dos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.informe-ataque,.informe-correccion,.informe-defensa{padding:.9rem 1rem;border:1px solid var(--borde);border-radius:var(--r-m);border-left:3px solid var(--c)}
+.informe-ataque{--c:var(--critica)}.informe-correccion{--c:var(--verde)}.informe-defensa{--c:var(--energia)}
+/* ---- feed, toasts y paleta ---- */
+.feed li{font-size:var(--t-sm)}
+.toast{border-radius:12px;box-shadow:var(--sombra3);padding:.8rem 1rem;font-size:var(--t-sm);animation:toast-entrar .28s var(--curva)}
+@keyframes toast-entrar{from{opacity:0;transform:translateY(8px) scale(.98)}}
+.paleta-fondo{background:rgba(8,10,14,.5);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.paleta{border-radius:16px;box-shadow:var(--sombra3);animation:toast-entrar .2s var(--curva)}
+.paleta .resultado{border-radius:8px;margin:2px 6px}
+/* ---- temas en Ajustes ---- */
+.temas-rejilla{display:grid;grid-template-columns:repeat(auto-fill,minmax(8.5rem,1fr));gap:.6rem}
+.tema-opcion{border-radius:var(--r-m);padding:.7rem .8rem;min-height:2.75rem;transition:border-color var(--dur),box-shadow var(--dur)}
+.tema-opcion:hover{border-color:var(--borde3)}
+.tema-opcion[aria-pressed="true"]{border-color:var(--foco);box-shadow:0 0 0 2px color-mix(in srgb,var(--foco) 30%,transparent)}
+.tema-muestra i{width:20px;height:20px;border-radius:6px}
+footer{font-size:var(--t-xs);color:var(--suave)}
+/* ---- controles del grafo ---- */
+.grafo-filtros fieldset{border-radius:var(--r-m);padding:.6rem .75rem .7rem;display:flex;flex-wrap:wrap;gap:.35rem .4rem;align-items:center}
+.grafo-filtros fieldset code{background:none;padding:0;font-size:.6875rem}
+.grafo-filtros fieldset>label,.grafo-filtros fieldset>span>label{padding:.2rem .6rem .2rem .45rem;border:1px solid var(--borde);border-radius:999px;background:var(--panel);
+font-size:var(--t-xs);transition:border-color var(--dur),background var(--dur)}
+.grafo-filtros label:has(input:checked){border-color:var(--borde3);background:var(--panel2)}
+.grafo-filtros label:has(input:not(:checked)){color:var(--suave)}
+.grafo-filtros label:hover{border-color:var(--borde3)}
+.grafo-disenos{border-radius:11px}
+/* ---- empresas en Ajustes ---- */
+.empresas-lista{display:flex;flex-direction:column;gap:.6rem;margin:1rem 0}
+.empresa-fila{display:grid;grid-template-columns:minmax(12rem,1fr) minmax(16rem,1.3fr) auto;gap:.6rem 1rem;align-items:center;
+padding:.85rem 1rem;border:1px solid var(--borde);border-radius:var(--r-m);background:var(--panel)}
+.empresa-fila.es-activa{border-color:color-mix(in srgb,var(--verde) 45%,var(--borde));box-shadow:inset 3px 0 0 var(--verde)}
+.empresa-id{display:flex;align-items:center;gap:.7rem;min-width:0}
+.empresa-id strong{overflow-wrap:anywhere}
+.empresa-avatar{width:2.25rem;height:2.25rem;flex:none;display:grid;place-items:center;border-radius:9px;font-weight:700;font-size:.875rem;
+background:var(--panel2);border:1px solid var(--borde);color:var(--texto)}
+.empresa-n{display:block;font-size:var(--t-xs)}
+.empresa-fila form.en-linea{display:flex;gap:.5rem;align-items:center;margin:0}
+.empresa-fila form input{margin:0;min-width:0}
+.zona-peligro{grid-column:1/-1;margin:0;padding:.45rem .75rem;border-style:dashed;background:transparent;box-shadow:none}
+.zona-peligro[open]{border-color:color-mix(in srgb,var(--rojo) 45%,transparent);box-shadow:none}
+.zona-peligro summary{font-size:var(--t-sm);color:color-mix(in srgb,var(--rojo) 80%,var(--texto));gap:.45rem}
+.zona-peligro summary svg{width:15px;height:15px}
+.zona-peligro p{font-size:var(--t-sm);margin:.6rem 0}
+.empresa-crear{display:flex;gap:.6rem;align-items:flex-end;flex-wrap:wrap;margin:0 0 1.25rem}
+.empresa-crear label{flex:1;min-width:14rem}
+.empresa-crear input{margin:.35rem 0 0}
+.zona-peligro-global{border:1px solid color-mix(in srgb,var(--rojo) 35%,var(--borde));border-radius:var(--r-m);padding:1rem 1.1rem;
+background:color-mix(in srgb,var(--rojo) 4%,var(--panel))}
+.zona-peligro-global h4{display:flex;align-items:center;gap:.45rem;margin:0 0 .35rem;color:color-mix(in srgb,var(--rojo) 85%,var(--texto));font-size:var(--t-base);font-weight:650}
+.zona-peligro-global h4 svg{width:16px;height:16px}
+.zona-peligro-global p{font-size:var(--t-sm);margin:.2rem 0 .8rem}
+.zona-peligro-global form{display:flex;gap:.6rem;align-items:flex-end;flex-wrap:wrap}
+.zona-peligro-global label{flex:1;min-width:14rem;font-weight:500;font-size:var(--t-sm)}
+.zona-peligro-global input,.zona-peligro form input{margin:.35rem 0 0}
+@media(max-width:900px){.empresa-fila{grid-template-columns:1fr}}
+/* ---- responsive ---- */
+@media(max-width:1200px){.postura{grid-template-columns:1fr}.postura-pasos{border-left:0;border-top:1px solid var(--borde)}}
+@media(max-width:1024px){
+.barra-superior{flex-wrap:nowrap;height:3.5rem;padding:0 .75rem;gap:.4rem}
+.barra-acciones .buscador{display:none}
+.boton-paleta{display:inline-flex}
+.empresa-chip{display:inline-flex;align-items:center;gap:.35rem;min-width:0;max-width:11rem;height:2.25rem;padding:0 .65rem;border:1px solid var(--borde);
+border-radius:9px;background:var(--panel);font-size:var(--t-xs);font-weight:600;cursor:pointer;box-shadow:var(--sombra)}
+.empresa-chip svg{width:14px;height:14px;flex:none;color:var(--suave)}
+.empresa-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.titulo-pagina{min-width:0;flex:1}
+main{padding:1.25rem 1rem 2.5rem}
+nav.menu a{height:2.75rem}
+.lateral{padding-bottom:1rem}}
+@media(max-width:640px){
+.estado-pill .texto,.barra-superior .separador,.idiomas{display:none}
+.estado-pill{width:2.25rem;padding:0;justify-content:center}
+.empresa-chip{max-width:8rem}
+.cab-pagina{margin-bottom:1.1rem}.cab-pagina h1{font-size:1.3rem}
+.postura-principal,.postura-pasos{padding:1.1rem}
+.postura-desc{font-size:.9375rem}
+.segmentos-leyenda{grid-template-columns:repeat(3,minmax(0,1fr))}
+.informe-dos{grid-template-columns:1fr}
+.informe-meta{grid-template-columns:repeat(2,minmax(0,1fr))}
+.kpi .numero{font-size:1.3rem}
+button,.boton{min-height:2.5rem}
+.toasts{left:1rem;right:1rem;max-width:none}}
+@media(prefers-reduced-motion:reduce){main,.toast,.paleta,.informe-cuerpo{animation:none}.paso:hover,.paso:hover>svg{transform:none}}
 """
 
 
@@ -2465,10 +2805,11 @@ def _selector_empresa(app: AplicacionWeb, lang: str) -> str:
     return f"""<form class="selector-empresa" method="post"
  action="/empresas/activar" title="{_esc(t['cambiar_empresa'])}">
 <input type="hidden" name="csrf" value="{app.csrf()}">
-{_icono('empresa')}
+<span class="empresa-icono">{_icono('empresa')}</span>
 <select name="empresa_id" aria-label="{_esc(t['empresa_activa'])}"
  title="{_esc(t['empresa_activa'])}: {_esc(activa.nombre)}"
- onchange="this.form.submit()">{opciones}</select></form>"""
+ onchange="this.form.submit()">{opciones}</select>
+<span class="empresa-flecha">{_icono('selector')}</span></form>"""
 
 
 def _pagina(app: AplicacionWeb, lang: str, titulo: str, cuerpo: str,
@@ -2518,18 +2859,20 @@ def _pagina(app: AplicacionWeb, lang: str, titulo: str, cuerpo: str,
 <title>{_esc(titulo)} · Optimus Prime</title>
 <link rel="icon" href="/assets/logo.svg">
 <style>{_CSS}</style></head><body>
+<a class="saltar-contenido" href="#contenido">{_esc(t['ir_contenido'])}</a>
 <input type="checkbox" id="menu-movil" aria-hidden="true" tabindex="-1">
 <div class="disposicion">
 <label class="cubierta" for="menu-movil"></label>
-<aside class="lateral">
+<aside class="lateral" aria-label="{_esc(t['menu'])}">
 <div class="marca"><img src="/assets/logo.svg" alt="Optimus Prime">
 <div><h1>OPTIMUS PRIME</h1><p>{_esc(t['lema'])}</p></div></div>
-<div class="sello">{_esc(t['solo_autorizado'])}</div>
-<div class="empresa-activa"><span class="suave">{_esc(t['empresa_activa'])}</span>
-<strong>{_esc(app.empresa_activa().nombre)}</strong></div>
+<div class="empresa-activa"><span class="empresa-rotulo">{_esc(t['empresa_activa'])}</span>
+<strong>{_esc(app.empresa_activa().nombre)}</strong>
+{_selector_empresa(app, lang)}</div>
 <nav class="menu" aria-label="{_esc(t['menu'])}">{''.join(nav)}</nav>
-<div class="pie"><strong>v{_esc(__version__)}</strong> ·
-{_esc(sistema['escucha'])}<br>{_esc(t['advertencia'])}</div>
+<div class="pie"><div class="sello">{_icono('candado')}<span>{_esc(t['solo_autorizado'])}</span></div>
+<div class="pie-meta"><span class="{punto}"></span><strong>v{_esc(__version__)}</strong>
+<span>{_esc(sistema['escucha'])}</span></div></div>
 </aside>
 <div class="principal">
 <header class="barra-superior">
@@ -2540,22 +2883,26 @@ def _pagina(app: AplicacionWeb, lang: str, titulo: str, cuerpo: str,
 <div class="titulo-pagina"><span class="miga">{_esc(seccion_activa or 'Optimus Prime')}</span>
 <span class="miga-sep" aria-hidden="true">/</span><h2>{_esc(titulo)}</h2>
 <div class="sub">{_esc(t['actualizado'])}</div></div>
-{_selector_empresa(app, lang)}
+<label class="empresa-chip" for="menu-movil" title="{_esc(t['empresa_activa'])}">{_icono('empresa')}<span>{_esc(app.empresa_activa().nombre)}</span></label>
+<div class="barra-acciones">
 <form class="buscador" method="get" action="/hallazgos" role="search">
 {_icono('buscar')}
 <input name="q" type="search" placeholder="{_esc(t['buscar'])}"
  aria-label="{_esc(t['buscar'])}"><kbd>Ctrl K</kbd>
 <button type="submit">{_esc(t['buscar_btn'])}</button></form>
-<a class="estado-pill" href="/evidencia"><span class="{punto}"></span>
+<button type="button" class="icono-btn boton-paleta" data-abrir-paleta
+ title="{_esc(t['abrir_busqueda'])}" aria-label="{_esc(t['abrir_busqueda'])}">{_icono('buscar')}</button>
+<a class="estado-pill" href="/evidencia" title="{_esc(t['estado_sistema'])}"><span class="{punto}"></span>
 <span class="texto">{_esc(t['estado_sistema'])}</span></a>
+<span class="separador" aria-hidden="true"></span>
 <nav class="idiomas" aria-label="{_esc(t['idioma'])}">{idiomas}</nav>
 {_selector_tema(lang)}
 <button type="button" class="icono-btn" data-tema-alternar
  aria-pressed="false" title="{_esc(t['tema'])}"
  aria-label="{_esc(t['tema'])}"><span class="luna" data-icono-tema="luna">{_icono('luna')}</span><span class="sol" data-icono-tema="sol">{_icono('sol')}</span></button>
-<span class="avatar" aria-hidden="true">OP</span>
+</div>
 </header>
-<main>{cabecera}{cuerpo}</main>
+<main id="contenido">{cabecera}{cuerpo}</main>
 <div class="paleta-fondo" id="paleta-fondo" hidden>
 <div class="paleta" role="dialog" aria-modal="true" aria-label="{_esc(t['buscar_global'])}">
 <input id="paleta-entrada" type="search" placeholder="{_esc(t['buscar_global'])}"
@@ -2568,73 +2915,137 @@ def _pagina(app: AplicacionWeb, lang: str, titulo: str, cuerpo: str,
 </div></div>
 <script>{_JS_TEMA}</script>
 <script>{_JS_W1}</script>
+<script>{_JS_W6}</script>
 {scripts}
 </body></html>"""
     return documento.encode("utf-8")
 
 
 _CSS_ACCESO = r"""
-/* ---- W5: acceso con robot que se ensambla (arte vectorial propio) ---- */
-.pagina-acceso{background:#05070d}
-.acceso-robot{min-height:100dvh;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(360px,.9fr);background:#05070d;color:var(--texto)}
-.acceso-arte{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;padding:2rem;
-background:radial-gradient(ellipse at 50% 58%,rgba(37,99,235,.28),transparent 55%),radial-gradient(ellipse at 50% 100%,rgba(220,38,38,.22),transparent 50%),
-linear-gradient(rgba(148,163,184,.07) 1px,transparent 1px) 0 0/32px 32px,linear-gradient(90deg,rgba(148,163,184,.07) 1px,transparent 1px) 0 0/32px 32px,#05070d}
-.acceso-arte::before{content:"";position:absolute;inset:auto -20% -30% -20%;height:55%;pointer-events:none;
-background:linear-gradient(rgba(96,165,250,.16) 1px,transparent 1px) 0 0/100% 26px,linear-gradient(90deg,rgba(96,165,250,.16) 1px,transparent 1px) 0 0/40px 100%;
-transform:perspective(420px) rotateX(62deg);transform-origin:top;mask-image:linear-gradient(to bottom,#000,transparent 85%);-webkit-mask-image:linear-gradient(to bottom,#000,transparent 85%)}
-.robot{position:relative;width:min(380px,74%);height:auto;overflow:visible;filter:drop-shadow(0 24px 40px rgba(0,0,0,.55))}
-.robot .pieza{transform-box:fill-box;transform-origin:center;animation:ensamblar .75s cubic-bezier(.2,.85,.25,1.15) both;animation-delay:var(--d)}
-.robot .metal{fill:url(#robot-metal);stroke:#e2e8f0;stroke-width:.8}
-.robot .rojo{fill:url(#robot-rojo);stroke:#fecaca;stroke-width:.8}
-.robot .rojo2{fill:#b91c1c;stroke:#e2e8f0;stroke-width:1.4}
-.robot .azul{fill:url(#robot-azul);stroke:#bfdbfe;stroke-width:.8}
-.robot .oscura{fill:#1e293b;stroke:#475569;stroke-width:.8}
-@keyframes ensamblar{from{transform:translate(var(--dx),var(--dy)) rotate(var(--giro)) scale(.55);opacity:0}
-70%{opacity:1}}
-.robot-piso{fill:rgba(59,130,246,.22);animation:piso 1.2s ease-out both}
-@keyframes piso{from{opacity:0;transform:scaleX(.2);transform-origin:center}}
+/* ---- W6: acceso como escena única (arte vectorial propio) ---- */
+body.pagina-acceso{--fondo:#05070c;--panel:#0d1119;--panel2:#141a25;--panel3:#1b2230;--borde:rgba(148,163,184,.16);--borde3:rgba(148,163,184,.32);
+--texto:#eef2f7;--suave:#a6b0bf;--tenue:#8892a2;--primario:#f3f5f9;--primario-texto:#0a0d14;--foco:#7aa2ff;--rojo:#f87171;--ambar:#fbbf24;
+color-scheme:dark;background:#05070c;color:var(--texto)}
+.acceso-robot{position:relative;min-height:100dvh;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);align-items:center;
+gap:clamp(1rem,4vw,4rem);padding:clamp(1.25rem,4vw,3.5rem) clamp(1.25rem,6vw,6rem);overflow:hidden;isolation:isolate;
+background:radial-gradient(ellipse 60% 55% at 30% 52%,rgba(37,99,235,.24),transparent 70%),
+radial-gradient(ellipse 40% 35% at 30% 92%,rgba(220,38,38,.18),transparent 70%),
+radial-gradient(ellipse 50% 50% at 85% 20%,rgba(56,189,248,.07),transparent 70%),#05070c}
+.acceso-robot::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+background:linear-gradient(rgba(148,163,184,.055) 1px,transparent 1px) 0 0/44px 44px,linear-gradient(90deg,rgba(148,163,184,.055) 1px,transparent 1px) 0 0/44px 44px;
+mask-image:radial-gradient(ellipse 75% 70% at 40% 50%,#000 35%,transparent 85%);-webkit-mask-image:radial-gradient(ellipse 75% 70% at 40% 50%,#000 35%,transparent 85%)}
+.acceso-robot::after{content:"";position:absolute;left:-10%;right:30%;bottom:-6%;height:38%;z-index:-1;pointer-events:none;
+background:linear-gradient(rgba(96,165,250,.2) 1px,transparent 1px) 0 0/100% 28px,linear-gradient(90deg,rgba(96,165,250,.2) 1px,transparent 1px) 0 0/48px 100%;
+transform:perspective(520px) rotateX(64deg);transform-origin:top;mask-image:linear-gradient(to bottom,#000,transparent 80%);-webkit-mask-image:linear-gradient(to bottom,#000,transparent 80%)}
+.acceso-arte{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.1rem;min-width:0}
+.robot{position:relative;width:min(460px,100%);max-height:78dvh;height:auto;overflow:visible;filter:drop-shadow(0 30px 50px rgba(0,0,0,.6))}
+.robot-halo circle{fill:none;stroke:rgba(125,170,255,.2);stroke-width:1}
+.robot-halo .halo-guiones{stroke:rgba(125,170,255,.38);stroke-dasharray:2 9;transform-box:fill-box;transform-origin:center;animation:girar-halo 60s linear 2.4s infinite}
+.robot-halo .halo-arco{stroke:rgba(248,113,113,.55);stroke-width:2;stroke-dasharray:60 640;stroke-linecap:round;transform-box:fill-box;transform-origin:center;animation:girar-halo 14s linear 2.4s infinite}
+@keyframes girar-halo{to{transform:rotate(360deg)}}
+.robot-halo{animation:aparecer-suave 1.2s ease-out .1s both}
+.robot .pieza{transform-box:fill-box;transform-origin:center;animation:ensamblar .7s cubic-bezier(.2,.85,.25,1.08) both;animation-delay:var(--d)}
+.robot .metal{fill:url(#robot-metal);stroke:rgba(15,23,42,.65);stroke-width:1}
+.robot .rojo{fill:url(#robot-rojo);stroke:rgba(15,23,42,.7);stroke-width:1}
+.robot .rojo2{fill:url(#robot-rojo2);stroke:rgba(15,23,42,.7);stroke-width:1}
+.robot .azul{fill:url(#robot-azul);stroke:rgba(15,23,42,.7);stroke-width:1}
+.robot .cristal{fill:url(#robot-cristal);stroke:rgba(147,197,253,.55);stroke-width:1}
+.robot .oscura{fill:#1a2230;stroke:#0b111c;stroke-width:1}
+.robot .linea{fill:none;stroke:rgba(15,23,42,.55);stroke-width:1.4;stroke-linecap:round}
+@keyframes ensamblar{from{transform:translate(var(--dx),var(--dy)) rotate(var(--giro)) scale(.6);opacity:0}60%{opacity:1}}
+@keyframes aparecer-suave{from{opacity:0}}
+.robot-piso{fill:url(#robot-piso);animation:aparecer-suave 1s ease-out both}
 .robot-nucleo{transform-box:fill-box;transform-origin:center}
-.nucleo-luz{fill:url(#robot-nucleo);animation:encender .9s ease-out 1.5s both,latir-nucleo 2.6s ease-in-out 2.4s infinite;
-filter:drop-shadow(0 0 8px #60a5fa) drop-shadow(0 0 18px rgba(96,165,250,.7))}
-.nucleo-anillo{fill:#0f172a;stroke:#93c5fd;stroke-width:2.5;stroke-dasharray:6 4;animation:aparecer-anillo .6s ease-out 1.35s both}
-@keyframes encender{from{opacity:.08;transform:scale(.4)}60%{opacity:1;transform:scale(1.25)}}
-@keyframes latir-nucleo{50%{opacity:.72}}
-@keyframes aparecer-anillo{from{opacity:0}}
-.robot-visor{fill:#67e8f9;filter:drop-shadow(0 0 6px #22d3ee);animation:encender-visor .5s steps(3) 1.75s both}
-@keyframes encender-visor{from{opacity:0}}
-.robot-escaneo{fill:#7dd3fc;opacity:0;filter:drop-shadow(0 0 6px #38bdf8);animation:escanear 1.5s ease-in-out 1.9s 2}
-@keyframes escanear{0%{opacity:0;transform:translateY(30px)}15%{opacity:.85}85%{opacity:.85}100%{opacity:0;transform:translateY(320px)}}
-.acceso-estado{position:relative;display:inline-flex;align-items:center;gap:.5rem;margin:0;color:#cbd5e1;font-size:.8rem;font-family:var(--mono);
-letter-spacing:.02em;animation:aparecer-anillo .6s ease-out 2.2s both}
-.acceso-estado i{width:7px;height:7px;border-radius:50%;background:#34d399;box-shadow:0 0 0 3px rgba(52,211,153,.22)}
-.acceso-saltar{position:absolute;right:1rem;bottom:1rem;height:2rem;font-size:.78rem;background:rgba(15,23,42,.75);color:#e2e8f0;
-border:1px solid rgba(148,163,184,.35);box-shadow:none}
-.acceso-saltar:hover{background:rgba(30,41,59,.9);color:#fff;opacity:1}
-.acceso-lado{display:grid;place-items:center;padding:2rem 1.5rem;background:var(--fondo);border-left:1px solid var(--borde)}
-.acceso-lado .acceso{animation:entrar-form .45s ease-out both;box-shadow:0 20px 50px -20px rgba(0,0,0,.35)}
-@keyframes entrar-form{from{transform:translateY(10px)}}
-.acceso input[aria-invalid="true"]{border-color:var(--rojo);box-shadow:0 0 0 3px color-mix(in srgb,var(--rojo) 22%,transparent)}
+.nucleo-anillo{fill:#0b1220;stroke:#93c5fd;stroke-width:2;animation:aparecer-suave .5s ease-out 1.55s both}
+.nucleo-luz{fill:url(#robot-nucleo);transform-box:fill-box;transform-origin:center;animation:encender .8s ease-out 1.7s both,latir-nucleo 3.2s ease-in-out 2.6s infinite;
+filter:drop-shadow(0 0 6px #60a5fa) drop-shadow(0 0 16px rgba(96,165,250,.75))}
+@keyframes encender{from{opacity:.05;transform:scale(.3)}60%{opacity:1;transform:scale(1.18)}}
+@keyframes latir-nucleo{50%{opacity:.78}}
+.robot-visor{fill:#67e8f9;filter:drop-shadow(0 0 5px #22d3ee);animation:aparecer-suave .45s steps(3) 1.95s both}
+.robot-escaneo{fill:#7dd3fc;opacity:0;filter:drop-shadow(0 0 6px #38bdf8);animation:escanear 1.4s ease-in-out 2.05s 1}
+@keyframes escanear{0%{opacity:0;transform:translateY(10px)}15%{opacity:.8}85%{opacity:.8}100%{opacity:0;transform:translateY(325px)}}
+.acceso-estado{display:inline-flex;align-items:center;gap:.55rem;margin:0;padding:.35rem .8rem;border:1px solid rgba(148,163,184,.2);border-radius:999px;
+background:rgba(10,14,22,.6);color:#cbd5e1;font-size:.75rem;font-family:var(--mono);letter-spacing:.03em;animation:aparecer-suave .5s ease-out 2.3s both}
+.acceso-estado i{width:7px;height:7px;border-radius:50%;background:#34d399;box-shadow:0 0 0 3px rgba(52,211,153,.2)}
+.acceso-saltar{position:absolute;left:0;bottom:0;height:2rem;font-size:.75rem;font-weight:500;background:rgba(10,14,22,.6);color:#cbd5e1;
+border:1px solid rgba(148,163,184,.25);box-shadow:none;border-radius:8px}
+.acceso-saltar:hover{background:rgba(30,41,59,.85);color:#fff;opacity:1}
+.acceso-lado{display:flex;justify-content:center;min-width:0}
+.acceso{position:relative;width:min(420px,100%);padding:2rem 2rem 1.6rem;border-radius:18px;
+background:linear-gradient(180deg,rgba(20,26,38,.86),rgba(11,15,23,.9));border:1px solid rgba(148,163,184,.18);
+box-shadow:0 40px 80px -30px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.02) inset,0 1px 0 rgba(255,255,255,.06) inset;
+backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);animation:entrar-form .5s var(--curva) .15s both}
+.acceso::before{content:"";position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;padding:1px;
+background:linear-gradient(150deg,rgba(96,165,250,.45),transparent 35%,transparent 70%,rgba(248,113,113,.3));
+-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+@keyframes entrar-form{from{opacity:.001;transform:translateY(12px)}}
+.acceso-marca{display:flex;align-items:center;gap:.75rem}
+.acceso-marca img{width:42px;height:42px;border-radius:11px;padding:5px;background:linear-gradient(145deg,#ef4444,#991b1b);
+box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 6px 18px -6px rgba(239,68,68,.6)}
+.acceso-marca h1{margin:0;font-size:.875rem;font-weight:750;letter-spacing:.16em}
+.acceso-marca p{margin:.1rem 0 0;font-size:.75rem;color:var(--suave)}
+.acceso .sello{margin:1.25rem 0 0;display:inline-flex}
+.acceso h2{margin:1rem 0 .35rem;font-size:1.45rem;font-weight:680;letter-spacing:-.025em;line-height:1.2}
+.acceso .bajada{margin:0 0 1.25rem;color:var(--suave);font-size:.875rem;line-height:1.55}
+.acceso form{display:flex;flex-direction:column;gap:.45rem}
+.acceso label{font-size:.8125rem;font-weight:600;color:var(--texto)}
+.campo-token{position:relative}
+.campo-token input{margin:0;height:2.75rem;padding-right:2.9rem;font-family:var(--mono);font-size:.875rem;background:rgba(5,8,14,.7);border-color:rgba(148,163,184,.25)}
+.campo-token input:focus{border-color:var(--foco);box-shadow:0 0 0 3px rgba(122,162,255,.25)}
+.acceso .ver-token{position:absolute;right:.35rem;top:50%;transform:translateY(-50%);width:2.2rem;height:2.2rem;padding:0;border-radius:8px;
+background:transparent;border:0;box-shadow:none;color:var(--suave)}
+.acceso .ver-token:hover{background:rgba(148,163,184,.12);color:var(--texto);opacity:1}
+.ver-token svg{width:17px;height:17px}
+.ver-token[aria-pressed="true"]{color:var(--foco)}
+.acceso button[type="submit"]{width:100%;height:2.75rem;margin-top:.55rem;font-size:.9375rem;font-weight:650;border-radius:10px;
+background:linear-gradient(180deg,#ffffff,#dfe5ee);color:#0a0d14;box-shadow:0 1px 0 rgba(255,255,255,.4) inset,0 8px 20px -8px rgba(96,165,250,.55)}
+.acceso button[type="submit"]:hover{filter:brightness(1.04);opacity:1;box-shadow:0 1px 0 rgba(255,255,255,.4) inset,0 10px 26px -8px rgba(96,165,250,.75)}
+.acceso button[type="submit"]:active{transform:translateY(1px)}
+.acceso button[type="submit"] svg{width:16px;height:16px;transition:transform .18s var(--curva)}
+.acceso button[type="submit"]:hover svg{transform:translateX(3px)}
+.acceso .error{margin:0 0 .4rem;background:rgba(248,113,113,.1);border-color:rgba(248,113,113,.35);color:#fecaca}
+.acceso .error-ayuda{margin:-.1rem 0 .7rem;font-size:.8125rem;color:var(--suave)}
+.acceso input[aria-invalid="true"]{border-color:var(--rojo);box-shadow:0 0 0 3px rgba(248,113,113,.2)}
+.acceso-confianza{list-style:none;margin:1.4rem 0 0;padding:1rem 0 0;border-top:1px solid rgba(148,163,184,.14);display:flex;flex-wrap:wrap;gap:.5rem 1rem}
+.acceso-confianza li{display:inline-flex;align-items:center;gap:.4rem;font-size:.75rem;color:var(--suave)}
+.acceso-confianza svg{width:14px;height:14px;color:#7aa2ff}
+.acceso .advertencia{margin:.9rem 0 0;font-size:.75rem;line-height:1.5;color:var(--tenue)}
 html.sin-animacion .acceso-robot *,html.sin-animacion .acceso-robot *::before,.con-error .robot *,.con-error .acceso-estado,.con-error .acceso{animation:none!important}
 html.sin-animacion .robot-escaneo,.con-error .robot-escaneo{display:none}
-@media(max-width:860px){.acceso-robot{grid-template-columns:1fr;grid-template-rows:auto 1fr}
-.acceso-arte{min-height:0;padding:1.2rem 1rem 3rem}.robot{width:min(190px,52vw)}
-.acceso-estado{font-size:.72rem}.acceso-saltar{right:.6rem;bottom:.6rem;height:1.8rem}
-.acceso-lado{border-left:0;padding:1.2rem 1rem 2rem;align-items:start}}
-@media(prefers-reduced-motion:reduce){.acceso-saltar{display:none}.robot-escaneo{display:none}}
+@media(max-width:900px){.acceso-robot{grid-template-columns:1fr;align-content:start;gap:.5rem;padding:1.25rem 1rem 2rem}
+.acceso-robot::after{right:-10%}
+.acceso-arte{padding-bottom:2.6rem}.robot{width:min(250px,64vw)}
+.acceso-saltar{left:50%;transform:translateX(-50%)}
+.acceso{padding:1.5rem 1.25rem 1.25rem}.acceso h2{font-size:1.25rem}}
+@media(max-width:900px) and (max-height:700px){.robot{width:min(190px,52vw)}}
+@media(prefers-reduced-motion:reduce){.acceso-saltar{display:none}.robot-escaneo{display:none}
+.acceso-robot *,.acceso-robot *::before{animation:none!important}}
 """
 _JS_ACCESO_INICIO = (
     "try{if(localStorage.getItem('op-acceso-anim')==='no')"
     "document.documentElement.classList.add('sin-animacion');}catch(e){}")
 _JS_ACCESO = (
     "(function(){var b=document.querySelector('[data-saltar]');"
-    "var d=document.documentElement;if(!b)return;"
+    "var d=document.documentElement;"
+    "var v=document.querySelector('[data-ver-token]');"
+    "var c=document.getElementById('token');"
+    "if(v&&c)v.addEventListener('click',function(){"
+    "var ver=c.type==='password';c.type=ver?'text':'password';"
+    "v.setAttribute('aria-pressed',ver?'true':'false');"
+    "v.setAttribute('aria-label',ver?v.dataset.ocultar:v.dataset.mostrar);"
+    "v.title=v.getAttribute('aria-label');c.focus();});"
+    "var f=document.querySelector('.acceso form');"
+    "if(f)f.addEventListener('submit',function(){"
+    "var e=f.querySelector('button[type=submit]');"
+    "if(e){e.classList.add('cargando');e.setAttribute('aria-busy','true');"
+    "var s=e.querySelector('span');if(s)s.textContent=e.dataset.cargando;}});"
+    "if(!b)return;"
     "function pintar(){b.textContent=d.classList.contains('sin-animacion')"
     "?b.dataset.textoVer:b.dataset.textoSaltar;}"
     "b.addEventListener('click',function(){"
     "var no=d.classList.toggle('sin-animacion');"
     "try{localStorage.setItem('op-acceso-anim',no?'no':'si');}catch(e){}"
-    "pintar();var c=document.getElementById('token');if(c)c.focus();});"
+    "pintar();if(c)c.focus();});"
     "pintar();})();")
 
 
@@ -2642,24 +3053,37 @@ _JS_ACCESO = (
 # se ensambla pieza a pieza. Solo presentación: el formulario es visible
 # y usable desde el primer instante y la animación se puede saltar.
 _ROBOT_PIEZAS = (
-    # (clase, forma SVG, dx, dy, giro, retardo s)
-    ("pieza metal", '<polygon points="108,232 140,232 138,306 104,306"/>', -60, 90, -25, .05),
-    ("pieza metal", '<polygon points="160,232 192,232 196,306 162,306"/>', 60, 90, 25, .1),
-    ("pieza oscura", '<rect x="96" y="300" width="46" height="13" rx="4"/>', -80, 40, 0, .15),
-    ("pieza oscura", '<rect x="158" y="300" width="46" height="13" rx="4"/>', 80, 40, 0, .2),
-    ("pieza azul", '<polygon points="112,216 188,216 180,240 120,240"/>', 0, 70, 0, .3),
-    ("pieza rojo", '<polygon points="92,118 208,118 196,212 104,212"/>', 0, -120, 0, .45),
-    ("pieza metal", '<path d="M110 126L150 152L190 126V137L150 163L110 137Z"/>', 0, -70, 0, .6),
-    ("pieza rojo2", '<polygon points="58,110 100,102 106,148 62,152"/>', -110, -30, -40, .7),
-    ("pieza rojo2", '<polygon points="242,110 200,102 194,148 238,152"/>', 110, -30, 40, .75),
-    ("pieza metal", '<rect x="64" y="152" width="30" height="56" rx="7"/>', -90, 0, -30, .85),
-    ("pieza metal", '<rect x="206" y="152" width="30" height="56" rx="7"/>', 90, 0, 30, .9),
-    ("pieza azul", '<rect x="60" y="204" width="36" height="46" rx="8"/>', -100, 60, -20, .95),
-    ("pieza azul", '<rect x="204" y="204" width="36" height="46" rx="8"/>', 100, 60, 20, 1.0),
-    ("pieza oscura", '<rect x="138" y="100" width="24" height="20" rx="4"/>', 0, -60, 0, 1.05),
-    ("pieza azul", '<polygon points="122,56 178,56 188,80 176,104 124,104 112,80"/>', 0, -150, 180, 1.15),
-    ("pieza metal", '<polygon points="143,42 157,42 162,58 138,58"/>', 0, -90, 0, 1.25),
-    ("pieza metal", '<polygon points="132,88 168,88 162,100 138,100"/>', 0, -110, 0, 1.3),
+    # (clase, forma SVG, dx, dy, giro, retardo s): se ensambla de abajo
+    # arriba. Arte geométrico original: ningún personaje ni insignia.
+    ("pieza oscura", '<polygon points="100,316 148,316 150,330 96,330"/>', -70, 40, -10, .05),
+    ("pieza oscura", '<polygon points="152,316 200,316 204,330 150,330"/>', 70, 40, 10, .08),
+    ("pieza azul", '<polygon points="110,274 148,274 146,318 112,318"/>', -60, 70, -12, .16),
+    ("pieza azul", '<polygon points="152,274 190,274 188,318 154,318"/>', 60, 70, 12, .2),
+    ("pieza oscura", '<rect x="113" y="264" width="36" height="13" rx="4"/>', -50, 20, 0, .28),
+    ("pieza oscura", '<rect x="151" y="264" width="36" height="13" rx="4"/>', 50, 20, 0, .3),
+    ("pieza metal", '<polygon points="116,228 146,228 145,266 119,266"/>', -40, 60, -8, .36),
+    ("pieza metal", '<polygon points="154,228 184,228 181,266 155,266"/>', 40, 60, 8, .4),
+    ("pieza azul", '<polygon points="106,204 194,204 188,226 162,234 138,234 112,226"/>', 0, 60, 0, .48),
+    ("pieza metal", '<polygon points="141,207 159,207 157,226 143,226"/>', 0, 40, 0, .54),
+    ("pieza metal", '<polygon points="114,176 186,176 180,206 120,206"/>', 0, 50, 0, .6),
+    ("pieza linea", '<path d="M126 186H174M128 195H172"/>', 0, 40, 0, .64),
+    ("pieza rojo", '<polygon points="102,90 198,90 210,114 194,178 106,178 90,114"/>', 0, -110, 0, .72),
+    ("pieza cristal", '<polygon points="110,98 144,98 144,124 116,128"/>', -30, -80, -10, .84),
+    ("pieza cristal", '<polygon points="156,98 190,98 184,128 156,124"/>', 30, -80, 10, .86),
+    ("pieza rojo2", '<polygon points="58,98 104,88 114,100 110,134 70,136 54,118"/>', -110, -40, -35, .94),
+    ("pieza rojo2", '<polygon points="242,98 196,88 186,100 190,134 230,136 246,118"/>', 110, -40, 35, .98),
+    ("pieza metal", '<rect x="72" y="132" width="26" height="42" rx="7"/>', -90, 10, -25, 1.06),
+    ("pieza metal", '<rect x="202" y="132" width="26" height="42" rx="7"/>', 90, 10, 25, 1.08),
+    ("pieza azul", '<polygon points="66,170 102,170 106,220 70,222"/>', -100, 40, -20, 1.14),
+    ("pieza azul", '<polygon points="234,170 198,170 194,220 230,222"/>', 100, 40, 20, 1.16),
+    ("pieza oscura", '<rect x="72" y="220" width="30" height="22" rx="7"/>', -90, 70, 0, 1.22),
+    ("pieza oscura", '<rect x="198" y="220" width="30" height="22" rx="7"/>', 90, 70, 0, 1.24),
+    ("pieza oscura", '<rect x="139" y="78" width="22" height="14" rx="3"/>', 0, -50, 0, 1.3),
+    ("pieza azul", '<polygon points="126,32 174,32 183,47 181,70 168,80 132,80 119,70 117,47"/>', 0, -140, 180, 1.38),
+    ("pieza metal", '<polygon points="135,58 165,58 161,75 150,80 139,75"/>', 0, -80, 0, 1.48),
+    ("pieza metal", '<polygon points="117,46 106,28 111,58 118,66"/>', -60, -60, -40, 1.52),
+    ("pieza metal", '<polygon points="183,46 194,28 189,58 182,66"/>', 60, -60, 40, 1.54),
+    ("pieza metal", '<polygon points="144,18 156,18 161,34 139,34"/>', 0, -90, 0, 1.6),
 )
 
 
@@ -2672,34 +3096,48 @@ def _robot_svg() -> str:
         '<svg class="robot" viewBox="0 0 300 340" aria-hidden="true" '
         'focusable="false"><defs>'
         '<linearGradient id="robot-rojo" x1="0" y1="0" x2="0" y2="1">'
+        '<stop offset="0" stop-color="#f05252"/><stop offset=".5" stop-color="#c81e1e"/>'
+        '<stop offset="1" stop-color="#7f1d1d"/></linearGradient>'
+        '<linearGradient id="robot-rojo2" x1="0" y1="0" x2="1" y2="1">'
         '<stop offset="0" stop-color="#ef4444"/>'
-        '<stop offset="1" stop-color="#991b1b"/></linearGradient>'
+        '<stop offset="1" stop-color="#8b1a1a"/></linearGradient>'
         '<linearGradient id="robot-azul" x1="0" y1="0" x2="0" y2="1">'
-        '<stop offset="0" stop-color="#3b82f6"/>'
-        '<stop offset="1" stop-color="#1e3a8a"/></linearGradient>'
+        '<stop offset="0" stop-color="#3b82f6"/><stop offset=".55" stop-color="#1d4ed8"/>'
+        '<stop offset="1" stop-color="#172554"/></linearGradient>'
         '<linearGradient id="robot-metal" x1="0" y1="0" x2="1" y2="1">'
-        '<stop offset="0" stop-color="#f1f5f9"/>'
-        '<stop offset=".55" stop-color="#94a3b8"/>'
-        '<stop offset="1" stop-color="#64748b"/></linearGradient>'
+        '<stop offset="0" stop-color="#f8fafc"/><stop offset=".5" stop-color="#a8b3c4"/>'
+        '<stop offset="1" stop-color="#5b6678"/></linearGradient>'
+        '<linearGradient id="robot-cristal" x1="0" y1="0" x2="1" y2="1">'
+        '<stop offset="0" stop-color="#bfdbfe" stop-opacity=".95"/>'
+        '<stop offset=".45" stop-color="#3b82f6" stop-opacity=".8"/>'
+        '<stop offset="1" stop-color="#0f172a" stop-opacity=".9"/></linearGradient>'
         '<radialGradient id="robot-nucleo">'
         '<stop offset="0" stop-color="#ffffff"/>'
         '<stop offset=".45" stop-color="#93c5fd"/>'
         '<stop offset="1" stop-color="#2563eb"/></radialGradient>'
+        '<radialGradient id="robot-piso">'
+        '<stop offset="0" stop-color="#3b82f6" stop-opacity=".45"/>'
+        '<stop offset="1" stop-color="#3b82f6" stop-opacity="0"/></radialGradient>'
         '</defs>'
-        '<ellipse class="robot-piso" cx="150" cy="318" rx="104" ry="13"/>'
+        '<g class="robot-halo"><circle cx="150" cy="168" r="142"/>'
+        '<circle class="halo-guiones" cx="150" cy="168" r="128"/>'
+        '<circle class="halo-arco" cx="150" cy="168" r="142"/></g>'
+        '<ellipse class="robot-piso" cx="150" cy="331" rx="120" ry="10"/>'
         + piezas
         + '<g class="robot-nucleo"><circle class="nucleo-anillo" cx="150" '
-        'cy="184" r="25"/><circle class="nucleo-luz" cx="150" cy="184" '
-        'r="15"/></g>'
-        '<rect class="robot-visor" x="126" y="77" width="48" height="7" rx="3.5"/>'
-        '<rect class="robot-escaneo" x="20" y="0" width="260" height="3" rx="1.5"/>'
+        'cy="150" r="19"/><circle class="nucleo-luz" cx="150" cy="150" '
+        'r="12"/></g>'
+        '<rect class="robot-visor" x="129" y="49" width="42" height="6" rx="3"/>'
+        '<rect class="robot-escaneo" x="30" y="0" width="240" height="3" rx="1.5"/>'
         '</svg>')
 
 
 def _login(app: AplicacionWeb, lang: str, error: str = "") -> bytes:
     t = _TEXTOS[lang]
     error_html = (f'<div class="error" role="alert" id="error-token">'
-                  f'{_esc(error)}</div>' if error else "")
+                  f'{_esc(error)}</div>'
+                  f'<p class="error-ayuda">{_esc(t["acceso_error_ayuda"])}</p>'
+                  if error else "")
     invalido = (' aria-invalid="true" aria-describedby="error-token"'
                 if error else "")
     documento = f"""<!DOCTYPE html>
@@ -2710,7 +3148,7 @@ def _login(app: AplicacionWeb, lang: str, error: str = "") -> bytes:
 <title>{_esc(t['acceso'])} · Optimus Prime</title>
 <link rel="icon" href="/assets/logo.svg">
 <style>{_CSS}{_CSS_ACCESO}</style></head><body class="pagina-acceso{" con-error" if error else ""}">
-<div class="acceso-robot">
+<main class="acceso-robot">
 <div class="acceso-arte">
 {_robot_svg()}
 <p class="acceso-estado" aria-hidden="true"><i></i>{_esc(t['acceso_estado'])}</p>
@@ -2718,22 +3156,33 @@ def _login(app: AplicacionWeb, lang: str, error: str = "") -> bytes:
  data-texto-saltar="{_esc(t['saltar_animacion'])}"
  data-texto-ver="{_esc(t['ver_animacion'])}">{_esc(t['saltar_animacion'])}</button>
 </div>
-<div class="acceso-lado"><section class="acceso">
-<img src="/assets/logo.svg" alt="Optimus Prime">
-<h1>OPTIMUS PRIME</h1>
-<p class="suave">{_esc(t['lema'])}</p>
-<div class="sello" style="margin:0">{_esc(t['solo_autorizado'])}</div>
-<h2>{_esc(t['acceso'])}</h2>
+<div class="acceso-lado"><section class="acceso" aria-labelledby="acceso-titulo">
+<div class="acceso-marca"><img src="/assets/logo.svg" alt="">
+<div><h1>OPTIMUS PRIME</h1><p>{_esc(t['lema'])}</p></div></div>
+<div class="sello">{_esc(t['solo_autorizado'])}</div>
+<h2 id="acceso-titulo">{_esc(t['acceso_titular'])}</h2>
+<p class="bajada">{_esc(t['acceso_bajada'])}</p>
 {error_html}
-<p class="suave">{_esc(t['token_ayuda'])}</p>
 <form method="post" action="/login">
 <label for="token">Token</label>
+<div class="campo-token">
 <input id="token" name="token" type="password"
- autocomplete="current-password" required autofocus{invalido}>
-<button type="submit">{_esc(t['entrar'])}</button>
+ autocomplete="current-password" required autofocus{invalido}
+ spellcheck="false" autocapitalize="off">
+<button type="button" class="ver-token" data-ver-token aria-pressed="false"
+ aria-controls="token" aria-label="{_esc(t['mostrar_token'])}"
+ title="{_esc(t['mostrar_token'])}"
+ data-mostrar="{_esc(t['mostrar_token'])}"
+ data-ocultar="{_esc(t['ocultar_token'])}">{_icono('ojo')}</button></div>
+<p class="suave" style="margin:.1rem 0 0;font-size:.8125rem">{_esc(t['token_ayuda'])}</p>
+<button type="submit" data-cargando="{_esc(t['acceso_entrando'])}"><span>{_esc(t['entrar'])}</span>{_icono('flecha')}</button>
 </form>
-<p class="tenue" style="font-size:.78rem">{_esc(t['advertencia'])}</p>
-</section></div></div>
+<ul class="acceso-confianza">
+<li>{_icono('candado')}{_esc(t['acceso_local'])}</li>
+<li>{_icono('evidencia')}{_esc(t['acceso_cookie'])}</li>
+<li>{_icono('cadena')}{_esc(t['acceso_evidencia'])}</li></ul>
+<p class="advertencia">{_esc(t['advertencia'])}</p>
+</section></div></main>
 <script>{_JS_ACCESO}</script></body></html>"""
     return documento.encode("utf-8")
 
@@ -3084,6 +3533,103 @@ def _tarjeta_benchmark(app: AplicacionWeb, lang: str) -> str:
 </div></section>"""
 
 
+def _barra_severidad(por_severidad: dict, lang: str) -> str:
+    """Barra segmentada por severidad (mejor que un donut con valores
+    parecidos): segmentos proporcionales con hueco de 2px, leyenda con
+    texto y conteo, y título por segmento como capa de hover."""
+    total = sum(por_severidad.get(s, 0) for s in SEVERIDADES)
+    if not total:
+        return (f'<div class="segmentos vacia" aria-hidden="true"></div>')
+    segmentos, leyenda = [], []
+    for sev in SEVERIDADES:
+        n = por_severidad.get(sev, 0)
+        pct = 100 * n / total
+        if n:
+            segmentos.append(
+                f'<i class="sev-{sev}" style="flex:{n} 1 0"'
+                f' title="{_esc(sev)}: {n} ({pct:.0f}%)"></i>')
+        leyenda.append(
+            f'<li class="sev-{sev}"><i></i><span>{_esc(sev)}</span>'
+            f'<b>{n}</b><em>{pct:.0f}%</em></li>')
+    return (f'<div class="segmentos" role="img" aria-label="'
+            + _esc(", ".join(f"{s} {por_severidad.get(s, 0)}"
+                             for s in SEVERIDADES))
+            + f'">{"".join(segmentos)}</div>'
+            f'<ul class="segmentos-leyenda">{"".join(leyenda)}</ul>')
+
+
+def _postura(app: AplicacionWeb, lang: str, kpis: dict) -> str:
+    """Bloque ejecutivo del Resumen: riesgo, cobertura y próximos pasos.
+    Todo sale del estado real de la empresa activa; nada se inventa."""
+    t = _TEXTOS[lang]
+    sev = kpis["por_severidad"]
+    if sev.get("critica"):
+        nivel = "critico"
+    elif sev.get("alta"):
+        nivel = "alto"
+    elif sev.get("media"):
+        nivel = "moderado"
+    elif kpis["hallazgos_total"]:
+        nivel = "bajo"
+    else:
+        nivel = "sin"
+    icono_nivel = {"critico": "alerta", "alto": "alerta",
+                   "moderado": "info", "bajo": "check",
+                   "sin": "check"}[nivel]
+    resumenes = app.resumenes_encargos()
+    hechas = sum(d["tareas_completadas"] for d in resumenes)
+    totales = sum(d["tareas_total"] for d in resumenes)
+    cobertura = round(100 * hechas / totales) if totales else None
+    pendientes = app.aprobaciones_pendientes()
+    evidencia = app.estado_sistema()["evidencia"]
+    pasos = []
+    if pendientes:
+        pasos.append(("/aprobaciones", "aprobaciones", "alta",
+                      t["paso_aprobaciones"].format(n=pendientes)))
+    if sev.get("critica"):
+        pasos.append(("/hallazgos?severidad=critica", "hallazgos", "critica",
+                      t["paso_criticos"].format(n=sev["critica"])))
+    if sev.get("alta"):
+        pasos.append(("/hallazgos?severidad=alta", "hallazgos", "alta",
+                      t["paso_altos"].format(n=sev["alta"])))
+    if evidencia["existe"] and evidencia["ok"] is False:
+        pasos.append(("/evidencia", "evidencia", "critica",
+                      t["paso_evidencia"]))
+    if kpis["sin_tope"]:
+        pasos.append(("/encargos", "dinero", "media",
+                      t["paso_tope"].format(n=kpis["sin_tope"])))
+    if not kpis["encargos_total"]:
+        pasos.append(("/encargos#nuevo", "encargos", "baja",
+                      t["paso_nuevo"]))
+    pasos_html = "".join(
+        f'<li><a href="{_esc(ruta)}" class="paso sev-{sev_paso}">'
+        f'<span class="paso-icono">{_icono(icono)}</span>'
+        f'<span>{_esc(texto)}</span>{_icono("flecha")}</a></li>'
+        for ruta, icono, sev_paso, texto in pasos[:5]) or (
+        f'<li class="paso-listo">{_icono("check")}'
+        f'<span>{_esc(t["paso_listo"])}</span></li>')
+    cobertura_html = (
+        f'<div class="postura-dato"><span class="rotulo">{_esc(t["cobertura_tareas"])}</span>'
+        f'<strong>{cobertura}%</strong><span class="suave">{hechas}/{totales} '
+        f'{_esc(t["cobertura_desc"])}</span>{_barra(cobertura)}</div>'
+        if cobertura is not None else
+        f'<div class="postura-dato"><span class="rotulo">{_esc(t["cobertura_tareas"])}</span>'
+        f'<strong>—</strong><span class="suave">{_esc(t["sin_datos"])}</span></div>')
+    return f"""
+<section class="postura nivel-{nivel}" aria-labelledby="postura-titulo">
+<div class="postura-principal">
+<div class="postura-cab"><span class="rotulo" id="postura-titulo">{_esc(t['postura_riesgo'])}</span>
+<span class="nivel-insignia">{_icono(icono_nivel)}{_esc(t['riesgo_' + nivel])}</span></div>
+<p class="postura-desc">{_esc(t['riesgo_desc_' + nivel])}</p>
+<div class="postura-sev"><span class="rotulo">{_esc(t['distribucion_sev'])}
+<b>{kpis['hallazgos_total']}</b></span>{_barra_severidad(sev, lang)}</div>
+{cobertura_html}
+</div>
+<div class="postura-pasos"><span class="rotulo">{_esc(t['proximos_pasos'])}</span>
+<ul>{pasos_html}</ul></div>
+</section>"""
+
+
 # ----------------------------------------------------------------- páginas
 
 def _resumen(app: AplicacionWeb, lang: str, mensaje: str = "",
@@ -3170,7 +3716,7 @@ def _resumen(app: AplicacionWeb, lang: str, mensaje: str = "",
     ))
     cuerpo = f"""
 {_mensajes(mensaje, error)}
-<div class="aviso">⚠️ {_esc(t['advertencia'])}</div>
+{_postura(app, lang, kpis)}
 <div class="kpis">{kpis_html}</div>
 <div class="rejilla dos-uno">
 <section class="tarjeta"><div class="cab"><h3>{_esc(t['actividad_dias'])}</h3>
@@ -3313,7 +3859,7 @@ def _encargos(app: AplicacionWeb, lang: str, mensaje: str = "",
         f'<td>{d["denegaciones"]}</td></tr>' for d in filas_datos]
     cuerpo = f"""
 {_mensajes(mensaje, error)}
-<div class="aviso">⚠️ {_esc(t['advertencia'])}</div>
+<div class="aviso" role="note">{_icono('alerta')}<span>{_esc(t['advertencia'])}</span></div>
 <div class="tarjetas-encargo">{''.join(tarjetas) or
  f'<section class="tarjeta">{_vacio(t["sin_encargos"], lang, "encargos")}</section>'}</div>
 <section class="tarjeta"><div class="cab"><h3>{_esc(t['encargos'])}</h3>
@@ -3426,7 +3972,7 @@ def _aprobaciones(app: AplicacionWeb, lang: str, consulta: dict,
         lang)
     cuerpo = f"""
 {_mensajes(mensaje, error)}
-<div class="aviso">⚠️ {_esc(t['aprobaciones_ayuda'])}</div>
+<div class="aviso" role="note">{_icono('alerta')}<span>{_esc(t['aprobaciones_ayuda'])}</span></div>
 <div class="kpis">{_kpi(t['pendiente'], str(pendientes), '', 'aprobaciones', 'ambar')}</div>
 <section class="tarjeta"><h3>{_esc(t['filtrar'])}</h3>
 <form method="get" action="/aprobaciones"><div class="fila-form">
@@ -3504,27 +4050,39 @@ def _detalle_hallazgo(app: AplicacionWeb, lang: str, dato: dict) -> str:
                     for p in forma["como_se_ataca"])
     correccion = "".join(f"<li>{_esc(p)}</li>"
                          for p in forma["como_se_corrige"])
+    meta = "".join(
+        f'<div><dt>{_esc(k)}</dt><dd>{v}</dd></div>' for k, v in (
+            (t['encargo'], f'<a href="/encargo/{dato["encargo_id"]}">'
+                           f'#{dato["encargo_id"]} {_esc(dato["encargo_nombre"])}</a>'),
+            (t['destino'], f'<code>{_esc(destino)}</code>'),
+            ("CWE", _esc(h.cwe) if h.cwe else "—"),
+            (t['clase'], f'<span class="chip">{_esc(dato["clase"])}</span>'),
+            (t['prioridad'], f'<strong>{_esc(defensa["prioridad"]["nivel"])}</strong>'
+                             f' · {_esc(defensa["prioridad"]["plazo_sugerido"])}'),
+            (t['estado'], _esc(h.estado))))
     return f"""
-<details id="h-{h.id}"><summary>{_insignia_sev(h.severidad)} {_esc(h.titulo)}
+<details id="h-{h.id}" class="informe-h"><summary>{_insignia_sev(h.severidad)}
+<span class="informe-titulo">{_esc(h.titulo)}</span>
 <span class="suave">({_esc(destino)}{' · ' + _esc(h.cwe) if h.cwe else ''} ·
 {_esc(dato['clase'])} · {_esc(defensa['prioridad']['nivel'])} ·
 {_esc(h.estado)})</span></summary>
-<p class="suave">{_esc(t['encargo'])}:
-<a href="/encargo/{dato['encargo_id']}">#{dato['encargo_id']}
-{_esc(dato['encargo_nombre'])}</a></p>
-{f'<p>{_esc(h.descripcion)}</p>' if h.descripcion else ''}
-{f'<pre>{_esc(_redactar(h.evidencia, 4000))}</pre>' if h.evidencia else ''}
-<div class="rejilla" style="margin:0">
-<div><h4>{_esc(t['como_se_ataca'])}</h4><ol>{pasos}</ol>
+<div class="informe-cuerpo">
+<dl class="informe-meta">{meta}</dl>
+{f'<section><h4>{_esc(t["descripcion_impacto"])}</h4><p>{_esc(h.descripcion)}</p></section>' if h.descripcion else ''}
+{f'<section><h4>{_esc(t["evidencia_h"])}</h4><pre>{_esc(_redactar(h.evidencia, 4000))}</pre></section>' if h.evidencia else ''}
+<div class="informe-dos">
+<section class="informe-ataque"><h4>{_esc(t['como_se_ataca'])}</h4><ol>{pasos}</ol>
 <p><code>{_esc(forma['comando'])}</code></p>
-<p><strong>{_esc(t['confirma'])}:</strong> {_esc(forma['confirmacion'])}</p></div>
-<div><h4>{_esc(t['como_se_corrige'])}</h4><ul>{correccion}</ul></div>
+<p><strong>{_esc(t['confirma'])}:</strong> {_esc(forma['confirmacion'])}</p></section>
+<section class="informe-correccion"><h4>{_esc(t['como_se_corrige'])}</h4><ul>{correccion}</ul></section>
 </div>
-<h4>{_esc(t['defensa'])}</h4>
+<section class="informe-defensa"><h4>{_esc(t['defensa'])}</h4>
 <p>{_esc(t['prioridad'])}:
 <strong>{_esc(defensa['prioridad']['nivel'])}</strong>
 · {_esc(defensa['prioridad']['plazo_sugerido'])}</p>
-<pre>{_esc(defensa['regla_deteccion'])}</pre>
+<h5>{_esc(t['deteccion'])}</h5>
+<pre>{_esc(defensa['regla_deteccion'])}</pre></section>
+</div>
 </details>"""
 
 
@@ -3631,7 +4189,8 @@ def _hallazgos(app: AplicacionWeb, lang: str, consulta: dict) -> bytes:
 <th>{cab('prioridad', t['prioridad'])}</th></tr>{filas}</table></div>
 {_paginacion_html('/hallazgos', consulta, pagina, paginas, total_filtrados, por_pagina, lang)}
 </section>
-<section class="tarjeta"><h3>{_esc(t['hallazgos'])}</h3>{detalle}</section>"""
+<section class="tarjeta" id="informe"><div class="cab"><h3>{_esc(t['informe_hallazgos'])}</h3>
+<span class="derecha">{total_filtrados} {_esc(t['hallazgos'].lower())}</span></div>{detalle}</section>"""
     return _pagina(app, lang, t["hallazgos"], cuerpo, activa="/hallazgos")
 
 
@@ -6181,7 +6740,7 @@ def _wifi(app: AplicacionWeb, lang: str) -> bytes:
              "ambar"),
     ))
     cuerpo = f"""
-<div class="aviso">⚠️ {_esc(t['wifi_nota'])}</div>
+<div class="aviso" role="note">{_icono('alerta')}<span>{_esc(t['wifi_nota'])}</span></div>
 <div class="kpis">{kpis_html}</div>
 <section class="tarjeta"><h3>{_esc(t['wifi_titulo'])}</h3>
 <p class="suave">{_esc(t['wifi_local'])}</p>
@@ -6220,7 +6779,7 @@ def _host(app: AplicacionWeb, lang: str) -> bytes:
         [(s, conteo.get(s, 0), _COLORES_SEV[s]) for s in SEVERIDADES],
         str(len(hallazgos_host)), t["hallazgos"].lower())
     cuerpo = f"""
-<div class="aviso">⚠️ {_esc(t['host_nota'])}</div>
+<div class="aviso" role="note">{_icono('alerta')}<span>{_esc(t['host_nota'])}</span></div>
 <div class="kpis">{kpis_html}</div>
 <div class="rejilla dos-uno">
 <section class="tarjeta"><h3>{_esc(t['host_titulo'])}</h3>
@@ -6269,7 +6828,7 @@ def _red_ad(app: AplicacionWeb, lang: str) -> bytes:
         [(s, conteo.get(s, 0), _COLORES_SEV[s]) for s in SEVERIDADES],
         str(len(hallazgos)), t["hallazgos"].lower())
     cuerpo = f"""
-<div class="aviso">⚠️ {_esc(t['red_ad_nota'])}</div>
+<div class="aviso" role="note">{_icono('alerta')}<span>{_esc(t['red_ad_nota'])}</span></div>
 <div class="kpis">{kpis_html}</div>
 <div class="rejilla dos-uno">
 <section class="tarjeta"><h3>{_esc(t['red_ad_titulo'])}</h3>
@@ -6290,8 +6849,8 @@ def _ajustes(app: AplicacionWeb, lang: str, mensaje: str = "",
     t = _TEXTOS[lang]
     sistema = app.estado_sistema()
     muestras = {
-        "claro": ("#fafafa", "#ffffff", "#18181b", "#2563eb"),
-        "oscuro": ("#09090b", "#111113", "#fafafa", "#3b82f6"),
+        "claro": ("#f5f6f8", "#ffffff", "#111827", "#2563eb"),
+        "oscuro": ("#08090c", "#0f1218", "#eceff4", "#5b8cff"),
         "medianoche": ("#070b1a", "#0d1430", "#eef2ff", "#6366f1"),
         "esmeralda": ("#06120d", "#0b1f16", "#ecfdf5", "#059669"),
         "contraste": ("#000000", "#0a0a0a", "#ffffff", "#ffff00"),
@@ -6309,44 +6868,48 @@ def _ajustes(app: AplicacionWeb, lang: str, mensaje: str = "",
     for empresa in app.estado.listar_empresas():
         n = len(app.estado.listar_encargos(empresa.id))
         filas_empresas += f"""
-<tr><td><strong>{_esc(empresa.nombre)}</strong>
+<article class="empresa-fila{' es-activa' if empresa.id == activa.id else ''}">
+<div class="empresa-id"><span class="empresa-avatar" aria-hidden="true">{_esc((empresa.nombre[:1] or '?').upper())}</span>
+<div><strong>{_esc(empresa.nombre)}</strong>
 {' <span class="insignia est-ok">' + _esc(t['activa']) + '</span>' if empresa.id == activa.id else ''}
 {' <span class="insignia">' + _esc(t['archivada']) + '</span>' if empresa.archivada else ''}
-<br><span class="suave">{n} {_esc(t['encargos'].lower())}</span></td>
-<td><form method="post" action="/empresas/{empresa.id}/renombrar" class="en-linea">
+<span class="suave empresa-n">{n} {_esc(t['encargos'].lower())}</span></div></div>
+<form method="post" action="/empresas/{empresa.id}/renombrar" class="en-linea empresa-renombrar">
 <input type="hidden" name="csrf" value="{app.csrf()}">
 <input name="nombre" value="{_esc(empresa.nombre)}" maxlength="120"
  aria-label="{_esc(t['nombre_empresa'])}">
-<button type="submit" class="secundario">{_esc(t['renombrar'])}</button></form></td>
-<td><form method="post" action="/empresas/{empresa.id}/archivar" class="en-linea">
+<button type="submit" class="secundario">{_esc(t['renombrar'])}</button></form>
+<form method="post" action="/empresas/{empresa.id}/archivar" class="en-linea empresa-archivar">
 <input type="hidden" name="csrf" value="{app.csrf()}">
 <input type="hidden" name="archivada" value="{'0' if empresa.archivada else '1'}">
 <button type="submit" class="secundario">{_esc(t['desarchivar'] if empresa.archivada else t['archivar'])}</button></form>
+<details class="zona-peligro"><summary>{_icono('alerta')}{_esc(t['reset_empresa'])}</summary>
+<p class="suave">{_esc(t['reset_ayuda'])}</p>
 <form method="post" action="/empresas/{empresa.id}/reset" class="en-linea">
 <input type="hidden" name="csrf" value="{app.csrf()}">
 <input name="confirmacion" placeholder="{_esc(empresa.nombre)}"
  aria-label="{_esc(t['confirmacion'])}" autocomplete="off">
-<button type="submit" class="peligro">{_esc(t['reset_empresa'])}</button></form></td></tr>"""
+<button type="submit" class="peligro">{_esc(t['reset_empresa'])}</button></form></details>
+</article>"""
     empresas_html = f"""
-<section class="tarjeta"><h3>{_esc(t['empresas'])}</h3>
+<section class="tarjeta" id="empresas"><div class="cab"><h3>{_esc(t['empresas'])}</h3></div>
 <p class="suave">{_esc(t['empresa_ayuda'])}</p>
 {f'<div class="ok">{_esc(mensaje)}</div>' if mensaje else ''}
 {f'<div class="error">{_esc(error)}</div>' if error else ''}
-<div class="tabla-envoltura"><table>
-<tr><th>{_esc(t['empresa'])}</th><th>{_esc(t['renombrar'])}</th>
-<th>{_esc(t['archivar'])} / Reset</th></tr>{filas_empresas}</table></div>
-<form method="post" action="/empresas/crear" class="en-linea">
+<div class="empresas-lista">{filas_empresas}</div>
+<form method="post" action="/empresas/crear" class="en-linea empresa-crear">
 <input type="hidden" name="csrf" value="{app.csrf()}">
 <label>{_esc(t['nombre_empresa'])}
 <input name="nombre" maxlength="120" required></label>
-<button type="submit">{_esc(t['crear_empresa'])}</button></form>
+<button type="submit">{_icono('mas')} {_esc(t['crear_empresa'])}</button></form>
+<div class="zona-peligro-global"><h4>{_icono('alerta')}{_esc(t['reset_global'])}</h4>
 <p class="suave">{_esc(t['reset_ayuda'])}</p>
 <form method="post" action="/empresas/reset-global" class="en-linea">
 <input type="hidden" name="csrf" value="{app.csrf()}">
 <label>{_esc(t['reset_global_ayuda'])}
 <input name="confirmacion" placeholder="RESET"
  aria-label="{_esc(t['confirmacion'])}" autocomplete="off"></label>
-<button type="submit" class="peligro">{_esc(t['reset_global'])}</button></form>
+<button type="submit" class="peligro">{_esc(t['reset_global'])}</button></form></div>
 </section>"""
     cuerpo = f"""
 {empresas_html}
@@ -6416,13 +6979,13 @@ def _detalle(app: AplicacionWeb, lang: str, encargo_id: int,
         f'{_esc(d.creado[:16].replace("T", " "))}</span>'
         f'<span>{_esc(d.detalle)}</span></li>'
         for d in denegaciones) or (
-        f'<li class="suave">{_esc(t["sin_datos"])}</li>')
+        f'<li class="suave vacio">{_esc(t["sin_datos"])}</li>')
     eventos_html = "".join(
         f'<li class="{e.tipo if e.tipo in _TIPOS_FEED else ""}">'
         f'<span class="cuando">{_esc(e.creado[:16].replace("T", " "))}</span>'
         f'<span><span class="tipo">{_esc(e.tipo)}</span> — '
         f'{_esc(e.detalle)}</span></li>' for e in eventos) or (
-        f'<li class="suave">{_esc(t["sin_eventos"])}</li>')
+        f'<li class="suave vacio">{_esc(t["sin_eventos"])}</li>')
     estado_corrida = ""
     if corrida:
         estado_corrida = (
@@ -6658,6 +7221,35 @@ _JS_FEED = r"""
 # Fase W1: Ctrl+K, toasts, pestañas y SSE con reanudación.
 # Todo con textContent; el token viaja en cookie HttpOnly o cabecera,
 # nunca en la URL.
+# W6: microinteracciones globales (sin innerHTML ni recursos externos).
+_JS_W6 = r"""
+(function () {
+  document.querySelectorAll('[data-abrir-paleta]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.dispatchEvent(new KeyboardEvent('keydown', {key: 'k', ctrlKey: true}));
+    });
+  });
+  document.addEventListener('submit', function (e) {
+    var f = e.target;
+    if (!f || f.method !== 'post' || e.defaultPrevented) return;
+    var b = e.submitter || f.querySelector('button[type="submit"],button:not([type])');
+    if (b) { b.classList.add('cargando'); b.setAttribute('aria-busy', 'true'); }
+  });
+  function abrirHash() {
+    if (!/^#h-\d+$/.test(location.hash)) return;
+    var d = document.querySelector(location.hash);
+    if (d && d.tagName === 'DETAILS') { d.open = true; }
+  }
+  window.addEventListener('hashchange', abrirHash);
+  abrirHash();
+  window.addEventListener('pageshow', function () {
+    document.querySelectorAll('.cargando').forEach(function (b) {
+      b.classList.remove('cargando'); b.removeAttribute('aria-busy');
+    });
+  });
+})();
+"""
+
 _JS_W1 = r"""
 (function () {
   function toast(texto, clase) {

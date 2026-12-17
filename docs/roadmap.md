@@ -332,7 +332,7 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   autenticación intactos. 370 pruebas automatizadas en verde.
   Detalle en [`fase-w5-disenos-acceso.md`](fase-w5-disenos-acceso.md).
 
-## Fase AD-Lab — Active Directory real ✅ (actual)
+## Fase AD-Lab — Active Directory real ✅
 
 - Samba AD DC reproducible para Contabo 4 vCPU/8 GB: red Docker
   interna `10.77.10.0/28`, DC `10.77.10.10`, dominio
@@ -354,6 +354,25 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   Sin NET_RAW ni privilegios amplios.
 - 390 pruebas automatizadas en verde. Detalle en
   [`fase-ad-lab.md`](fase-ad-lab.md).
+
+## Fase W6 — Diseño S+ del panel ✅ (actual)
+
+- Sobre `689adaf` (AD-Lab.5): solo presentación en `optimus/web.py`.
+  Incluye:
+  - un sistema de diseño con tokens de color, tipografía, espaciado,
+    radios, sombras y movimiento para los cinco temas;
+  - un login en una sola escena, con robot original más grande y
+    estados de carga y error;
+  - una cabecera de una sola fila y la empresa activa en la barra
+    lateral;
+  - la "Postura de riesgo" con próximos pasos calculados del estado real;
+  - hallazgos presentados como informe;
+  - empresas con zona de peligro en Ajustes;
+  - iconos SVG en lugar de emojis.
+- Rutas, formularios, CSRF, cookies, token, SSE, grafos y empresas
+  quedan intactos. La velocidad es igual a la de antes dentro del ruido.
+  398 pruebas automatizadas en verde. Detalle en
+  [`fase-w6-diseno-s-plus.md`](fase-w6-diseno-s-plus.md).
 
 ## Pendientes explícitos
 
