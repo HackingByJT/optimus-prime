@@ -1,6 +1,6 @@
 #!/bin/sh
 # Optimus Prime — entrypoint del sandbox.
-# AD-Lab.11: Docker Compose fuera de Swarm ignora uid/gid/mode de los
+# AD-Lab.12: Docker Compose fuera de Swarm ignora uid/gid/mode de los
 # secretos, así que llegan a /run/secrets como 600 de root y operador
 # no podía leerlos. Cuando el laboratorio AD arranca el sandbox como
 # root, este entrypoint copia solo los secretos del laboratorio a un
@@ -15,9 +15,10 @@ USUARIO="${OPTIMUS_SANDBOX_USUARIO:-operador}"
 if [ "$(id -u)" = "0" ] && id "$USUARIO" >/dev/null 2>&1; then
     UID_USUARIO="$(id -u "$USUARIO")"
     GID_USUARIO="$(id -g "$USUARIO")"
+    # Sin chown/chmod sobre $DESTINO: es raíz de un tmpfs y, con
+    # cap_drop ALL (sin FOWNER), chmod da EPERM y mata el sandbox.
+    # Compose monta el tmpfs uid/gid de operador y mode 0700.
     mkdir -p "$DESTINO"
-    chown "$UID_USUARIO:$GID_USUARIO" "$DESTINO"
-    chmod 0700 "$DESTINO"
     for nombre in optimus-ldap-password optimus-smb-credentials; do
         if [ -f "$ORIGEN/$nombre" ]; then
             install -o "$UID_USUARIO" -g "$GID_USUARIO" -m 0400 \

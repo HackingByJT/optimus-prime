@@ -301,7 +301,7 @@ class TestADLab(unittest.TestCase):
             validar_argv(argv)
 
     def test_version_y_readme_w5_ad_lab(self):
-        self.assertEqual(__version__, "0.18.1")
+        self.assertEqual(__version__, "0.18.2")
         self.assertIn("Fase AD-Lab", leer("README.md"))
         self.assertIn("AD-Lab", leer("README.en.md"))
         self.assertIn("ocho", leer("README.md").lower())
@@ -618,14 +618,15 @@ class TestADLab11SecretoSandbox(unittest.TestCase):
                 f"file: ${{OPTIMUS_AD_LAB_DIR:-lab/ad}}/.lab-secrets/{nombre}",
                 compose)
         self.assertIn('user: "0:0"', compose)
-        self.assertIn("/run/optimus-secrets:rw,noexec,nosuid,nodev", compose)
+        self.assertIn("/run/optimus-secrets:rw,noexec,nosuid,nodev,size=64k,uid=1000,gid=1000,mode=0700", compose)
         for cap in ("CHOWN", "SETUID", "SETGID"):
             self.assertIn(f"- {cap}", compose)
 
     def test_entrypoint_copia_0400_y_baja_privilegios(self):
         entry = leer("sandbox/entrypoint.sh")
         self.assertIn("install -o \"$UID_USUARIO\" -g \"$GID_USUARIO\" -m 0400", entry)
-        self.assertIn("chmod 0700", entry)
+        self.assertNotIn('chmod 0700 "$DESTINO"', entry)
+        self.assertNotIn('chown "$UID_USUARIO:$GID_USUARIO" "$DESTINO"', entry)
         self.assertIn("setpriv --reuid=", entry)
         self.assertIn("--clear-groups", entry)
         self.assertIn("--bounding-set=-all", entry)
@@ -638,3 +639,15 @@ class TestADLab11SecretoSandbox(unittest.TestCase):
         self.assertIn("-A /run/optimus-secrets/optimus-smb-credentials", corrida)
         self.assertNotIn("docker exec optimus-sandbox", corrida)
         self.assertIn("docker exec --user operador optimus-sandbox", corrida)
+
+
+class TestADLab12TmpfsSinChmod(unittest.TestCase):
+    def test_tmpfs_nace_de_operador_y_entrypoint_no_chmod_mount(self):
+        compose = leer("lab/ad/docker-compose.ad-lab.yml")
+        self.assertIn("uid=1000,gid=1000,mode=0700", compose)
+        entry = leer("sandbox/entrypoint.sh")
+        comandos=[l for l in entry.splitlines() if not l.lstrip().startswith("#")]
+        self.assertFalse(any("chmod" in l for l in comandos))
+        self.assertNotIn('chown "$UID_USUARIO:$GID_USUARIO" "$DESTINO"', entry)
+        # Sin FOWNER nuevo: cap_add sigue mínimo.
+        self.assertNotIn("- FOWNER", compose)

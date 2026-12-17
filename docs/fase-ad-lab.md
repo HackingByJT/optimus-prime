@@ -278,3 +278,14 @@ como root solo para que su entrypoint copie LDAP/SMB a un tmpfs
 privilegios con `setpriv` sin capabilities. Las herramientas de la
 corrida usan `docker exec --user operador`. El 600 del host no se
 toca y ningún secreto viaja en argv.
+
+## AD-Lab.12 — chmod sobre la raíz del tmpfs (EPERM)
+
+En el VPS el DC quedó sano pero el sandbox salió con exit 1:
+`chmod: changing permissions of '/run/optimus-secrets': Operation
+not permitted`. Con `cap_drop: ALL` no hay `FOWNER`, y tras el
+`chown` root ya no era dueño del directorio. Corrección: el tmpfs
+se monta desde Compose con `uid=1000,gid=1000,mode=0700` (nace de
+`operador`, 0700) y el entrypoint ya no hace chown/chmod sobre la
+raíz del mount; solo copia los secretos 0400 y baja privilegios.
+Sin capabilities nuevas y sin abrir los secretos a otros usuarios.

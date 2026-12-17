@@ -50,10 +50,13 @@ services:
     networks:
       optimus-ad-lab-net:
         ipv4_address: 10.77.10.11
-    # AD-Lab.11: Compose fuera de Swarm ignora uid/gid/mode de los
+    # AD-Lab.12: Compose fuera de Swarm ignora uid/gid/mode de los
     # secretos (warnings en el VPS) y llegan 600 de root. El sandbox
     # arranca como root solo para que su entrypoint copie LDAP/SMB a
-    # un tmpfs 0400 de operador y baje privilegios; las herramientas
+    # un tmpfs 0400 de operador y baje privilegios. El tmpfs nace
+    # uid/gid 1000 mode 0700: sin FOWNER (cap_drop ALL) el entrypoint
+    # no puede chmod sobre la raíz del mount (EPERM en el VPS), así
+    # que dueño/modo vienen del mount, no de chmod/chown. Herramientas
     # corren con docker exec --user operador. CHOWN/SETUID/SETGID son
     # solo para esa copia y bajada; cap_drop ALL sigue en la base.
     user: "0:0"
@@ -62,7 +65,7 @@ services:
       - SETUID
       - SETGID
     tmpfs:
-      - /run/optimus-secrets:rw,noexec,nosuid,nodev,size=64k,mode=0700
+      - /run/optimus-secrets:rw,noexec,nosuid,nodev,size=64k,uid=1000,gid=1000,mode=0700
     secrets:
       - optimus-ldap-password
       - optimus-smb-credentials

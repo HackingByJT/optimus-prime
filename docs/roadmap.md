@@ -460,3 +460,8 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   los secretos; entrypoint del sandbox copia LDAP/SMB a tmpfs 0400
   de `operador` y baja privilegios, sin warnings. Versión 0.18.1,
   421 pruebas.
+
+- **AD-Lab.12** ✅: el sandbox salía por `chmod` EPERM sobre la raíz
+  del tmpfs (sin FOWNER tras cap_drop ALL); el tmpfs nace
+  uid/gid 1000 mode 0700 desde Compose y el entrypoint no toca el
+  mount. Versión 0.18.2, 431 pruebas.
