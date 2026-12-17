@@ -245,21 +245,35 @@ class TestCorrida(unittest.TestCase):
         self.assertEqual(estados, {"completada"})
 
     def test_real_con_modelo_y_sandbox_falsos(self):
-        acciones_recon = json.dumps({"acciones": [
-            {"argv": ["nmap", "-sT", "-Pn", "-p", "3000", "10.77.0.1"]},
-            {"argv": ["curl", "-s", "http://8.8.8.8:3000/"]},
-            {"argv": ["bash", "-c", "id"]},
-        ]})
-        acciones_web = json.dumps({"acciones": [
-            {"argv": ["curl", "-s", "-i", "http://10.77.0.1:3000/"]}]})
-        sin_hallazgos = json.dumps({"hallazgos": []})
-        con_hallazgo = json.dumps({"hallazgos": [{
-            "titulo": "Falta cabecera CSP en Juice Shop",
-            "severidad": "media", "cwe": "CWE-693",
-            "descripcion": "Sin Content-Security-Policy",
-            "evidencia": "HTTP/1.1 200 OK sin CSP"}]})
-        cliente = _cliente_falso([acciones_recon, sin_hallazgos,
-                                  acciones_web, con_hallazgo])
+        # Fase 6: el modelo se consulta por unidad (recon + clases
+        # OWASP); el falso responde según el prompt del sistema.
+        estado_respuestas = {"hallazgo_dado": False}
+
+        def transporte(url, cabeceras, cuerpo, timeout):
+            sistema = cuerpo["messages"][0]["content"]
+            if sistema.startswith("Analiza las salidas"):
+                if estado_respuestas["hallazgo_dado"]:
+                    texto = json.dumps({"hallazgos": []})
+                else:
+                    estado_respuestas["hallazgo_dado"] = True
+                    texto = json.dumps({"hallazgos": [{
+                        "titulo": "Falta cabecera CSP en Juice Shop",
+                        "severidad": "media", "cwe": "CWE-693",
+                        "descripcion": "Sin Content-Security-Policy",
+                        "evidencia": "HTTP/1.1 200 OK sin CSP"}]})
+            else:
+                texto = json.dumps({"acciones": [
+                    {"argv": ["curl", "-s", "http://8.8.8.8:3000/"]},
+                    {"argv": ["bash", "-c", "id"]},
+                ]})
+            return {"choices": [{"message": {"content": texto}}],
+                    "usage": {"prompt_tokens": 100,
+                              "prompt_cache_hit_tokens": 0,
+                              "completion_tokens": 50}}
+
+        cliente = ClienteModelo(
+            transporte=transporte, reintentos=0, espera_s=0,
+            entorno={"DEEPSEEK_API_KEY": "x"})
         estado, orquestador, encargo_id = _entorno(cliente)
         orquestador.fijar_presupuesto(encargo_id, 0.50)
         ejecutados = []
@@ -271,13 +285,17 @@ class TestCorrida(unittest.TestCase):
         ejecutor = EjecutorSandbox(orquestador, proceso=proceso)
         with tempfile.TemporaryDirectory() as tmp:
             resumen = Corrida(orquestador, ejecutor).ejecutar(
-                encargo_id, simulacion=False,
+                encargo_id, simulacion=False, iteraciones=1,
                 ruta_informe=Path(tmp) / "informe.md",
                 ruta_json=Path(tmp) / "optimus.json")
             datos = json.loads(
                 (Path(tmp) / "optimus.json").read_text(encoding="utf-8"))
-        # Solo lo autorizado se ejecutó: nmap y curl al blanco.
-        self.assertEqual(len(ejecutados), 2)
+        # Solo lo autorizado se ejecutó en el sandbox: todo argv lleva
+        # el blanco del contrato; 8.8.8.8 y bash quedaron denegados.
+        self.assertTrue(ejecutados)
+        for argv in ejecutados:
+            self.assertIn("10.77.0.1", " ".join(argv))
+            self.assertNotIn("bash", argv)
         self.assertEqual(resumen["hallazgos"], 1)
         self.assertEqual(datos["hallazgos"][0]["severidad"], "media")
         self.assertGreater(datos["costo_usd"], 0)
