@@ -109,6 +109,18 @@ _TEXTOS = {
         "linea_base": "Línea base ARTEX",
         "ultima_corrida": "Última corrida Optimus",
         "sin_datos": "sin datos",
+        "desc_resumen": "Visión general de encargos, hallazgos, gasto y actividad en vivo.",
+        "desc_encargos": "Cada encargo nace de un contrato de alcance; aquí ves su avance y su gasto.",
+        "desc_aprobaciones": "Acciones sensibles que esperan tu decisión antes de ejecutarse.",
+        "desc_hallazgos": "Todos los hallazgos con filtros, orden y prioridad de corrección.",
+        "desc_activos": "Red de activos descubiertos: objetivos, servicios, endpoints y hallazgos.",
+        "desc_benchmark": "Comparativa honesta contra la línea base, con costo por hallazgo.",
+        "desc_modelos": "Niveles de modelo, perfiles LLM y consumo acumulado.",
+        "desc_evidencia": "Cadena de evidencia encadenada con SHA-256 y tráfico registrado.",
+        "desc_wifi": "Auditoría WiFi local en modo pasivo, solo redes autorizadas.",
+        "desc_host": "Auditoría de la máquina del contrato o de la propia, en solo lectura.",
+        "desc_ajustes": "Tema visual, configuración del panel y estado de seguridad.",
+        "vacio_titulo": "Nada por aquí todavía",
         "feed": "Actividad reciente",
         "sin_eventos": "Sin eventos todavía.",
         "top_hallazgos": "Hallazgos más graves",
@@ -341,6 +353,18 @@ _TEXTOS = {
         "linea_base": "ARTEX baseline",
         "ultima_corrida": "Latest Optimus run",
         "sin_datos": "no data",
+        "desc_resumen": "Overview of engagements, findings, spend and live activity.",
+        "desc_encargos": "Every engagement starts from a scope contract; track progress and spend here.",
+        "desc_aprobaciones": "Sensitive actions waiting for your decision before they run.",
+        "desc_hallazgos": "All findings with filters, sorting and remediation priority.",
+        "desc_activos": "Discovered asset network: targets, services, endpoints and findings.",
+        "desc_benchmark": "Honest comparison against the baseline, with cost per finding.",
+        "desc_modelos": "Model tiers, LLM profiles and cumulative usage.",
+        "desc_evidencia": "SHA-256 chained evidence and recorded traffic.",
+        "desc_wifi": "Local passive WiFi audit, authorized networks only.",
+        "desc_host": "Read-only audit of the contract machine or your own.",
+        "desc_ajustes": "Visual theme, panel settings and security status.",
+        "vacio_titulo": "Nothing here yet",
         "feed": "Recent activity",
         "sin_eventos": "No events yet.",
         "top_hallazgos": "Most severe findings",
@@ -1081,6 +1105,145 @@ grid-template-columns:minmax(0,1fr)}
 max-width:88vw;margin:0;border-radius:0;transform:translateX(-102%);
 transition:transform .25s ease;box-shadow:0 20px 40px rgba(0,0,0,.25)}
 #menu-movil:checked~.disposicion .lateral{transform:none}}
+/* ---- W3: pulido visual de producto (solo presentación) ---- */
+:root{--esp:1.25rem;--radio-s:8px;--transicion:.16s cubic-bezier(.2,.7,.3,1)}
+body{font-size:14px;text-rendering:optimizeLegibility}
+main{padding:1.75rem 2rem 2.5rem;max-width:1560px}
+.cab-pagina{display:flex;align-items:flex-end;justify-content:space-between;gap:1rem;margin:0 0 1.5rem}
+.cab-pagina h1{margin:0;font-size:1.5rem;font-weight:650;letter-spacing:-.025em;line-height:1.2}
+.cab-pagina p{margin:.35rem 0 0;color:var(--suave);font-size:.9rem;max-width:72ch}
+.titulo-pagina{align-items:center;gap:.5rem}
+.titulo-pagina .miga{color:var(--suave);font-size:.84rem;white-space:nowrap}
+.titulo-pagina .miga-sep{color:var(--borde3);font-size:.84rem}
+.titulo-pagina h2{font-size:.875rem;font-weight:550}
+.barra-superior .sub{display:none}
+.barra-superior{gap:.5rem;padding:0 1.25rem 0 1rem}
+/* buscador con atajo integrado */
+.buscador{max-width:340px}
+.buscador input{padding-right:3.6rem;border-radius:var(--radio-s);background:var(--panel2);box-shadow:none;border-color:transparent;transition:background var(--transicion),border-color var(--transicion)}
+.buscador input:hover{border-color:var(--borde)}
+.buscador input:focus{background:var(--panel);border-color:var(--anillo)}
+.buscador kbd{position:absolute;right:.5rem;top:50%;transform:translateY(-50%);white-space:nowrap;pointer-events:none;background:var(--panel);font-size:.68rem;line-height:1.5}
+kbd{white-space:nowrap}
+.selector-tema select{margin:0;height:2rem;min-height:2rem;padding:0 1.8rem 0 .65rem;font-size:.78rem;font-weight:500;border-radius:var(--radio-s);
+appearance:none;-webkit-appearance:none;cursor:pointer;
+background-image:linear-gradient(45deg,transparent 50%,var(--suave) 50%),linear-gradient(135deg,var(--suave) 50%,transparent 50%);
+background-position:calc(100% - 13px) 52%,calc(100% - 9px) 52%;background-size:4px 4px,4px 4px;background-repeat:no-repeat}
+select:not([multiple]){appearance:none;-webkit-appearance:none;padding-right:2rem;
+background-image:linear-gradient(45deg,transparent 50%,var(--suave) 50%),linear-gradient(135deg,var(--suave) 50%,transparent 50%);
+background-position:calc(100% - 15px) 52%,calc(100% - 10px) 52%;background-size:5px 5px,5px 5px;background-repeat:no-repeat}
+/* lateral: indicador del activo y transiciones */
+nav.menu a{transition:background var(--transicion),color var(--transicion)}
+nav.menu a.activo::before{content:"";position:absolute;left:-.5rem;top:.45rem;bottom:.45rem;width:3px;border-radius:0 3px 3px 0;background:var(--azul)}
+nav.menu a.activo svg{color:var(--azul)}
+nav.menu .conteo{min-width:1.4rem;text-align:center;padding:0 .35rem;border-radius:999px;background:var(--panel2);line-height:1.35rem}
+nav.menu a.activo .conteo{background:var(--panel)}
+html.mini nav.menu a.activo::before{left:-.4rem}
+/* tarjetas: ritmo y microinteracciones */
+.tarjeta{padding:1.25rem 1.4rem;border-radius:var(--radio);transition:border-color var(--transicion),box-shadow var(--transicion)}
+.tarjeta:hover,.kpi:hover{border-color:var(--borde3)}
+.tarjeta h3,.tarjeta h2{font-size:.95rem;font-weight:600;letter-spacing:-.01em}
+.tarjeta .cab{margin-bottom:.9rem;min-height:1.6rem}
+.tarjeta .cab>a,.tarjeta .cab .derecha{color:var(--suave);text-decoration:none;font-weight:500;padding:.15rem .5rem;border-radius:6px;transition:background var(--transicion),color var(--transicion)}
+.tarjeta .cab>a:hover{background:var(--panel2);color:var(--texto)}
+.tarjeta>p.suave:first-of-type{margin-top:-.4rem}
+.rejilla,.kpis,.tarjetas-encargo{gap:var(--esp);margin-bottom:var(--esp)}
+.tarjeta{margin-bottom:var(--esp)}
+.kpi{padding:1.1rem 1.25rem 1rem;transition:border-color var(--transicion),box-shadow var(--transicion),transform var(--transicion)}
+.kpi .etiqueta{font-size:.8rem;font-weight:500;line-height:1.35}
+.kpi .numero{font-size:1.75rem}
+.kpis:has(>.kpi:only-child){grid-template-columns:minmax(0,340px)}
+.encargo-card{transition:border-color var(--transicion),box-shadow var(--transicion),transform var(--transicion)}
+.encargo-card:hover,.kpi:hover{transform:translateY(-1px);box-shadow:var(--sombra2)}
+.encargo-card .pie-card .boton{height:2rem;font-size:.8rem}
+/* tablas legibles */
+.tabla-envoltura{border-radius:10px;background:var(--panel)}
+td,th{overflow-wrap:break-word}
+th{font-size:.74rem;font-weight:600;text-transform:uppercase;letter-spacing:.04em;padding:.55rem .8rem;position:sticky;top:0;z-index:1}
+td{padding:.65rem .8rem;font-variant-numeric:tabular-nums}
+tbody tr,table tr{transition:background var(--transicion)}
+td code,td .chip,td .insignia{white-space:nowrap;word-break:normal}
+td .chip{margin:0}
+.tabla-kv td{padding:.6rem .8rem}
+.tabla-kv code{white-space:normal;word-break:break-all}
+th a.orden{display:inline-flex;align-items:center;gap:.2rem}
+tr.aprobacion-pendiente td:first-child{box-shadow:inset 3px 0 0 var(--ambar)}
+tr.aprobacion-pendiente{border-left:0}
+tr.aprobacion-pendiente td{background:color-mix(in srgb,var(--ambar) 4%,transparent)}
+.acciones-aprobacion{flex-wrap:nowrap;gap:.4rem}
+.acciones-aprobacion button{height:1.9rem;padding:0 .7rem;font-size:.78rem}
+/* estados vacíos */
+.vacio{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:.35rem;padding:2.2rem 1rem;
+border:1px dashed var(--borde3);border-radius:10px;background:color-mix(in srgb,var(--panel2) 45%,transparent)}
+.vacio svg{width:22px;height:22px;color:var(--suave);padding:9px;box-sizing:content-box;border-radius:10px;background:var(--panel);border:1px solid var(--borde);box-shadow:var(--sombra);margin-bottom:.3rem}
+.vacio strong{font-size:.9rem;font-weight:600}
+.vacio p{margin:0;max-width:46ch;font-size:.84rem}
+td.suave[colspan]{text-align:center;padding:2rem 1rem;font-size:.84rem;background:transparent!important}
+.feed li.vacio{display:block;border:0;background:none;padding:1.5rem 0;text-align:center}
+.feed li.vacio::before{display:none}
+/* paginación */
+.paginacion{justify-content:flex-start;gap:.5rem;margin-top:.9rem;font-size:.8rem}
+.paginacion .boton{height:2rem;font-size:.8rem}
+.paginacion form{margin:0 0 0 auto}
+.paginacion label{display:flex;align-items:center;gap:.5rem;font-weight:400;font-size:.8rem;color:var(--suave);white-space:nowrap}
+.paginacion select{margin:0;width:auto;min-height:2rem;height:2rem;padding-top:0;padding-bottom:0}
+/* formularios */
+button,.boton{transition:opacity var(--transicion),background var(--transicion),transform .08s ease,box-shadow var(--transicion)}
+button:active,.boton:active{transform:scale(.98)}
+input,select,textarea{transition:border-color var(--transicion),box-shadow var(--transicion)}
+input:hover,select:hover,textarea:hover{border-color:var(--borde3)}
+input[type="file"]{padding:.3rem;min-height:2.5rem;cursor:pointer}
+input[type="file"]::file-selector-button{font:inherit;font-size:.8rem;font-weight:500;margin-right:.75rem;height:1.85rem;padding:0 .8rem;
+border:1px solid var(--borde);border-radius:6px;background:var(--panel2);color:var(--texto);cursor:pointer}
+input[type="checkbox"],input[type="radio"]{width:auto;min-height:0;box-shadow:none;accent-color:var(--azul)}
+.fila-form{gap:.9rem}
+.fila-form>div>button,.fila-form>div>.boton{margin:.3rem 0 .75rem}
+.cab-pagina+a,.cab-pagina+p>a:only-child{display:inline-flex;margin:-.9rem 0 1rem;color:var(--suave);text-decoration:none;font-size:.84rem}
+.filtros{gap:.75rem}
+label{color:var(--texto)}
+/* pestañas del encargo: control segmentado */
+.pestanas{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--borde);border-radius:10px;background:var(--panel2);margin:0 0 var(--esp);max-width:100%;overflow-x:auto;scrollbar-width:none}
+.pestanas button{height:2rem;background:transparent;color:var(--suave);border:0;box-shadow:none;border-radius:7px;font-size:.82rem;padding:0 .85rem}
+.pestanas button:hover{color:var(--texto);opacity:1;background:color-mix(in srgb,var(--panel) 60%,transparent)}
+.pestanas button[aria-selected="true"]{background:var(--panel);color:var(--texto);box-shadow:var(--sombra2)}
+.panel-pestana:not([hidden]){animation:aparecer .2s ease-out}
+@keyframes aparecer{from{opacity:0;transform:translateY(3px)}}
+/* insignias y chips */
+.insignia{border-radius:999px;padding:.05rem .55rem}
+.chip{border-radius:6px}
+.aviso,.error,.ok{border-radius:10px;padding:.8rem 1rem;line-height:1.5}
+details{transition:border-color var(--transicion),background var(--transicion)}
+details>summary{min-height:1.5rem}
+/* feed */
+.feed li{gap:.75rem;padding:.7rem 0 .7rem 1.4rem}
+.feed li>span:not(.cuando),.feed li>div{min-width:0;flex:1}
+/* gráficas */
+.donut-envoltura .grafico{width:156px}
+.comparativa .bloque{background:color-mix(in srgb,var(--panel2) 60%,var(--panel))}
+footer{padding:1.5rem 2rem 2rem;color:var(--tenue)}
+/* responsive real */
+@media(max-width:1280px){main{padding:1.5rem}}
+@media(max-width:1024px){main{padding:1.1rem 1rem 2rem}
+.cab-pagina{margin-bottom:1.1rem}.cab-pagina h1{font-size:1.3rem}
+.titulo-pagina .miga,.titulo-pagina .miga-sep{display:none}
+.selector-tema{display:none}}
+@media(max-width:640px){
+:root{--esp:.85rem}
+.cab-pagina h1{font-size:1.2rem}.cab-pagina p{font-size:.84rem}
+.tarjeta{padding:1rem}
+.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+.kpis:has(>.kpi:only-child){grid-template-columns:1fr}
+.kpi{padding:.9rem}.kpi .numero{font-size:1.35rem}.kpi .etiqueta{font-size:.74rem}
+.kpi-icono{display:none}
+.kpi-cab{flex-direction:row;justify-content:flex-start}
+.tarjetas-encargo{grid-template-columns:1fr}
+.paginacion form{margin-left:0;width:100%}
+.donut-envoltura{flex-direction:column;align-items:stretch}.donut-envoltura .grafico{margin:0 auto}
+.acciones-aprobacion{flex-wrap:wrap}
+.barra-superior{padding:.5rem .75rem}
+.pestanas{display:flex}
+.vacio{padding:1.6rem .8rem}}
+@media(prefers-reduced-motion:reduce){.encargo-card:hover,.kpi:hover{transform:none}}
 """
 
 
@@ -1907,6 +2070,14 @@ def _icono(nombre: str) -> str:
             f'{_ICONOS.get(nombre, "")}</svg>')
 
 
+def _vacio(texto: str, lang: str = "es", icono: str = "hallazgos") -> str:
+    """Estado vacío consistente: icono, título y texto explicativo."""
+    t = _TEXTOS[lang]
+    return (f'<div class="vacio">{_icono(icono)}'
+            f'<strong>{_esc(t["vacio_titulo"])}</strong>'
+            f'<p class="suave">{_esc(texto)}</p></div>')
+
+
 def _json_en_html(datos: object) -> str:
     """JSON seguro dentro de <script type="application/json">."""
     return (json.dumps(datos, ensure_ascii=False, default=str)
@@ -2022,6 +2193,17 @@ def _pagina(app: AplicacionWeb, lang: str, titulo: str, cuerpo: str,
                 + (f'<span class="conteo">{conteos[ruta]}</span>'
                    if ruta in conteos else "")
                 + "</a>")
+    seccion_activa, clave_activa = "", ""
+    for seccion, items in _NAV_SECCIONES:
+        for ruta, clave in items:
+            if ruta == activa:
+                seccion_activa, clave_activa = t[seccion], clave
+    descripcion = subtitulo
+    if not descripcion and clave_activa and titulo == t[clave_activa]:
+        descripcion = t.get("desc_" + clave_activa, "")
+    cabecera = (f'<div class="cab-pagina"><div><h1>{_esc(titulo)}</h1>'
+                + (f'<p>{_esc(descripcion)}</p>' if descripcion else "")
+                + '</div></div>')
     sistema = app.estado_sistema()
     evidencia_ok = sistema["evidencia"]["ok"]
     punto = "punto" if evidencia_ok is not False else "punto malo"
@@ -2055,8 +2237,9 @@ def _pagina(app: AplicacionWeb, lang: str, titulo: str, cuerpo: str,
 <button type="button" class="icono-btn boton-lateral" data-lateral
  title="{_esc(t['lateral'])}" aria-label="{_esc(t['lateral'])}">{_icono('panel')}</button>
 <span class="separador" aria-hidden="true"></span>
-<div class="titulo-pagina"><h2>{_esc(titulo)}</h2>
-<div class="sub">{_esc(subtitulo or t['actualizado'])}</div></div>
+<div class="titulo-pagina"><span class="miga">{_esc(seccion_activa or 'Optimus Prime')}</span>
+<span class="miga-sep" aria-hidden="true">/</span><h2>{_esc(titulo)}</h2>
+<div class="sub">{_esc(t['actualizado'])}</div></div>
 <form class="buscador" method="get" action="/hallazgos" role="search">
 {_icono('buscar')}
 <input name="q" type="search" placeholder="{_esc(t['buscar'])}"
@@ -2071,7 +2254,7 @@ def _pagina(app: AplicacionWeb, lang: str, titulo: str, cuerpo: str,
  aria-label="{_esc(t['tema'])}"><span class="luna" data-icono-tema="luna">{_icono('luna')}</span><span class="sol" data-icono-tema="sol">{_icono('sol')}</span></button>
 <span class="avatar" aria-hidden="true">OP</span>
 </header>
-<main>{cuerpo}</main>
+<main>{cabecera}{cuerpo}</main>
 <div class="paleta-fondo" id="paleta-fondo" hidden>
 <div class="paleta" role="dialog" aria-modal="true" aria-label="{_esc(t['buscar_global'])}">
 <input id="paleta-entrada" type="search" placeholder="{_esc(t['buscar_global'])}"
@@ -2671,7 +2854,7 @@ def _encargos(app: AplicacionWeb, lang: str, mensaje: str = "",
 {_mensajes(mensaje, error)}
 <div class="aviso">⚠️ {_esc(t['advertencia'])}</div>
 <div class="tarjetas-encargo">{''.join(tarjetas) or
- f'<section class="tarjeta"><p class="suave">{_esc(t["sin_encargos"])}</p></section>'}</div>
+ f'<section class="tarjeta">{_vacio(t["sin_encargos"], lang, "encargos")}</section>'}</div>
 <section class="tarjeta"><div class="cab"><h3>{_esc(t['encargos'])}</h3>
 <a href="#nuevo">{_esc(t['nuevo_encargo'])}</a></div>
 <div class="tabla-envoltura"><table>
@@ -2945,7 +3128,7 @@ def _hallazgos(app: AplicacionWeb, lang: str, consulta: dict) -> bytes:
         "/hallazgos", consulta, campo, etiqueta, orden, direccion, lang)
     detalle = "".join(
         _detalle_hallazgo(app, lang, d) for d in filtrados) or (
-        f'<p class="suave">{_esc(t["sin_hallazgos"])}</p>')
+        _vacio(t["sin_hallazgos"], lang))
     filas = "".join(
         f'<tr><td>{_insignia_sev(d["hallazgo"].severidad)}</td>'
         f'<td><a href="#h-{d["hallazgo"].id}">'
@@ -5045,7 +5228,7 @@ def _activos(app: AplicacionWeb, lang: str, consulta: dict) -> bytes:
 <input name="q" type="search" value="{_esc((consulta.get('q') or [''])[0])}"></div>
 <div style="flex:0"><button type="submit">{_esc(t['filtrar'])}</button></div>
 </div></form></section>
-{''.join(secciones) or f'<section class="tarjeta"><p class="suave">{_esc(t["sin_datos"])}</p></section>'}"""
+{''.join(secciones) or f'<section class="tarjeta">{_vacio(t["sin_datos"], lang, "activos")}</section>'}"""
     return _pagina(app, lang, t["activos"], cuerpo, activa="/activos")
 
 
@@ -5285,7 +5468,7 @@ def _wifi(app: AplicacionWeb, lang: str) -> bytes:
     hallazgos_wifi = app._enriquecer(candidatos[:50])
     detalle = "".join(
         _detalle_hallazgo(app, lang, d) for d in hallazgos_wifi) or (
-        f'<p class="suave">{_esc(t["sin_hallazgos"])}</p>')
+        _vacio(t["sin_hallazgos"], lang))
     kpis_html = "".join((
         _kpi(t["objetivos"], str(len(objetivos)), "SSID/BSSID", "wifi", "cian"),
         _kpi(t["hallazgos"], str(len(hallazgos_wifi)), "WiFi", "hallazgos",
@@ -5315,7 +5498,7 @@ def _host(app: AplicacionWeb, lang: str) -> bytes:
                       or d["hallazgo"].titulo.lower().startswith("host:")][:50]
     detalle = "".join(
         _detalle_hallazgo(app, lang, d) for d in hallazgos_host) or (
-        f'<p class="suave">{_esc(t["sin_hallazgos"])}</p>')
+        _vacio(t["sin_hallazgos"], lang))
     conteo = Counter(d["hallazgo"].severidad for d in hallazgos_host)
     maquinas = sorted({d["hallazgo"].host for d in hallazgos_host
                        if d["hallazgo"].host})
@@ -5573,7 +5756,7 @@ def _detalle(app: AplicacionWeb, lang: str, encargo_id: int,
 </div>
 <div data-panel="hallazgos" role="tabpanel" hidden>
 <section class="tarjeta"><h3>{_esc(t['hallazgos'])} ({total_hallazgos})</h3>
-{hallazgos_html or f'<p class="suave">{_esc(t["sin_datos"])}</p>'}
+{hallazgos_html or _vacio(t["sin_datos"], lang)}
 {f'<p><a href="/hallazgos?encargo={encargo_id}">{_esc(t["ver_todo"])} ({total_hallazgos})</a></p>' if total_hallazgos > len(hallazgos) else ''}
 </section></div>
 <div data-panel="trafico" role="tabpanel" hidden>
