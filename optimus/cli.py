@@ -1,4 +1,4 @@
-"""CLI de Optimus Prime (Fase 12: red interna/AD)."""
+"""CLI de Optimus Prime (Fase S1: diagnóstico de estabilidad)."""
 
 from __future__ import annotations
 
@@ -30,6 +30,8 @@ from .wifi import EspecialistaWiFi
 from .host import analizar_nmap, importar_agente, recolectar_local
 from .aplicaciones import (ErrorAplicacion, analizar_escritorio,
                            analizar_movil, informe_markdown)
+from .diagnostico import ejecutar_diagnostico
+from .diagnostico import informe_markdown as informe_diagnostico
 from .red_ad import (ErrorRedAD, acciones_red_interna,
                      analizar_importado, informe_markdown as informe_red,
                      registrar_resultado)
@@ -673,6 +675,32 @@ def _cmd_red_analizar(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_diagnostico(args: argparse.Namespace) -> int:
+    resultado = ejecutar_diagnostico(
+        rapido=args.rapido, db_existente=args.db,
+        evidencia_existente=args.evidencia)
+    for comprobacion in resultado["comprobaciones"]:
+        marca = "OK  " if comprobacion["ok"] else "FALLO"
+        print(f"[{marca}] {comprobacion['nombre']} "
+              f"({comprobacion['ms']:.1f} ms)")
+        if comprobacion["detalle"]:
+            print(f"       {comprobacion['detalle']}")
+    clave = "diagnostico_ok" if resultado["ok"] else "diagnostico_fallo"
+    print(t(args.lang, clave,
+            cantidad=len(resultado["comprobaciones"]),
+            version=resultado["version"]))
+    if args.json:
+        Path(args.json).write_text(
+            json.dumps(resultado, ensure_ascii=False, indent=2),
+            encoding="utf-8")
+        print(t(args.lang, "app_written", ruta=args.json))
+    if args.informe:
+        Path(args.informe).write_text(
+            informe_diagnostico(resultado), encoding="utf-8")
+        print(t(args.lang, "app_written", ruta=args.informe))
+    return 0 if resultado["ok"] else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     lang = resolve_language(_language_from_argv(argv))
@@ -1081,6 +1109,25 @@ def main(argv: list[str] | None = None) -> int:
                                 dest="informe",
                                 help=t(lang, "app_report_help"))
     p_red_analizar.set_defaults(func=_cmd_red_analizar)
+
+    p_diagnostico = sub.add_parser(
+        "diagnostico", aliases=["diagnostic"],
+        parents=[language_parent], help=t(lang, "diagnostico_help"))
+    p_diagnostico.add_argument(
+        "--rapido", "--quick", dest="rapido", action="store_true",
+        help=t(lang, "diagnostico_rapido_help"))
+    p_diagnostico.add_argument(
+        "--json", dest="json", help=t(lang, "diagnostico_json_help"))
+    p_diagnostico.add_argument(
+        "--informe", "--report", dest="informe",
+        help=t(lang, "diagnostico_informe_help"))
+    p_diagnostico.add_argument(
+        "--db", dest="db", default=None,
+        help=t(lang, "diagnostico_db_help"))
+    p_diagnostico.add_argument(
+        "--evidencia", "--evidence", dest="evidencia", default=None,
+        help=t(lang, "diagnostico_evidencia_help"))
+    p_diagnostico.set_defaults(func=_cmd_diagnostico)
 
     args = parser.parse_args(argv)
     # --lang may appear before or after the subcommand; environment and the

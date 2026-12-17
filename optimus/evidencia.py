@@ -25,8 +25,10 @@ def _lock_para(ruta: Path) -> threading.RLock:
     with _LOCKS_GUARDIA:
         return _LOCKS.setdefault(clave, threading.RLock())
 _PATRONES_SECRETO = (
-    re.compile(r"(?i)(api[_-]?key|token|password|contrasena|secret)"
-               r"\s*[:=]\s*\S+"),
+    re.compile(r"(?i)(api[_-]?key|token|password|passwd|contrasena|"
+               r"contraseña|clave|secret)\s*[:=]\s*\S+"),
+    # Claves API sueltas estilo sk-... aunque no lleven etiqueta.
+    re.compile(r"\bsk-[A-Za-z0-9_-]{16,}\b"),
     re.compile(r"(?i)Bearer\s+[A-Za-z0-9._\-]+"),
     re.compile(r"(?i)(Authorization|Cookie)\s*:\s*[^\s\"']+"
                r"(?:\s+[^\s\"']+)?"),

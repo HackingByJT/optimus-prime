@@ -20,7 +20,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache-2.0 license"></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab" alt="Python 3.11 or later">
   <img src="https://img.shields.io/badge/status-Phase%2012%20%C2%B7%20internal%20network%20and%20AD-orange" alt="Status: Phase 12, internal network and AD">
-  <img src="https://img.shields.io/badge/tests-342%20OK-brightgreen" alt="Tests: 342 OK">
+  <img src="https://img.shields.io/badge/tests-349%20OK-brightgreen" alt="Tests: 349 OK">
   <img src="https://img.shields.io/badge/languages-Spanish%20%C2%B7%20English-red" alt="Languages: Spanish and English">
 </p>
 
@@ -75,7 +75,8 @@ Phase 0 built the secure base, Phase 1 the Kali sandbox (deployed on Contabo wit
 - ✅ Professional web panel with sidebar, KPIs, SVG charts, filterable findings, and visual graph. See [`docs/fase-9-web-profesional.md`](docs/fase-9-web-profesional.md) (Spanish).
 - ✅ Lab chain for XSS/NoSQL/SSRF/open redirect with redacted token and interactive professional web graph. See [`docs/fase-10-cuatro-clases-y-grafo.md`](docs/fase-10-cuatro-clases-y-grafo.md) (Spanish).
 - ✅ Authorized internal network/AD: contract-bounded inventory, BloodHound/LDAP/nmap import, AD graph and paths to Domain Admins, no relay/coercion/DCSync or full hashes. See [`docs/fase-12-red-interna-ad.md`](docs/fase-12-red-interna-ad.md).
-- ✅ **342 automated tests, all passing.**
+- ✅ Reproducible E2E stability diagnostic (`optimus diagnostic`) with redaction, finite-budget, and packaged-manifest fixes. See [`docs/fase-s1-estabilidad.md`](docs/fase-s1-estabilidad.md) (Spanish).
+- ✅ **349 automated tests, all passing.**
 
 The following phases are in [`docs/roadmap.md`](docs/roadmap.md) (currently in Spanish).
 
@@ -189,6 +190,7 @@ Methodology and index in [`docs/fase-4-benchmark.md`](docs/fase-4-benchmark.md) 
 | W3 | Product visual polish (Claude Code) | ✅ Done (322 tests OK) |
 | L1.2 | One-command launcher: `optimus-abrir` on the VPS and PowerShell tunnels on the PC; runtime files and the script mode no longer block updates | ✅ Done (333 tests OK) |
 | 12 | Internal network/AD: contract-bounded inventory, SMB/LDAP/Kerberos/delegation/GPO detectors, BloodHound/LDAP/nmap, AD graph and paths to DA | ✅ Done (342 tests OK; AD lab run pending) |
+| S1 | Stability: synthetic E2E `optimus diagnostic` plus audit fixes (secrets, budget, manifest, packaging) | ✅ Done (349 tests OK) |
 
 Detail in [`docs/roadmap.md`](docs/roadmap.md) (currently in Spanish).
 

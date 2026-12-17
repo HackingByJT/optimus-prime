@@ -77,7 +77,16 @@ class Manifiesto:
 
 
 def cargar_manifiesto(ruta: str | Path = MANIFIESTO_DEFECTO) -> Manifiesto:
-    datos = json.loads(Path(ruta).read_text(encoding="utf-8"))
+    camino = Path(ruta)
+    if not camino.exists() and str(ruta) == MANIFIESTO_DEFECTO:
+        # Instalado o lanzado fuera del repo: el manifiesto viaja
+        # también dentro del paquete (optimus/manifiesto-*.json).
+        empaquetado = Path(__file__).with_name(
+            "manifiesto-juice-shop.json")
+        del_repo = (Path(__file__).resolve().parent.parent
+                    / MANIFIESTO_DEFECTO)
+        camino = empaquetado if empaquetado.exists() else del_repo
+    datos = json.loads(camino.read_text(encoding="utf-8"))
     return Manifiesto(nombre=datos.get("nombre", str(ruta)),
                       clases=datos.get("clases", []))
 

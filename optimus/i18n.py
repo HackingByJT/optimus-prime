@@ -176,6 +176,14 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "red_route_line": "  Ruta DA ({saltos} saltos): {texto}",
         "red_registered": "Registrado en encargo {id}: {hallazgos} hallazgos, {nodos} nodos, {aristas} aristas",
         "red_error": "Error red/AD: {error}",
+        "diagnostico_help": "prueba de estabilidad E2E sintética: instalación, CLI, panel, corrida simulada, evidencia, concurrencia y persistencia",
+        "diagnostico_rapido_help": "menos datos sintéticos (para CI o VPS cargado)",
+        "diagnostico_json_help": "guarda el resultado completo en JSON",
+        "diagnostico_informe_help": "guarda el informe Markdown del diagnóstico",
+        "diagnostico_db_help": "además verifica esta DB existente en solo lectura",
+        "diagnostico_evidencia_help": "además verifica esta evidencia existente",
+        "diagnostico_ok": "Diagnóstico OK: {cantidad} comprobaciones en verde (versión {version})",
+        "diagnostico_fallo": "Diagnóstico con FALLOS: {cantidad} comprobaciones (versión {version})",
     },
     "en": {
         "cli_description": (
@@ -338,6 +346,14 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "red_route_line": "  DA path ({saltos} hops): {texto}",
         "red_registered": "Recorded in engagement {id}: {hallazgos} findings, {nodos} nodes, {aristas} edges",
         "red_error": "Network/AD error: {error}",
+        "diagnostico_help": "synthetic E2E stability test: install, CLI, panel, simulated run, evidence, concurrency, and persistence",
+        "diagnostico_rapido_help": "less synthetic data (for CI or a busy VPS)",
+        "diagnostico_json_help": "save the full result as JSON",
+        "diagnostico_informe_help": "save the diagnostic Markdown report",
+        "diagnostico_db_help": "also verify this existing DB read-only",
+        "diagnostico_evidencia_help": "also verify this existing evidence chain",
+        "diagnostico_ok": "Diagnostic OK: {cantidad} checks green (version {version})",
+        "diagnostico_fallo": "Diagnostic FAILED: {cantidad} checks (version {version})",
     },
 }
 

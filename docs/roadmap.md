@@ -226,7 +226,7 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
 - 333 pruebas automatizadas en verde. Detalle en
   [`fase-l1-lanzador-un-comando.md`](fase-l1-lanzador-un-comando.md).
 
-## Fase 12 — Red interna / AD ✅ (actual)
+## Fase 12 — Red interna / AD ✅
 
 - Sobre `7398574` (L1.2). Inventario solo de rangos del contrato:
   expansión CIDR con tope duro (256 defecto, 1024 máximo, truncado
@@ -249,3 +249,26 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
 - 342 pruebas automatizadas en verde (fixtures sintéticos; sin
   laboratorio AD real en el VPS todavía). Detalle en
   [`fase-12-red-interna-ad.md`](fase-12-red-interna-ad.md).
+
+## Fase S1 — Estabilidad ✅ (actual)
+
+- Sobre `af2c9db` (Fase 12). Comando `optimus diagnostico`
+  (alias `diagnostic`, `--rapido`, `--json`, `--informe`,
+  `--db`/`--evidencia` en solo lectura): auditoría E2E reproducible
+  con datos sintéticos en directorio temporal, sin red ni gasto.
+  Instalación limpia simulada, CLI ES/EN, flujo
+  encargo→aprobación→parada→corrida simulada→informe/evidencia/
+  grafo/benchmark, concurrencia SQLite/evidencia, datos grandes,
+  17 rutas del panel con temas/idiomas/SSE/Ctrl+K/aprobaciones/
+  perfiles/red-AD y tiempos, MCP, fixtures
+  móvil/escritorio/host/WiFi/AD y persistencia tras reinicio.
+- Fallos reales corregidos: secretos persistidos sin redactar en
+  hallazgos/eventos/tareas/aprobaciones (redacción al persistir +
+  claves `sk-…` sueltas y etiquetas en español), presupuesto
+  NaN/infinito que anulaba el tope duro, manifiesto del benchmark
+  dependiente del cwd (ahora también dentro del paquete) y versión
+  de `pyproject.toml` desincronizada (ahora dinámica).
+- 349 pruebas automatizadas en verde. La corrida real Juice Shop y
+  el laboratorio AD real siguen siendo del operador en su VPS.
+  Detalle y checklist en
+  [`fase-s1-estabilidad.md`](fase-s1-estabilidad.md).

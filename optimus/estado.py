@@ -11,11 +11,14 @@ from __future__ import annotations
 
 import functools
 import json
+import math
 import sqlite3
 import threading
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
+
+from .evidencia import redactar
 
 ESTADOS_ENCARGO = ("creado", "en_curso", "detenido", "completado")
 ESTADOS_TAREA = ("pendiente", "en_curso", "completada", "denegada", "fallida")
@@ -415,7 +418,8 @@ class Estado:
             "INSERT INTO tareas (encargo_id, fase, especialista, titulo,"
             " descripcion, host, puerto, accion, creado, actualizado)"
             " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (encargo_id, fase, especialista, titulo, descripcion, host,
+            (encargo_id, fase, especialista, redactar(titulo),
+             redactar(descripcion), host,
              puerto, accion, ahora, ahora),
         )
         self._db.commit()
@@ -453,7 +457,7 @@ class Estado:
             "UPDATE tareas SET estado = ?, resultado_json = ?, actualizado = ?"
             " WHERE id = ?",
             (estado if estado is not None else actual.estado,
-             json.dumps(resultado, ensure_ascii=False)
+             redactar(json.dumps(resultado, ensure_ascii=False))
              if resultado is not None
              else (json.dumps(actual.resultado, ensure_ascii=False)
                    if actual.resultado is not None else None),
@@ -493,8 +497,9 @@ class Estado:
             "INSERT INTO hallazgos (encargo_id, tarea_id, titulo, severidad,"
             " cwe, host, puerto, descripcion, evidencia, estado, creado)"
             " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (encargo_id, tarea_id, titulo, severidad, cwe, host, puerto,
-             descripcion, evidencia, estado, _ahora()),
+            (encargo_id, tarea_id, redactar(titulo), severidad, cwe, host,
+             puerto, redactar(descripcion), redactar(evidencia), estado,
+             _ahora()),
         )
         self._db.commit()
         return self.obtener_hallazgo(cur.lastrowid)
@@ -554,8 +559,8 @@ class Estado:
             "INSERT INTO aprobaciones (encargo_id, host, accion, puerto,"
             " descripcion, estado, motivo, creado, expira, resuelto)"
             " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (encargo_id, host, accion, puerto, descripcion, estado,
-             motivo, ahora, expira,
+            (encargo_id, host, accion, puerto, redactar(descripcion),
+             estado, redactar(motivo), ahora, expira,
              ahora if estado != "pendiente" else None))
         self._db.commit()
         return self.obtener_aprobacion(cur.lastrowid)
@@ -594,7 +599,7 @@ class Estado:
         self._db.execute(
             "UPDATE aprobaciones SET estado = ?, motivo = ?,"
             " resuelto = ? WHERE id = ?",
-            (estado, motivo, _ahora(), aprobacion_id))
+            (estado, redactar(motivo), _ahora(), aprobacion_id))
         self._db.commit()
         return self.obtener_aprobacion(aprobacion_id)
 
@@ -616,8 +621,9 @@ class Estado:
         cur = self._db.execute(
             "INSERT INTO eventos (encargo_id, tipo, detalle, datos_json,"
             " hash_evidencia, creado) VALUES (?, ?, ?, ?, ?, ?)",
-            (encargo_id, tipo, detalle,
-             json.dumps(datos or {}, ensure_ascii=False), hash_evidencia,
+            (encargo_id, tipo, redactar(detalle),
+             redactar(json.dumps(datos or {}, ensure_ascii=False)),
+             hash_evidencia,
              _ahora()),
         )
         self._db.commit()
@@ -654,8 +660,12 @@ class Estado:
 
     def fijar_presupuesto(self, encargo_id: int,
                           tope_usd: float | None) -> Encargo:
-        if tope_usd is not None and tope_usd <= 0:
-            raise ValueError("el tope de gasto debe ser mayor que cero")
+        if tope_usd is not None and (not math.isfinite(tope_usd)
+                                     or tope_usd <= 0
+                                     or tope_usd > 1_000_000):
+            raise ValueError(
+                "el tope de gasto debe ser finito, mayor que cero "
+                "y no mayor que US$1,000,000")
         self.obtener_encargo(encargo_id)
         self._db.execute(
             "UPDATE encargos SET presupuesto_usd = ?, actualizado = ?"
