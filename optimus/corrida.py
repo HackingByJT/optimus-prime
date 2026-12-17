@@ -21,8 +21,10 @@ import time
 from pathlib import Path
 
 from .ataque import forma_de_ataque
-from .cadena import (accion_captcha, accion_login, accion_registro,
-                     accion_whoami, acciones_autenticadas,
+from .cadena import (accion_captcha, accion_crear_resena_lab,
+                     accion_listar_resenas_lab, accion_login,
+                     accion_registro, accion_whoami,
+                     acciones_autenticadas,
                      acciones_nosql_operador, acciones_sin_sesion,
                      extraer_captcha, extraer_id_resena_lab,
                      extraer_id_usuario, extraer_token)
@@ -300,61 +302,125 @@ class Corrida:
             resultados.append(resultado)
             return resultado
 
+        # Fase 10.4: diagnóstico por paso (solo estados/conteos, sin
+        # cuerpos ni tokens) y reintentos acotados. La corrida 14 no
+        # resolvió la reseña propia y el diagnóstico no decía si
+        # falló registro, login, captcha, whoami o el listado.
+        pasos: dict[str, dict] = {}
+        marcador_unico = f"optimus-corrida-{encargo_id}-{tarea.id}"
+
+        def _http_de(resultado) -> int | None:
+            m = re.search(r"HTTP/\S+\s+(\d{3})",
+                          str((resultado or {}).get("salida", "")
+                              or ""))
+            return int(m.group(1)) if m else None
+
+        def _paso(nombre, resultado, ok):
+            pasos[nombre] = {
+                "ejecutado": resultado is not None,
+                "http": _http_de(resultado),
+                "ok": bool(ok),
+                "estado_ejecucion": (resultado or {}).get("estado"),
+            }
+
         registro = _correr(accion_registro(base))
+        _paso("registro", registro, registro is not None)
         login = _correr(accion_login(base))
-        captcha_res = _correr(accion_captcha(base))
-        for argv in acciones_sin_sesion(base):
-            _correr(argv)
         token = None
-        usuario_id = None
-        captcha = None
-        if not simulacion:
+        if not simulacion and login is not None:
+            token = extraer_token(login.get("salida", ""))
+        intentos_login = 1
+        while not simulacion and not token and intentos_login < 3:
+            # Reintento acotado: argv idéntico se deduplicaría, así
+            # que se libera la clave solo para reintentar el login.
+            login = _correr(accion_login(base, intentos_login))
+            intentos_login += 1
             if login is not None:
                 token = extraer_token(login.get("salida", ""))
+        _paso("login", login, bool(token))
+        pasos["login"]["intentos"] = intentos_login
+        captcha_res = _correr(accion_captcha(base))
+        captcha = None
+        if not simulacion and captcha_res is not None:
+            captcha = extraer_captcha(captcha_res.get("salida", ""))
+        intentos_captcha = 1
+        while not simulacion and captcha is None \
+                and intentos_captcha < 3:
+            captcha_res = _correr(
+                accion_captcha(base, intentos_captcha))
+            intentos_captcha += 1
+            if captcha_res is not None:
+                captcha = extraer_captcha(
+                    captcha_res.get("salida", ""))
+        _paso("captcha", captcha_res, captcha is not None)
+        pasos["captcha"]["intentos"] = intentos_captcha
+        for argv in acciones_sin_sesion(base):
+            _correr(argv)
+        usuario_id = None
+        if not simulacion:
             if registro is not None:
                 usuario_id = extraer_id_usuario(
                     registro.get("salida", ""), token)
             elif token:
                 usuario_id = extraer_id_usuario("", token)
-            if captcha_res is not None:
-                captcha = extraer_captcha(
-                    captcha_res.get("salida", ""))
         if token and usuario_id is None and not simulacion:
-            # Fase 10.2: respaldo whoami si registro/JWT no dieron id.
-            identidad = _correr(accion_whoami(base, token))
-            if identidad is not None:
-                usuario_id = extraer_id_usuario(
-                    identidad.get("salida", ""), token)
+            identidad = None
+            for intento_whoami in range(2):
+                identidad = _correr(accion_whoami(
+                    base, token, intento_whoami))
+                if identidad is not None:
+                    usuario_id = extraer_id_usuario(
+                        identidad.get("salida", ""), token)
+                if usuario_id is not None:
+                    break
+            _paso("whoami", identidad, usuario_id is not None)
         self._diagnostico_cadena = {
             "token_presente": bool(token),
             "usuario_id_presente": usuario_id is not None,
             "captcha_presente": captcha is not None,
             "simulacion": simulacion,
+            "pasos": pasos,
         }
         resena_id = None
         if token:
             for argv in acciones_autenticadas(
                     base, token, usuario_id=usuario_id,
-                    captcha=captcha):
+                    captcha=captcha, marcador_unico=marcador_unico):
                 _correr(argv)
-            # Fase 10.3: operador NoSQL anclado a la reseña propia
-            # creada en la cadena (track-order no diferencia en el
-            # contenedor, corrida 13).
             if not simulacion:
                 for resultado in resultados:
                     argv = [str(a) for a in resultado.get("argv", [])]
                     if argv and "/rest/products/1/reviews" in argv[-1] \
                             and "-X" not in argv:
                         resena_id = extraer_id_resena_lab(
-                            str(resultado.get("salida", "") or ""))
+                            str(resultado.get("salida", "") or ""),
+                            marcador_unico)
                         if resena_id:
                             break
+                # Reintentos acotados del listado (argv con intento
+                # distinto) y recreación de la reseña si el primer
+                # listado no la trajo.
+                intento = 1
+                while resena_id is None and intento <= 2:
+                    if intento == 2:
+                        _correr(accion_crear_resena_lab(
+                            base, token, 1, f"{marcador_unico}-r2"))
+                    listado = _correr(accion_listar_resenas_lab(
+                        base, token, 1, intento))
+                    if listado is not None:
+                        resena_id = extraer_id_resena_lab(
+                            str(listado.get("salida", "") or ""),
+                            marcador_unico)
+                    intento += 1
+                _paso("resena_lab", listado if intento > 1 else None,
+                      resena_id is not None)
             if resena_id:
                 for argv in acciones_nosql_operador(
                         base, token, resena_id):
                     _correr(argv)
         self._diagnostico_cadena["resena_lab_presente"] = bool(
             resena_id)
+        self._diagnostico_cadena["pasos"] = pasos
         hallazgos = 0
         if not simulacion and resultados:
             hallazgos = self._registrar_detectores(

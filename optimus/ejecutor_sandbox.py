@@ -118,7 +118,7 @@ def _objetivo_curl(args: list[str]) -> tuple[str, int | None]:
     flags_con_valor = {"-m", "--max-time", "--connect-timeout", "-X",
                        "--request", "-H", "--header", "-d", "--data",
                        "--data-raw", "--data-binary", "--data-urlencode",
-                       "--json", "-w", "--write-out", "-A",
+                       "--json", "-F", "--form", "-w", "--write-out", "-A",
                        "--user-agent", "-e", "--referer", "-b",
                        "--cookie", "--oauth2-bearer", "-D",
                        "--dump-header"}
@@ -136,7 +136,7 @@ def _objetivo_curl(args: list[str]) -> tuple[str, int | None]:
             if arg in ("-X", "--request") and valor.upper() not in metodos:
                 raise ArgvRechazado(f"método HTTP no permitido: {valor}")
             if arg in ("-d", "--data", "--data-raw", "--data-binary",
-                       "--data-urlencode", "--json") \
+                       "--data-urlencode", "--json", "-F", "--form") \
                     and len(valor) > MAX_CUERPO:
                 raise ArgvRechazado("cuerpo de curl demasiado largo")
             if arg in ("-H", "--header", "-b", "--cookie",
@@ -175,7 +175,8 @@ def _objetivo_curl(args: list[str]) -> tuple[str, int | None]:
     # proponga; la puerta solo ve el host exterior del argv.
     for i, arg in enumerate(args[:-1]):
         if arg not in ("-d", "--data", "--data-raw", "--json",
-                       "--data-urlencode", "--data-binary"):
+                       "--data-urlencode", "--data-binary",
+                       "-F", "--form"):
             continue
         # JSON {"imageUrl": "..."} y formulario imageUrl=... (Fase
         # 10.3: la ruta SSRF lee el campo como formulario).

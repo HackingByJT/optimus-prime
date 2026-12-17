@@ -146,7 +146,7 @@ def _cabecera_peticion(argv: list[str], nombre: str) -> str:
 def _cuerpo_peticion(argv: list[str]) -> str:
     for i, arg in enumerate(argv[:-1]):
         if arg in ("-d", "--data", "--data-raw", "--json",
-                   "--data-urlencode", "--data-binary"):
+                   "--data-urlencode", "--data-binary", "-F", "--form"):
             return argv[i + 1]
     return ""
 
@@ -1310,7 +1310,7 @@ def diagnostico_sondas(resultados: list[dict]) -> list[dict]:
             "motivo_no_disparo": (
                 "imagen guardada sin marcador interno; "
                 f"Location observados: {locs or 'ninguno'}; "
-                "revisar que imageUrl viaje como formulario y que "
+                "revisar que imageUrl viaje como multipart y que "
                 "la descarga interna responda 200 en el loopback")})
     # Cortes explícitos: lo que no corrió también se dice.
     if not any(e["clase"] == "ssrf" and e["autenticada"]

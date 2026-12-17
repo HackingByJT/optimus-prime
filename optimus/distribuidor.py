@@ -255,7 +255,7 @@ def acciones_seguimiento(hallazgo: dict, host: str,
     if "ssrf" in titulo:
         add("ssrf-subida", "encadenado:ssrf-propio",
             _curl(f"{base}/profile/image/url", "-X", "POST",
-                  "--data-urlencode",
+                  "-F",
                   f"imageUrl=http://localhost:{puerto or 80}"
                   "/robots.txt"))
     if any(c in titulo for c in ("subida", "upload")):

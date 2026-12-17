@@ -683,13 +683,13 @@ class SSRFSubida(EspecialistaOWASP):
         # Se mantienen como sonda de superficie/diferencial y porque
         # el ejecutor valida que imageUrl solo apunte al loopback.
         return [
-            # Fase 10.3: formulario (la ruta lee imageUrl vía
-            # multer/urlencoded; con JSON no llega, corrida 13).
+            # Fase 10.4: multipart (la ruta lee imageUrl vía multer;
+            # con JSON/urlencoded no llega, corridas 13 y 14).
             _curl(f"{base}/profile/image/url", "-X", "POST",
-                  "--data-urlencode",
+                  "-F",
                   f"imageUrl=http://localhost:{puerto}/robots.txt"),
             _curl(f"{base}/profile/image/url", "-X", "POST",
-                  "--data-urlencode",
+                  "-F",
                   f"imageUrl=http://localhost:{puerto}"
                   "/optimus-inexistente-7f3a.txt"),
             # Fase 10: bypass de lista blanca por subcadena hacia el
