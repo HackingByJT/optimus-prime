@@ -1,4 +1,4 @@
-"""CLI de Optimus Prime (Fase 1: fundación segura + sandbox Kali)."""
+"""CLI de Optimus Prime (Fase 2: fundación, sandbox y orquestador)."""
 
 from __future__ import annotations
 
@@ -9,8 +9,11 @@ import sys
 from . import __version__
 from .contrato import ContratoInvalido, cargar_contrato
 from .egress import generar_plan, render_iptables, render_nftables
+from .especialistas import Reporte
+from .estado import Estado
 from .evidencia import registrar, verificar
 from .i18n import SUPPORTED_LANGUAGES, resolve_language, t
+from .orquestador import Orquestador
 
 
 def _language_from_argv(argv: list[str]) -> str | None:
@@ -144,6 +147,134 @@ def _cmd_egress(args: argparse.Namespace) -> int:
     return 0
 
 
+def _abrir_orquestador(args: argparse.Namespace) -> tuple[Estado, Orquestador]:
+    estado = Estado(args.db)
+    return estado, Orquestador(estado, args.evidencia)
+
+
+def _cmd_encargo_crear(args: argparse.Namespace) -> int:
+    try:
+        contrato = cargar_contrato(args.archivo)
+    except FileNotFoundError:
+        print(t(args.lang, "file_not_found", archivo=args.archivo),
+              file=sys.stderr)
+        return 2
+    except ContratoInvalido as exc:
+        print(t(args.lang, "contract_invalid"), file=sys.stderr)
+        for error in exc.errores:
+            print(f"  - {error}", file=sys.stderr)
+        return 1
+    estado, orquestador = _abrir_orquestador(args)
+    with estado:
+        encargo_id = orquestador.crear_encargo(contrato)
+        tareas = estado.listar_tareas(encargo_id)
+    print(t(args.lang, "engagement_created", id=encargo_id,
+            nombre=contrato.nombre, tareas=len(tareas)))
+    return 0
+
+
+def _cmd_encargo_estado(args: argparse.Namespace) -> int:
+    estado, _ = _abrir_orquestador(args)
+    with estado:
+        try:
+            resumen = estado.resumen(args.encargo_id)
+        except KeyError:
+            print(t(args.lang, "engagement_not_found", id=args.encargo_id),
+                  file=sys.stderr)
+            return 1
+    print(t(args.lang, "engagement_summary", id=args.encargo_id,
+            nombre=resumen["encargo"], estado=resumen["estado"]))
+    print(t(args.lang, "summary_targets", cantidad=resumen["objetivos"]))
+    detalle_tareas = ", ".join(
+        f"{nombre} {cantidad}"
+        for nombre, cantidad in resumen["tareas"].items() if cantidad
+    ) or t(args.lang, "none")
+    print(t(args.lang, "summary_tasks", detalle=detalle_tareas))
+    detalle_hallazgos = ", ".join(
+        f"{nombre} {cantidad}"
+        for nombre, cantidad in resumen["hallazgos"].items() if cantidad
+    ) or t(args.lang, "none")
+    print(t(args.lang, "summary_findings", detalle=detalle_hallazgos))
+    print(t(args.lang, "summary_denials", cantidad=resumen["denegaciones"]))
+    return 0
+
+
+def _cmd_encargo_plan(args: argparse.Namespace) -> int:
+    estado, orquestador = _abrir_orquestador(args)
+    with estado:
+        try:
+            tareas = orquestador.generar_plan(args.encargo_id)
+        except KeyError:
+            print(t(args.lang, "engagement_not_found", id=args.encargo_id),
+                  file=sys.stderr)
+            return 1
+    print(t(args.lang, "plan_header", id=args.encargo_id))
+    if not tareas:
+        print(t(args.lang, "no_tasks"))
+    for tarea in tareas:
+        print(t(args.lang, "task_line", id=tarea.id, fase=tarea.fase,
+                especialista=tarea.especialista, titulo=tarea.titulo,
+                estado=tarea.estado))
+    return 0
+
+
+def _cmd_tarea_listar(args: argparse.Namespace) -> int:
+    estado, _ = _abrir_orquestador(args)
+    with estado:
+        try:
+            estado.obtener_encargo(args.encargo_id)
+        except KeyError:
+            print(t(args.lang, "engagement_not_found", id=args.encargo_id),
+                  file=sys.stderr)
+            return 1
+        tareas = estado.listar_tareas(args.encargo_id)
+    if not tareas:
+        print(t(args.lang, "no_tasks"))
+    for tarea in tareas:
+        print(t(args.lang, "task_line", id=tarea.id, fase=tarea.fase,
+                especialista=tarea.especialista, titulo=tarea.titulo,
+                estado=tarea.estado))
+    return 0
+
+
+def _cmd_hallazgo_listar(args: argparse.Namespace) -> int:
+    estado, _ = _abrir_orquestador(args)
+    with estado:
+        try:
+            estado.obtener_encargo(args.encargo_id)
+        except KeyError:
+            print(t(args.lang, "engagement_not_found", id=args.encargo_id),
+                  file=sys.stderr)
+            return 1
+        hallazgos = estado.listar_hallazgos(args.encargo_id)
+    if not hallazgos:
+        print(t(args.lang, "no_findings"))
+    for hallazgo in hallazgos:
+        destino = hallazgo.host or "—"
+        if hallazgo.puerto:
+            destino += f":{hallazgo.puerto}"
+        print(t(args.lang, "finding_line", severidad=hallazgo.severidad,
+                titulo=hallazgo.titulo, destino=destino,
+                cwe=f" ({hallazgo.cwe})" if hallazgo.cwe else "",
+                estado=hallazgo.estado))
+    return 0
+
+
+def _cmd_informe_generar(args: argparse.Namespace) -> int:
+    estado, orquestador = _abrir_orquestador(args)
+    with estado:
+        try:
+            destino = Reporte(orquestador).guardar_informe(
+                args.encargo_id, args.salida
+            )
+        except KeyError:
+            print(t(args.lang, "engagement_not_found", id=args.encargo_id),
+                  file=sys.stderr)
+            return 1
+    print(t(args.lang, "report_written", ruta=destino))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     lang = resolve_language(_language_from_argv(argv))
@@ -220,6 +351,77 @@ def main(argv: list[str] | None = None) -> int:
                           choices=["iptables", "nftables"], default="iptables",
                           help=t(lang, "egress_format_help"))
     p_egress.set_defaults(func=_cmd_egress)
+
+    def _opciones_estado(p: argparse.ArgumentParser) -> None:
+        p.add_argument("--db", default="estado.db",
+                       help=t(lang, "db_help"))
+        p.add_argument("--evidencia", "--evidence", dest="evidencia",
+                       default="evidencia.jsonl",
+                       help=t(lang, "evidence_file_help"))
+
+    p_encargo = sub.add_parser(
+        "encargo", aliases=["engagement"], parents=[language_parent],
+        help=t(lang, "engagement_help"))
+    sub_encargo = p_encargo.add_subparsers(dest="subcomando", required=True)
+    p_crear = sub_encargo.add_parser(
+        "crear", aliases=["create"], parents=[language_parent],
+        help=t(lang, "engagement_create_help"))
+    p_crear.add_argument("archivo", help=t(lang, "contract_file_help"))
+    _opciones_estado(p_crear)
+    p_crear.set_defaults(func=_cmd_encargo_crear)
+    p_estado = sub_encargo.add_parser(
+        "estado", aliases=["status"], parents=[language_parent],
+        help=t(lang, "engagement_status_help"))
+    p_estado.add_argument("encargo_id", type=int,
+                          help=t(lang, "engagement_id_help"))
+    _opciones_estado(p_estado)
+    p_estado.set_defaults(func=_cmd_encargo_estado)
+    p_plan = sub_encargo.add_parser(
+        "plan", parents=[language_parent],
+        help=t(lang, "engagement_plan_help"))
+    p_plan.add_argument("encargo_id", type=int,
+                        help=t(lang, "engagement_id_help"))
+    _opciones_estado(p_plan)
+    p_plan.set_defaults(func=_cmd_encargo_plan)
+
+    p_tarea = sub.add_parser(
+        "tarea", aliases=["task"], parents=[language_parent],
+        help=t(lang, "task_help"))
+    sub_tarea = p_tarea.add_subparsers(dest="subcomando", required=True)
+    p_tarea_listar = sub_tarea.add_parser(
+        "listar", aliases=["list"], parents=[language_parent],
+        help=t(lang, "task_list_help"))
+    p_tarea_listar.add_argument("encargo_id", type=int,
+                                help=t(lang, "engagement_id_help"))
+    _opciones_estado(p_tarea_listar)
+    p_tarea_listar.set_defaults(func=_cmd_tarea_listar)
+
+    p_hallazgo = sub.add_parser(
+        "hallazgo", aliases=["finding"], parents=[language_parent],
+        help=t(lang, "finding_help"))
+    sub_hallazgo = p_hallazgo.add_subparsers(dest="subcomando", required=True)
+    p_hallazgo_listar = sub_hallazgo.add_parser(
+        "listar", aliases=["list"], parents=[language_parent],
+        help=t(lang, "finding_list_help"))
+    p_hallazgo_listar.add_argument("encargo_id", type=int,
+                                   help=t(lang, "engagement_id_help"))
+    _opciones_estado(p_hallazgo_listar)
+    p_hallazgo_listar.set_defaults(func=_cmd_hallazgo_listar)
+
+    p_informe = sub.add_parser(
+        "informe", aliases=["report"], parents=[language_parent],
+        help=t(lang, "report_help"))
+    sub_informe = p_informe.add_subparsers(dest="subcomando", required=True)
+    p_informe_generar = sub_informe.add_parser(
+        "generar", aliases=["generate"], parents=[language_parent],
+        help=t(lang, "report_generate_help"))
+    p_informe_generar.add_argument("encargo_id", type=int,
+                                   help=t(lang, "engagement_id_help"))
+    p_informe_generar.add_argument(
+        "--salida", "--output", dest="salida", default="informe.md",
+        help=t(lang, "report_output_help"))
+    _opciones_estado(p_informe_generar)
+    p_informe_generar.set_defaults(func=_cmd_informe_generar)
 
     args = parser.parse_args(argv)
     # --lang may appear before or after the subcommand; environment and the

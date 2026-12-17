@@ -18,7 +18,7 @@ _MESSAGES: dict[str, dict[str, str]] = {
     "es": {
         "cli_description": (
             "Optimus Prime — solo uso autorizado. "
-            "Fase 1: contrato, evidencia y sandbox Kali con egress solo al contrato."
+            "Fase 2: contrato, evidencia, sandbox Kali y orquestador con agentes por fase."
         ),
         "language_help": "idioma de los mensajes: es (defecto) o en",
         "validate_help": "valida un contrato de alcance JSON",
@@ -54,11 +54,38 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "sandbox_simulation": "[simulación] {comando}",
         "egress_help": "genera la allowlist de egress desde el contrato",
         "egress_format_help": "formato de reglas: iptables (defecto) o nftables",
+
+        "engagement_help": "encargos: crear, estado o plan",
+        "engagement_create_help": "crea un encargo desde un contrato válido y genera el plan",
+        "engagement_status_help": "resumen del encargo",
+        "engagement_plan_help": "plan de tareas por fases",
+        "task_help": "tareas del encargo",
+        "task_list_help": "lista las tareas del encargo",
+        "finding_help": "hallazgos del encargo",
+        "finding_list_help": "lista los hallazgos por severidad",
+        "report_help": "informe del encargo",
+        "report_generate_help": "genera informe.md desde el estado y la evidencia",
+        "db_help": "ruta de la base de estado SQLite (defecto: estado.db)",
+        "engagement_id_help": "id del encargo",
+        "report_output_help": "ruta del informe (defecto: informe.md)",
+        "engagement_created": "Encargo {id} creado: {nombre} ({tareas} tareas en el plan)",
+        "engagement_not_found": "Error: encargo no existe: {id}",
+        "engagement_summary": "Encargo {id}: {nombre} — estado {estado}",
+        "summary_targets": "  Objetivos: {cantidad}",
+        "summary_tasks": "  Tareas: {detalle}",
+        "summary_findings": "  Hallazgos: {detalle}",
+        "summary_denials": "  Denegaciones de la puerta: {cantidad}",
+        "plan_header": "Plan del encargo {id} (recon → web → reporte):",
+        "task_line": "  [{id}] {fase}/{especialista} {titulo} — {estado}",
+        "finding_line": "  [{severidad}] {titulo} ({destino}){cwe} — {estado}",
+        "no_tasks": "  (sin tareas)",
+        "no_findings": "  (sin hallazgos registrados)",
+        "report_written": "Informe generado: {ruta}",
     },
     "en": {
         "cli_description": (
             "Optimus Prime — authorized use only. "
-            "Phase 1: contract, evidence, and Kali sandbox with contract-only egress."
+            "Phase 2: contract, evidence, Kali sandbox, and orchestrator with phase agents."
         ),
         "language_help": "message language: es (default) or en",
         "validate_help": "validate a JSON scope contract",
@@ -94,6 +121,33 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "sandbox_simulation": "[dry-run] {comando}",
         "egress_help": "generate the egress allowlist from the contract",
         "egress_format_help": "rules format: iptables (default) or nftables",
+
+        "engagement_help": "engagements: create, status or plan",
+        "engagement_create_help": "create an engagement from a valid contract and generate the plan",
+        "engagement_status_help": "engagement summary",
+        "engagement_plan_help": "task plan by phase",
+        "task_help": "engagement tasks",
+        "task_list_help": "list the engagement tasks",
+        "finding_help": "engagement findings",
+        "finding_list_help": "list findings by severity",
+        "report_help": "engagement report",
+        "report_generate_help": "generate informe.md from state and evidence",
+        "db_help": "path to the SQLite state database (default: estado.db)",
+        "engagement_id_help": "engagement id",
+        "report_output_help": "report path (default: informe.md)",
+        "engagement_created": "Engagement {id} created: {nombre} ({tareas} tasks in the plan)",
+        "engagement_not_found": "Error: engagement does not exist: {id}",
+        "engagement_summary": "Engagement {id}: {nombre} — status {estado}",
+        "summary_targets": "  Targets: {cantidad}",
+        "summary_tasks": "  Tasks: {detalle}",
+        "summary_findings": "  Findings: {detalle}",
+        "summary_denials": "  Gate denials: {cantidad}",
+        "plan_header": "Plan for engagement {id} (recon → web → report):",
+        "task_line": "  [{id}] {fase}/{especialista} {titulo} — {estado}",
+        "finding_line": "  [{severidad}] {titulo} ({destino}){cwe} — {estado}",
+        "no_tasks": "  (no tasks)",
+        "no_findings": "  (no findings recorded)",
+        "report_written": "Report generated: {ruta}",
     },
 }
 

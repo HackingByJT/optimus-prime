@@ -1,0 +1,405 @@
+"""Especialistas por fase (Fase 2): recon, web y reporte.
+
+Cada especialista trabaja con contexto acotado y pasa por la puerta del
+orquestador antes de registrar cualquier acción contra un objetivo.
+Las herramientas reales se invocan con ejecutores inyectables (como en
+``sesiones.py``): en producción, comandos dentro del sandbox Kali; en
+pruebas, salidas fijas. Ningún especialista toca la red por su cuenta.
+"""
+
+from __future__ import annotations
+
+import re
+import xml.etree.ElementTree as ET
+from collections.abc import Callable
+from pathlib import Path
+
+from .estado import ORDEN_SEVERIDAD, Estado, Hallazgo
+from .evidencia import verificar as verificar_evidencia
+from .orquestador import Orquestador
+from .puerta import Decision
+
+EjecutorComando = Callable[[list[str]], str]
+
+_RE_CWE = re.compile(r"^(?:CWE-)?(\d{1,6})$", re.IGNORECASE)
+
+
+def normalizar_cwe(cwe: str | None) -> str | None:
+    """Normaliza ``79`` o ``cwe-79`` a ``CWE-79``; None si no es válido."""
+    if not cwe:
+        return None
+    coincidencia = _RE_CWE.match(cwe.strip())
+    if not coincidencia:
+        raise ValueError(f"CWE no válido: {cwe!r} (formato: CWE-79)")
+    return f"CWE-{int(coincidencia.group(1))}"
+
+
+# -- recon -----------------------------------------------------------------
+
+
+def parsear_nmap_xml(texto: str) -> list[dict]:
+    """Parsea la salida XML de nmap (``-oX``) a inventario de activos.
+
+    Devuelve una lista de dicts: host, estado y puertos abiertos con
+    servicio y versión cuando nmap los detectó.
+    """
+    try:
+        raiz = ET.fromstring(texto)
+    except ET.ParseError as exc:
+        raise ValueError(f"XML de nmap no válido: {exc}") from exc
+    activos: list[dict] = []
+    for host in raiz.iter("host"):
+        estado = host.find("status")
+        direccion = None
+        for addr in host.findall("address"):
+            if addr.get("addrtype") in ("ipv4", "ipv6"):
+                direccion = addr.get("addr")
+                break
+            if direccion is None:
+                direccion = addr.get("addr")
+        if not direccion:
+            continue
+        puertos: list[dict] = []
+        for puerto in host.iter("port"):
+            estado_puerto = puerto.find("state")
+            if estado_puerto is None or estado_puerto.get("state") != "open":
+                continue
+            servicio = puerto.find("service")
+            nombre = servicio.get("name", "") if servicio is not None else ""
+            version = ""
+            if servicio is not None:
+                version = " ".join(
+                    parte for parte in (
+                        servicio.get("product", ""), servicio.get("version", "")
+                    ) if parte
+                ).strip()
+            puertos.append({
+                "puerto": int(puerto.get("portid", "0")),
+                "protocolo": puerto.get("protocol", "tcp"),
+                "servicio": nombre,
+                "version": version,
+            })
+        activos.append({
+            "host": direccion,
+            "estado": estado.get("state", "") if estado is not None else "",
+            "puertos": sorted(puertos, key=lambda p: p["puerto"]),
+        })
+    return activos
+
+
+class Recon:
+    """Especialista de reconocimiento: inventario de activos y puertos."""
+
+    def __init__(self, orquestador: Orquestador) -> None:
+        self.orquestador = orquestador
+        self.estado: Estado = orquestador.estado
+
+    def importar_nmap(self, encargo_id: int, texto_xml: str) -> dict:
+        """Registra el inventario de una salida nmap, solo en alcance.
+
+        Cada host descubierto pasa por la puerta con la acción
+        ``reconocimiento``: el que esté fuera del contrato no se
+        registra como objetivo y la denegación queda en la evidencia.
+        """
+        registrados: list[str] = []
+        denegados: list[str] = []
+        for activo in parsear_nmap_xml(texto_xml):
+            host = activo["host"]
+            decision = self.orquestador.proponer_accion(
+                encargo_id, host, "reconocimiento"
+            )
+            if not decision.permitido:
+                denegados.append(host)
+                continue
+            servicios = {
+                str(p["puerto"]): {
+                    "protocolo": p["protocolo"], "servicio": p["servicio"],
+                    "version": p["version"],
+                }
+                for p in activo["puertos"]
+            }
+            self.estado.registrar_objetivo(
+                encargo_id, "ip", host,
+                puertos=[p["puerto"] for p in activo["puertos"]],
+                servicios=servicios, origen="recon",
+                estado="descubierto" if activo["estado"] == "up"
+                       else "en_alcance",
+            )
+            registrados.append(host)
+        self.orquestador.registrar_evento(
+            encargo_id, "recon_importado",
+            f"Inventario recon: {len(registrados)} activos en alcance, "
+            f"{len(denegados)} fuera de alcance denegados",
+            {"registrados": registrados, "denegados": denegados},
+        )
+        return {"registrados": registrados, "denegados": denegados}
+
+    def ejecutar(self, contexto: dict,
+                 ejecutor: EjecutorComando) -> dict:
+        """Corre nmap contra el objetivo de la tarea vía el ejecutor.
+
+        El comando se construye aquí; quién lo ejecuta (sandbox real o
+        salida fija en pruebas) lo decide el ejecutor inyectado. La
+        puerta ya autorizó la tarea antes de llegar a este punto.
+        """
+        host = contexto["tarea"]["host"]
+        comando = ["nmap", "-sV", "-oX", "-", host]
+        salida = ejecutor(comando)
+        resultado = self.importar_nmap(contexto["encargo_id"], salida)
+        return {"comando": comando, **resultado}
+
+
+# -- web -------------------------------------------------------------------
+
+
+class Web:
+    """Especialista web: comprobaciones autorizadas y hallazgos."""
+
+    def __init__(self, orquestador: Orquestador) -> None:
+        self.orquestador = orquestador
+        self.estado: Estado = orquestador.estado
+
+    def registrar_comprobacion(self, encargo_id: int, host: str,
+                               nombre: str, resultado: str,
+                               puerto: int | None = None,
+                               detalle: str = "") -> Decision:
+        """Registra una comprobación web si la puerta la permite."""
+        decision = self.orquestador.proponer_accion(
+            encargo_id, host, "explotacion", puerto=puerto
+        )
+        if decision.permitido:
+            destino = host if puerto is None else f"{host}:{puerto}"
+            self.orquestador.registrar_evento(
+                encargo_id, "comprobacion_web",
+                f"Comprobación web «{nombre}» en {destino}: {resultado}"
+                + (f" — {detalle}" if detalle else ""),
+                {"host": host, "puerto": puerto, "comprobacion": nombre,
+                 "resultado": resultado},
+            )
+        return decision
+
+    def registrar_hallazgo(self, encargo_id: int, titulo: str,
+                           severidad: str, host: str,
+                           puerto: int | None = None,
+                           descripcion: str = "", evidencia: str = "",
+                           cwe: str | None = None,
+                           tarea_id: int | None = None,
+                           estado: str = "confirmado") -> Hallazgo | None:
+        """Registra un hallazgo con severidad/CWE si está en alcance.
+
+        Fuera de alcance devuelve None y la denegación queda registrada;
+        nunca se guarda un hallazgo contra un objetivo no autorizado.
+        """
+        decision = self.orquestador.proponer_accion(
+            encargo_id, host, "explotacion", puerto=puerto
+        )
+        if not decision.permitido:
+            return None
+        hallazgo = self.estado.registrar_hallazgo(
+            encargo_id, titulo, severidad, descripcion=descripcion,
+            evidencia=evidencia, cwe=normalizar_cwe(cwe), host=host,
+            puerto=puerto, tarea_id=tarea_id, estado=estado,
+        )
+        self.orquestador.registrar_evento(
+            encargo_id, "hallazgo",
+            f"Hallazgo {hallazgo.severidad}: {titulo} en {host}"
+            + (f":{puerto}" if puerto else "")
+            + (f" ({hallazgo.cwe})" if hallazgo.cwe else ""),
+            {"hallazgo": hallazgo.id, "severidad": hallazgo.severidad,
+             "cwe": hallazgo.cwe, "host": host, "puerto": puerto},
+        )
+        return hallazgo
+
+    def ejecutar(self, contexto: dict,
+                 comprobaciones: list[dict]) -> dict:
+        """Aplica una lista de comprobaciones/hallazgos ya obtenidos.
+
+        Cada elemento: ``nombre``, ``resultado`` y opcionalmente
+        ``hallazgo`` con titulo/severidad/cwe/descripcion/evidencia.
+        La obtención real (herramienta en el sandbox) ocurre fuera; aquí
+        se impone la puerta y se registra con disciplina.
+        """
+        tarea = contexto["tarea"]
+        hechas = 0
+        hallazgos = 0
+        for comprobacion in comprobaciones:
+            decision = self.registrar_comprobacion(
+                contexto["encargo_id"], tarea["host"],
+                comprobacion["nombre"], comprobacion.get("resultado", ""),
+                puerto=tarea["puerto"],
+                detalle=comprobacion.get("detalle", ""),
+            )
+            if not decision.permitido:
+                continue
+            hechas += 1
+            datos = comprobacion.get("hallazgo")
+            if datos:
+                hallazgo = self.registrar_hallazgo(
+                    contexto["encargo_id"], datos["titulo"],
+                    datos["severidad"], tarea["host"],
+                    puerto=tarea["puerto"],
+                    descripcion=datos.get("descripcion", ""),
+                    evidencia=datos.get("evidencia", ""),
+                    cwe=datos.get("cwe"), tarea_id=tarea["id"],
+                )
+                if hallazgo is not None:
+                    hallazgos += 1
+        return {"comprobaciones": hechas, "hallazgos": hallazgos}
+
+
+# -- reporte ---------------------------------------------------------------
+
+
+class Reporte:
+    """Especialista de reporte: informe en español desde estado+evidencia."""
+
+    def __init__(self, orquestador: Orquestador) -> None:
+        self.orquestador = orquestador
+        self.estado: Estado = orquestador.estado
+
+    def generar_informe(self, encargo_id: int) -> str:
+        encargo = self.estado.obtener_encargo(encargo_id)
+        contrato = self.orquestador.contrato_de(encargo_id)
+        resumen = self.estado.resumen(encargo_id)
+        objetivos = self.estado.listar_objetivos(encargo_id)
+        tareas = self.estado.listar_tareas(encargo_id)
+        hallazgos = self.estado.listar_hallazgos(encargo_id)
+        denegaciones = self.estado.listar_eventos(encargo_id, "denegacion")
+
+        lineas: list[str] = [
+            f"# Informe de encargo — {encargo.nombre}",
+            "",
+            "> Informe generado por Optimus Prime a partir del estado del "
+            "encargo y su evidencia encadenada SHA-256. Solo uso "
+            "autorizado: todo lo aquí descrito ocurrió dentro del "
+            "contrato de alcance firmado.",
+            "",
+            "## Autorización y alcance",
+            "",
+            f"- **Autorización:** {contrato.autorizacion_referencia} "
+            f"(otorgada por {contrato.autorizacion_otorgada_por}, "
+            f"{contrato.autorizacion_fecha})",
+            f"- **Ventana:** {contrato.ventana_inicio.isoformat()} → "
+            f"{contrato.ventana_fin.isoformat()}",
+            f"- **Acciones permitidas:** "
+            f"{', '.join(sorted(contrato.acciones_permitidas))}",
+            f"- **Acciones prohibidas:** "
+            f"{', '.join(sorted(contrato.acciones_prohibidas)) or '(ninguna)'}",
+            f"- **Límite de ritmo:** "
+            f"{contrato.max_peticiones_por_segundo} peticiones/segundo",
+            f"- **Estado del encargo:** {encargo.estado}"
+            + (" (parada global activa)" if encargo.detenido else ""),
+            "",
+            "## Resumen",
+            "",
+            f"- Objetivos registrados: {resumen['objetivos']}",
+            "- Tareas: " + ", ".join(
+                f"{estado} {cantidad}"
+                for estado, cantidad in resumen["tareas"].items() if cantidad
+            ) or "- Tareas: ninguna",
+            "- Hallazgos por severidad: " + ", ".join(
+                f"{severidad} {cantidad}"
+                for severidad, cantidad in resumen["hallazgos"].items()
+                if cantidad
+            ) if any(resumen["hallazgos"].values())
+            else "- Hallazgos: ninguno registrado",
+            f"- Denegaciones de la puerta: {resumen['denegaciones']}",
+            "",
+            "## Objetivos e inventario",
+            "",
+        ]
+        if objetivos:
+            lineas += ["| Objetivo | Tipo | Origen | Puertos abiertos |",
+                       "|---|---|---|---|"]
+            for objetivo in objetivos:
+                puertos = ", ".join(
+                    f"{p} ({objetivo.servicios.get(str(p), {}).get('servicio', '?')})"
+                    if objetivo.servicios.get(str(p), {}).get("servicio")
+                    else str(p)
+                    for p in objetivo.puertos
+                ) or "—"
+                lineas.append(
+                    f"| {objetivo.valor} | {objetivo.tipo} | "
+                    f"{objetivo.origen} | {puertos} |"
+                )
+        else:
+            lineas.append("Sin objetivos registrados.")
+        lineas += ["", "## Tareas por fase", ""]
+        if tareas:
+            lineas += ["| # | Fase | Especialista | Tarea | Estado |",
+                       "|---|---|---|---|---|"]
+            for tarea in tareas:
+                lineas.append(
+                    f"| {tarea.id} | {tarea.fase} | {tarea.especialista} | "
+                    f"{tarea.titulo} | {tarea.estado} |"
+                )
+        else:
+            lineas.append("Sin tareas en el plan.")
+        lineas += ["", "## Hallazgos", ""]
+        if hallazgos:
+            for hallazgo in sorted(
+                hallazgos,
+                key=lambda h: (ORDEN_SEVERIDAD[h.severidad], h.id),
+            ):
+                destino = hallazgo.host or "—"
+                if hallazgo.puerto:
+                    destino += f":{hallazgo.puerto}"
+                lineas += [
+                    f"### [{hallazgo.severidad}] {hallazgo.titulo}",
+                    "",
+                    f"- **Objetivo:** {destino}",
+                    f"- **CWE:** {hallazgo.cwe or 'sin clasificar'}",
+                    f"- **Estado:** {hallazgo.estado}",
+                ]
+                if hallazgo.descripcion:
+                    lineas += ["", hallazgo.descripcion]
+                if hallazgo.evidencia:
+                    lineas += ["", f"**Evidencia:** {hallazgo.evidencia}"]
+                lineas.append("")
+        else:
+            lineas.append(
+                "Sin hallazgos registrados. Esto no prueba ausencia de "
+                "vulnerabilidades: prueba lo que se comprobó en el alcance."
+            )
+        lineas += ["", "## Denegaciones de la puerta de seguridad", ""]
+        if denegaciones:
+            lineas += [f"- {d.creado} — {d.detalle}" for d in denegaciones]
+        else:
+            lineas.append("Ninguna acción fue denegada durante el encargo.")
+        lineas += ["", "## Evidencia", ""]
+        ruta = self.orquestador.ruta_evidencia
+        if ruta is not None and Path(ruta).exists():
+            ok, errores = verificar_evidencia(ruta)
+            eventos = self.estado.listar_eventos(encargo_id)
+            hashes = [e.hash_evidencia for e in eventos if e.hash_evidencia]
+            lineas.append(
+                f"- Registro `{ruta}`: cadena SHA-256 "
+                + ("íntegra, verificada sin errores." if ok
+                   else f"NO íntegra: {'; '.join(errores)}")
+            )
+            if hashes:
+                lineas.append(f"- Último hash del encargo: `{hashes[-1]}`")
+        else:
+            lineas.append(
+                "- Sin archivo de evidencia asociado a este encargo."
+            )
+        lineas.append("")
+        return "\n".join(lineas)
+
+    def guardar_informe(self, encargo_id: int,
+                        ruta: str | Path = "informe.md") -> Path:
+        destino = Path(ruta)
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        destino.write_text(self.generar_informe(encargo_id),
+                           encoding="utf-8")
+        self.orquestador.registrar_evento(
+            encargo_id, "informe_generado",
+            f"Informe generado en {destino}",
+            {"ruta": str(destino)},
+        )
+        return destino
+
+    def ejecutar(self, contexto: dict,
+                 ruta: str | Path = "informe.md") -> dict:
+        destino = self.guardar_informe(contexto["encargo_id"], ruta)
+        return {"informe": str(destino)}
