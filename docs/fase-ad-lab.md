@@ -1,6 +1,6 @@
 # Fase AD-Lab — Active Directory real reproducible
 
-Sobre `e575c3f` (W5: ocho grafos + login robot). Versión **0.17.3**.
+Sobre `e575c3f` (W5: ocho grafos + login robot). Versión **0.17.4**.
 Cierra también el cosmético W5 en README/versión.
 
 ## Qué es
@@ -126,3 +126,15 @@ reset confirmado retira contenedores, red y solo los volúmenes AD.
 Fuera del reset no se borran volúmenes ni secretos, y nunca se toca
 `optimus-trabajo`. Si la red tuviera un contenedor ajeno, no se toca
 y el script falla con mensaje claro.
+
+## AD-Lab.4 — paquete de aprovisionamiento Samba
+
+En el VPS el provision falló: Debian separa el esquema AD
+(`AD_DS_*.ldf`) en `samba-ad-provision`, que solo es un *Recommends* de
+`samba-ad-dc`, y el Dockerfile instala con `--no-install-recommends`.
+Ahora se nombran explícitamente los recomendados que el DC sí usa:
+`samba-ad-provision` (esquema/provision), `samba-vfs-modules` (VFS de
+SYSVOL/GPO), `attr`/`acl` (xattrs y ACL POSIX de SYSVOL) y
+`python3-gpg` (subcomandos AD de `samba-tool`). Quedan fuera
+`libnss/libpam-winbind` (login/NSS del host), `bind9` (se usa el DNS
+interno de Samba) y `logrotate`, innecesarios en el contenedor.

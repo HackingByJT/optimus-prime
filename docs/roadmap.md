@@ -345,5 +345,8 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   nmap/LDIF reales del sandbox. Primera corrida en el VPS por medir.
 - AD-Lab.3: limpieza acotada de contenedores/red huérfanos tras
   fallo de red, sin borrar volúmenes ni secretos fuera del reset.
-- 388 pruebas automatizadas en verde. Detalle en
+- AD-Lab.4: `samba-ad-provision` y recomendados del DC nombrados en
+  el Dockerfile (con `--no-install-recommends` el provision fallaba
+  sin el esquema AD).
+- 389 pruebas automatizadas en verde. Detalle en
   [`fase-ad-lab.md`](fase-ad-lab.md).

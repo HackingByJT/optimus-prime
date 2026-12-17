@@ -80,6 +80,25 @@ class TestADLab(unittest.TestCase):
         self.assertIn("server min protocol = NT1", entrada)
         self.assertIn("guest ok = yes", entrada)
 
+    def test_dockerfile_paquetes_provision_gpo_sysvol(self):
+        # Regresión AD-Lab.4: con --no-install-recommends faltaba
+        # samba-ad-provision (esquema AD_DS_*.ldf) y el provision del
+        # VPS fallaba. Los demás Recommends del DC que sí se usan
+        # quedan nombrados; los de host no entran.
+        dockerfile = leer("lab/ad/Dockerfile.samba-ad")
+        self.assertIn("--no-install-recommends", dockerfile)
+        instalacion = dockerfile.split("apt-get install", 1)[1]
+        instalacion = instalacion.split("rm -rf", 1)[0]
+        paquetes = set(re.findall(r"[a-z0-9][a-z0-9+.-]*", instalacion))
+        for paquete in ("samba", "samba-ad-dc", "samba-ad-provision",
+                        "samba-vfs-modules", "winbind", "krb5-user",
+                        "ldb-tools", "ldap-utils", "smbclient",
+                        "python3-ldb", "python3-gpg", "attr", "acl"):
+            self.assertIn(paquete, paquetes)
+        for paquete in ("libnss-winbind", "libpam-winbind", "bind9",
+                        "logrotate"):
+            self.assertNotIn(paquete, paquetes)
+
     def test_contrato_ad_valido_y_sin_dominio_publico(self):
         contrato = cargar_contrato(
             str(RAIZ / "examples/contrato-ad-lab.json"))
@@ -145,7 +164,7 @@ class TestADLab(unittest.TestCase):
         self.assertEqual(resultado["cobertura_pct"], 100.0)
 
     def test_version_y_readme_w5_ad_lab(self):
-        self.assertEqual(__version__, "0.17.3")
+        self.assertEqual(__version__, "0.17.4")
         self.assertIn("Fase AD-Lab", leer("README.md"))
         self.assertIn("AD-Lab", leer("README.en.md"))
         self.assertIn("ocho", leer("README.md").lower())

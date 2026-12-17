@@ -2,10 +2,19 @@ FROM debian:bookworm-slim
 
 ENV DEBIAN_FRONTEND=noninteractive
 
+# Con --no-install-recommends hay que nombrar los Recommends que el DC
+# sí necesita: samba-ad-provision trae el esquema AD (AD_DS_*.ldf) sin el
+# que `samba-tool domain provision` falla; samba-vfs-modules aporta los
+# módulos VFS de SYSVOL/GPO (acl_xattr/dfs); attr/acl dan las utilidades
+# de xattrs/ACL POSIX para SYSVOL; python3-gpg lo usan subcomandos AD de
+# samba-tool. No hacen falta libnss/libpam-winbind (login/NSS del host),
+# bind9 (DNS interno de Samba) ni logrotate en el contenedor.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      samba samba-ad-dc winbind krb5-user ldb-tools ldap-utils \
-      smbclient dnsutils python3-ldb iproute2 procps ca-certificates openssl \
+      samba samba-ad-dc samba-ad-provision samba-vfs-modules \
+      winbind krb5-user ldb-tools ldap-utils \
+      smbclient dnsutils python3-ldb python3-gpg attr acl \
+      iproute2 procps ca-certificates openssl \
  && rm -rf /var/lib/apt/lists/*
 
 COPY lab/ad/scripts/entrypoint.sh /usr/local/bin/optimus-ad-entrypoint
