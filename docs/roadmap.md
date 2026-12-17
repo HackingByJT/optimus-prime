@@ -66,20 +66,23 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
 - Aplicaciones: web y API ahora; móvil APK/IPA y escritorio/AD fases futuras con requisitos documentados.
 - 146 pruebas automatizadas en verde. Detalle en [`fase-6-1-arsenal-y-distribuidor.md`](fase-6-1-arsenal-y-distribuidor.md).
 
-## Fase 6.2 — Detectores deterministas ✅ (actual)
+## Fase 6.2 — Detectores deterministas ✅
 
 - Corrida 6.1 medida: índice 43.0 (4 hallazgos, US$0.0358, cobertura 25%); el cuello de botella era el análisis del modelo, no la ejecución.
 - `optimus/detectores.py`: parsers deterministas de salidas curl/nikto/whatweb/nmap/gobuster/ffuf/sqlmap/hydra/testssl y plantillas (cabeceras, CORS, rutas sensibles, JWT, SQLi/NoSQL, XSS, open redirect, métodos, TLS, credenciales por defecto, CVE), con evidencia acotada, severidad, CWE, clase de benchmark y forma de ataque/corrección. Solo dispara con patrón en la salida.
 - Integración tras cada lote (ruta normal y distribuidor, incluido el lote encadenado), deduplicado por título+objetivo; el modelo sigue proponiendo acciones y hallazgos extra.
 - Estudio aplicado de Decepticon (fork HackingByJT/Decepticon, Apache-2.0): patrones tomados como diseño propio sin copiar código — salida acotada cabeza/cola, parseo JSON defensivo, estado fuera de la memoria del agente, registro serializado con merge por deduplicación, control positivo/negativo por detector y clasificación de errores reintentable/fatal. Detalle y atribución en [`fase-6-2-detectores.md`](fase-6-2-detectores.md).
-- 170 pruebas automatizadas en verde.
+- 170 pruebas automatizadas en verde. Corrida medida: índice 67.2 (26 hallazgos, US$0.0375) frente al 91.2 de ARTEX.
 
-## Fase 7 — Interfaz web en localhost
+## Fase 7 — Interfaz web en localhost ✅ (actual)
 
-- Panel web local tipo ARTEX servido solo en 127.0.0.1 (túnel SSH en el VPS): encargos, tareas, hallazgos, presupuesto, evidencia y benchmark.
-- Crear encargos con contrato, lanzar corridas y aprobar/denegar desde la web, con la misma puerta y topes del CLI/MCP.
+- Panel web local tipo ARTEX servido solo en 127.0.0.1 (puerto 8790; túnel SSH en el VPS), biblioteca estándar sin dependencias ni recursos externos, diseño oscuro propio responsive y selector básico es/en.
+- Token generado mostrado en consola al arrancar, como ARTEX: sin token solo login; cookie HttpOnly SameSite=Strict, CSRF en formularios, CSP y cabeceras de seguridad.
+- Encargos con estado/presupuesto/gasto, hallazgos por severidad con forma de ataque y corrección, tareas, denegaciones, benchmark contra la línea base ARTEX 91.2 y la última corrida, evidencia SHA-256 verificada y modelos eco/pro/local.
+- Acciones desde la web: crear encargo pegando o subiendo el contrato (inválido no crea), fijar presupuesto, lanzar corrida simulada o real en hilo, parada global, reanudar y generar/descargar informe. Misma puerta y topes del CLI/MCP; la web no amplía el alcance.
+- 185 pruebas automatizadas en verde. Detalle en [`fase-7-web-localhost.md`](fase-7-web-localhost.md).
 
-## Fase 8 — Grafo, defensa verificable y calidad medible
+## Fase 8 — Grafo, defensa verificable y calidad medible (siguiente)
 
 - Grafo de activos, identidades, hallazgos y cadenas de ataque.
 - Por cada hallazgo, regla o comprobación de detección y endurecimiento asociada; ciclo atacar → defender → verificar en el laboratorio propio.
