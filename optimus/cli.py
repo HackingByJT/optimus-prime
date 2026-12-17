@@ -1,4 +1,4 @@
-"""CLI de Optimus Prime (Fase 8: cobertura, grafo y defensa)."""
+"""CLI de Optimus Prime (Fase 11: móvil y escritorio)."""
 
 from __future__ import annotations
 
@@ -28,6 +28,8 @@ from .plantillas import listar_plantillas
 from .web import PUERTO_DEFECTO, servir_web
 from .wifi import EspecialistaWiFi
 from .host import analizar_nmap, importar_agente, recolectar_local
+from .aplicaciones import (ErrorAplicacion, analizar_escritorio,
+                           analizar_movil, informe_markdown)
 
 
 def _language_from_argv(argv: list[str]) -> str | None:
@@ -549,6 +551,47 @@ def _cmd_host_agente(args: argparse.Namespace) -> int:
     return _imprimir_host(args, importar_agente(datos))
 
 
+def _cmd_aplicacion(args: argparse.Namespace, analizador) -> int:
+    try:
+        resultado = analizador(args.archivo)
+    except FileNotFoundError:
+        print(t(args.lang, "file_not_found", archivo=args.archivo),
+              file=sys.stderr)
+        return 2
+    except (ErrorAplicacion, OSError) as exc:
+        print(t(args.lang, "app_error", error=exc), file=sys.stderr)
+        return 1
+    print(t(args.lang, "app_summary", tipo=resultado["tipo"],
+            archivo=resultado["archivo"],
+            formato=resultado.get("formato", "sin datos"),
+            hallazgos=len(resultado["hallazgos"]),
+            endpoints=len(resultado["endpoints"]),
+            secretos=len(resultado["secretos_redactados"])))
+    for hallazgo in resultado["hallazgos"]:
+        print(t(args.lang, "wifi_finding_line",
+                severidad=hallazgo["severidad"],
+                titulo=hallazgo["titulo"],
+                evidencia=hallazgo["evidencia"]))
+    if args.json:
+        Path(args.json).write_text(
+            json.dumps(resultado, ensure_ascii=False, indent=2),
+            encoding="utf-8")
+        print(t(args.lang, "app_written", ruta=args.json))
+    if args.informe:
+        Path(args.informe).write_text(
+            informe_markdown(resultado), encoding="utf-8")
+        print(t(args.lang, "app_written", ruta=args.informe))
+    return 0
+
+
+def _cmd_movil(args: argparse.Namespace) -> int:
+    return _cmd_aplicacion(args, analizar_movil)
+
+
+def _cmd_escritorio(args: argparse.Namespace) -> int:
+    return _cmd_aplicacion(args, analizar_escritorio)
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     lang = resolve_language(_language_from_argv(argv))
@@ -893,6 +936,25 @@ def main(argv: list[str] | None = None) -> int:
         "--salida", "--output", dest="salida",
         default="optimus-host.json", help=t(lang, "host_output_help"))
     p_host_agente.set_defaults(func=_cmd_host_agente)
+
+    for nombre, alias, ayuda, subayuda, funcion in (
+            ("movil", "mobile", "mobile_help", "mobile_analyze_help",
+             _cmd_movil),
+            ("escritorio", "desktop", "desktop_help",
+             "desktop_analyze_help", _cmd_escritorio)):
+        p_app = sub.add_parser(nombre, aliases=[alias],
+                               parents=[language_parent],
+                               help=t(lang, ayuda))
+        sub_app = p_app.add_subparsers(dest="subcomando", required=True)
+        p_analizar = sub_app.add_parser(
+            "analizar", aliases=["analyze"], parents=[language_parent],
+            help=t(lang, subayuda))
+        p_analizar.add_argument("archivo", help=t(lang, "app_file_help"))
+        p_analizar.add_argument("--json", dest="json",
+                                help=t(lang, "app_json_help"))
+        p_analizar.add_argument("--informe", "--report", dest="informe",
+                                help=t(lang, "app_report_help"))
+        p_analizar.set_defaults(func=funcion)
 
     args = parser.parse_args(argv)
     # --lang may appear before or after the subcommand; environment and the

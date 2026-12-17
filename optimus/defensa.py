@@ -69,6 +69,12 @@ _PATRONES: dict[str, tuple[str, str, list[str]]] = {
                   ["sin Content-Security-Policy",
                    "sin X-Content-Type-Options",
                    "sin Strict-Transport-Security"]),
+    "movil": ("movil", "paquete/manifiesto",
+              ["debuggable=true", "NSAllowsArbitraryLoads",
+               "cleartextTrafficPermitted=true", "secreto incrustado"]),
+    "escritorio": ("escritorio", "binario/cabecera",
+                   ["sin ASLR/PIE", "sin DEP/NX", "sección W+X",
+                    "función peligrosa importada"]),
     "generico": ("aplicacion", "ruta",
                  ["patrón de la evidencia del hallazgo"]),
 }

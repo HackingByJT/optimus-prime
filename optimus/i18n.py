@@ -18,7 +18,7 @@ _MESSAGES: dict[str, dict[str, str]] = {
     "es": {
         "cli_description": (
             "Optimus Prime — solo uso autorizado. "
-            "Fase 9: panel web profesional en localhost, sobre cobertura de clases, grafo de activos y paquete de defensa, detectores deterministas, distribuidor de agentes, plantillas, API, WiFi autorizado, especialistas OWASP, contrato, evidencia, sandbox, modelos, benchmark y MCP."
+            "Fase 11: análisis estático móvil y escritorio autorizado, sobre panel web profesional, cobertura de clases, grafo, defensa, detectores, distribuidor, plantillas, API, WiFi, host, contrato, evidencia, sandbox, modelos, benchmark y MCP."
         ),
         "language_help": "idioma de los mensajes: es (defecto) o en",
         "validate_help": "valida un contrato de alcance JSON",
@@ -149,11 +149,21 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "graph_output_help": "ruta del JSON del grafo (defecto: grafo.json)",
         "graph_written": "Grafo exportado: {ruta} ({nodos} nodos, {aristas} aristas)",
         "web_port_help": "puerto local del panel (defecto: 8790)",
+        "mobile_help": "móvil autorizado: análisis estático de APK/AAB/IPA propio o contratado, sin ejecutar",
+        "mobile_analyze_help": "analiza el paquete móvil como ZIP seguro, sin extraer a disco",
+        "desktop_help": "escritorio autorizado: análisis estático PE/ELF/Mach-O propio o contratado, sin ejecutar",
+        "desktop_analyze_help": "analiza cabeceras, protecciones, imports y cadenas del binario",
+        "app_file_help": "ruta del archivo propio o contratado",
+        "app_json_help": "ruta opcional para guardar el JSON completo",
+        "app_report_help": "ruta opcional para guardar el informe Markdown",
+        "app_summary": "{tipo} {archivo}: formato {formato}, {hallazgos} hallazgos, {endpoints} endpoints, {secretos} secretos redactados",
+        "app_written": "Escrito: {ruta}",
+        "app_error": "Error de aplicación: {error}",
     },
     "en": {
         "cli_description": (
             "Optimus Prime — authorized use only. "
-            "Phase 9: professional localhost web panel, on top of class coverage, asset graph, and defense package, deterministic finding detectors, agent dispatcher, templates, API, authorized WiFi, OWASP specialists, contract, evidence, sandbox, models, benchmark, and MCP."
+            "Phase 11: authorized static mobile and desktop analysis, on top of the professional web panel, class coverage, asset graph, defense, detectors, dispatcher, templates, API, WiFi, host, contract, evidence, sandbox, models, benchmark, and MCP."
         ),
         "language_help": "message language: es (default) or en",
         "validate_help": "validate a JSON scope contract",
@@ -284,6 +294,16 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "graph_output_help": "graph JSON path (default: grafo.json)",
         "graph_written": "Graph exported: {ruta} ({nodos} nodes, {aristas} edges)",
         "web_port_help": "local panel port (default: 8790)",
+        "mobile_help": "authorized mobile: static analysis of an owned/contracted APK/AAB/IPA, never executed",
+        "mobile_analyze_help": "analyze the mobile package as a safe ZIP, without extracting to disk",
+        "desktop_help": "authorized desktop: static PE/ELF/Mach-O analysis of an owned/contracted binary, never executed",
+        "desktop_analyze_help": "analyze binary headers, protections, imports, and strings",
+        "app_file_help": "path to the owned or contracted file",
+        "app_json_help": "optional path for the full JSON output",
+        "app_report_help": "optional path for the Markdown report",
+        "app_summary": "{tipo} {archivo}: format {formato}, {hallazgos} findings, {endpoints} endpoints, {secretos} redacted secrets",
+        "app_written": "Written: {ruta}",
+        "app_error": "Application error: {error}",
     },
 }
 

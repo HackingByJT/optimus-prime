@@ -30,6 +30,12 @@ def _clase(titulo: str, cwe: str | None) -> str:
         ("subida", ("subida", "upload", "archivo")),
         ("redirect", ("redirect", "redirección", "redireccion")),
         ("cors", ("cors",)),
+        ("movil", ("móvil", "movil", "android", "ios ", "apk", "ipa",
+                   "permiso", "deep link", "ats", "cleartext",
+                   "debuggable", "allowbackup", "componentes exportados")),
+        ("escritorio", ("escritorio", "aslr", "dep/nx", "canary",
+                        "relro", "mach-o", "sección escribible",
+                        "funciones peligrosas")),
         ("wifi", ("wifi", "wps", "wep", "wpa", "ap gemelo", "rogue",
                   "ssid")),
         ("host", ("host:", "smbv1", "firma smb", "firewall",
@@ -353,6 +359,47 @@ def forma_de_ataque(hallazgo: dict) -> dict:
                 "Telnet/FTP en claro) y exigir firma SMB.",
                 "Administración solo tras VPN/firewall con MFA; "
                 "firewall activo, disco cifrado y antivirus al día.",
+            ],
+        },
+        "movil": {
+            "pasos": [
+                "Analizar estáticamente el APK/AAB/IPA propio o "
+                "contratado, sin instalarlo ni ejecutarlo.",
+                "Contrastar manifiesto/Info.plist, permisos, "
+                "componentes exportados, ATS/cleartext, endpoints y "
+                "secretos redactados con el diseño esperado.",
+                "Confirmar en un dispositivo de laboratorio solo si "
+                "el contrato lo permite.",
+            ],
+            "comando": "python3 -m optimus movil analizar "
+                       "<archivo-propio.apk|ipa>",
+            "confirmacion": "El hallazgo aparece en el paquete "
+                            "analizado con evidencia redactada.",
+            "correccion": [
+                "Retirar secretos del cliente, usar HTTPS/ATS, "
+                "mínimos permisos y componentes no exportados.",
+                "Desactivar debuggable/get-task-allow y firmar la "
+                "versión de producción.",
+            ],
+        },
+        "escritorio": {
+            "pasos": [
+                "Analizar estáticamente el PE/ELF/Mach-O propio o "
+                "contratado, sin ejecutarlo.",
+                "Revisar protecciones, secciones W+X, imports "
+                "peligrosos, endpoints y secretos redactados.",
+                "Confirmar explotación solo en laboratorio y si el "
+                "contrato lo permite.",
+            ],
+            "comando": "python3 -m optimus escritorio analizar "
+                       "<binario-propio>",
+            "confirmacion": "La cabecera/imports confirman la "
+                            "protección ausente o el patrón detectado.",
+            "correccion": [
+                "Compilar con ASLR/PIE, DEP/NX, canary y RELRO "
+                "completo; firmar el binario.",
+                "Sustituir funciones peligrosas y retirar secretos "
+                "del cliente.",
             ],
         },
         "generico": {
