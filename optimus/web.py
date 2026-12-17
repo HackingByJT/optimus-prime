@@ -1,4 +1,4 @@
-"""Interfaz web profesional en localhost (Fase 9).
+"""Interfaz web profesional en localhost (Fase 9 + W1).
 
 Rediseño completo del panel de la Fase 7 tras compararlo con ARTEX
 (red de activos interactiva de la Fase 10):
@@ -23,6 +23,7 @@ import itertools
 import json
 import math
 import os
+import re
 import secrets
 import threading
 import time
@@ -261,6 +262,15 @@ _TEXTOS = {
         "restablecer": "Restablecer vista",
         "ayuda_grafo": "Rueda: zoom · Arrastrar: desplazar · Clic: detalle",
         "sin_grafo": "Sin nodos todavía: el grafo se construye al registrar objetivos, acciones y hallazgos.",
+        "tab_operacion": "Operación", "tab_trafico": "Tráfico / Evidencia",
+        "tab_activos": "Activos", "actividad_vivo": "Actividad en vivo",
+        "buscar_global": "Buscar encargos, hallazgos, CWE, endpoints…",
+        "buscar_global_ayuda": "Ctrl+K para buscar · ↑↓ para moverte · Enter para abrir · Esc para cerrar",
+        "sin_resultados": "Sin resultados para esa búsqueda.",
+        "cargando": "Cargando…", "trafico_ayuda": "Intercambios y evidencia registrados por la corrida, enlazados al hallazgo cuando existe. Secretos redactados.",
+        "hash_evidencia": "Hash de evidencia", "ver_hallazgo": "Ver hallazgo",
+        "sin_trafico": "Sin tráfico ni evidencia registrados todavía.",
+        "conexion_vivo": "Conectado en vivo", "conexion_pausa": "Reconectando…",
     },
     "en": {
         "titulo": "Optimus Prime — local panel",
@@ -449,6 +459,15 @@ _TEXTOS = {
         "restablecer": "Reset view",
         "ayuda_grafo": "Wheel: zoom · Drag: pan · Click: detail",
         "sin_grafo": "No nodes yet: the graph is built as targets, actions and findings are recorded.",
+        "tab_operacion": "Operation", "tab_trafico": "Traffic / Evidence",
+        "tab_activos": "Assets", "actividad_vivo": "Live activity",
+        "buscar_global": "Search engagements, findings, CWE, endpoints…",
+        "buscar_global_ayuda": "Ctrl+K to search · ↑↓ to move · Enter to open · Esc to close",
+        "sin_resultados": "No results for that search.",
+        "cargando": "Loading…", "trafico_ayuda": "Exchanges and evidence recorded by the run, linked to the finding when one exists. Secrets redacted.",
+        "hash_evidencia": "Evidence hash", "ver_hallazgo": "View finding",
+        "sin_trafico": "No traffic or evidence recorded yet.",
+        "conexion_vivo": "Live connected", "conexion_pausa": "Reconnecting…",
     },
 }
 
@@ -913,6 +932,27 @@ main{padding:1rem 1rem 2rem}.rejilla.ancha{grid-template-columns:1fr}}
 .rejilla{grid-template-columns:1fr}.donut-envoltura{justify-content:center}.grafo-ayuda{display:none}
 .grafo-detalle{position:static;width:auto;max-height:none;margin-top:.8rem;transform:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Fase W1: pestañas, Ctrl+K, toasts, esqueletos, tráfico */
+.pestanas{display:flex;gap:.35rem;flex-wrap:wrap;margin:1rem 0}
+.pestanas button{background:var(--panel2);color:var(--suave);border:1px solid var(--borde)}
+.pestanas button[aria-selected="true"]{background:var(--primario);color:var(--primario-texto)}
+.panel-pestana[hidden]{display:none}
+.paleta-fondo{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:80;display:none;align-items:flex-start;justify-content:center;padding:8vh 1rem 1rem}
+.paleta-fondo.abierta{display:flex}
+.paleta{background:var(--panel);color:var(--texto);border:1px solid var(--borde);border-radius:14px;box-shadow:var(--sombra2);width:min(640px,100%);overflow:hidden}
+.paleta input{width:100%;border:0;border-bottom:1px solid var(--borde);padding:1rem;font-size:1rem;background:transparent;color:var(--texto)}
+.paleta .resultados{max-height:50vh;overflow:auto}
+.paleta .resultado{display:block;padding:.65rem 1rem;text-decoration:none}
+.paleta .resultado.activo,.paleta .resultado:hover{background:var(--panel2)}
+.paleta .ayuda{padding:.5rem 1rem;color:var(--suave);font-size:.78rem;border-top:1px solid var(--borde)}
+.toasts{position:fixed;right:1rem;bottom:1rem;z-index:90;display:grid;gap:.5rem;max-width:min(360px,90vw)}
+.toast{background:var(--panel);color:var(--texto);border:1px solid var(--borde);border-left:4px solid var(--azul);border-radius:10px;box-shadow:var(--sombra2);padding:.7rem .9rem}
+.toast.error{border-left-color:var(--rojo)}.toast.ok{border-left-color:var(--verde)}
+.esqueleto{border-radius:8px;min-height:1rem;background:linear-gradient(90deg,var(--panel2),var(--panel3),var(--panel2));background-size:200% 100%;animation:esqueleto 1.2s infinite}
+@keyframes esqueleto{to{background-position:-200% 0}}
+kbd{font-family:var(--mono);font-size:.72rem;border:1px solid var(--borde3);border-bottom-width:2px;border-radius:5px;padding:.05rem .35rem;color:var(--suave)}
+.trafico-item{border-top:1px solid var(--borde);padding:.7rem 0}.trafico-item pre{white-space:pre-wrap;word-break:break-word}
 """
 
 
@@ -948,6 +988,42 @@ def _esc(valor: object) -> str:
 _VENTANA_ACTIVIDAD_S = 120.0
 _VENTANA_TAREA_S = 900.0
 
+
+# ------------------------------------------------- Fase W1: datos en vivo
+
+_PATRONES_SECRETO = (
+    (re.compile(r"sk-[A-Za-z0-9_-]{8,}"), "[redactado]"),
+    (re.compile(r"(?i)bearer\s+[A-Za-z0-9._~+/-]{8,}"), "Bearer [redactado]"),
+    (re.compile(r"eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}"),
+     "[jwt-redactado]"),
+    (re.compile(r"(?i)(api[_-]?key|token|password|passwd|clave|secret|authorization)"
+                r"(\s*[:=]\s*)[^\s,;\"']+"), r"\1\2[redactado]"),
+)
+
+
+def _redactar(texto: object, limite: int = 600) -> str:
+    """Texto seguro para SSE/búsqueda: sin secretos y acotado."""
+    salida = "" if texto is None else str(texto)
+    for patron, reemplazo in _PATRONES_SECRETO:
+        salida = patron.sub(reemplazo, salida)
+    return salida[:limite]
+
+
+def _evento_publico(evento, encargo_nombre: str = "") -> dict:
+    datos = {}
+    for clave, valor in (evento.datos or {}).items():
+        if clave.lower() in ("token", "clave", "password", "secret",
+                             "api_key", "authorization", "cookie"):
+            continue
+        if isinstance(valor, (str, int, float, bool)) or valor is None:
+            datos[clave] = _redactar(valor, 200) if isinstance(valor, str) else valor
+    return {"id": evento.id, "encargo_id": evento.encargo_id,
+            "encargo_nombre": encargo_nombre, "tipo": evento.tipo,
+            "detalle": _redactar(evento.detalle), "datos": datos,
+            "hash_evidencia": evento.hash_evidencia,
+            "creado": evento.creado}
+
+
 class AplicacionWeb:
     """Panel local: estado, orquestador y corridas en hilo."""
 
@@ -970,6 +1046,8 @@ class AplicacionWeb:
         self._lock_corridas = threading.Lock()
         self._manifiesto = None
         self._manifiesto_intentado = False
+        self.sse_latido_s = 15.0  # heartbeat SSE; tests lo acortan
+        self.sse_sondeo_s = 0.5
 
     # -- autenticación ----------------------------------------------------
 
@@ -1048,6 +1126,94 @@ class AplicacionWeb:
                                "encargo_nombre": encargo.nombre})
         salida.sort(key=lambda d: d["evento"].id, reverse=True)
         return salida[:limite]
+
+
+    def eventos_desde(self, encargo_id: int | None, desde: int,
+                      limite: int = 100) -> list[dict]:
+        """Eventos con id > cursor, en orden, redactados (SSE W1)."""
+        salida = []
+        encargos = ([self.estado.obtener_encargo(encargo_id)]
+                    if encargo_id else self.estado.listar_encargos())
+        for encargo in encargos:
+            for evento in self.estado.listar_eventos(encargo.id):
+                if evento.id > desde:
+                    salida.append(_evento_publico(evento, encargo.nombre))
+        salida.sort(key=lambda d: d["id"])
+        return salida[:max(1, min(limite, 500))]
+
+    def buscar_global(self, consulta: str, limite: int = 30) -> list[dict]:
+        """Índice Ctrl+K: secciones, encargos, hallazgos y endpoints."""
+        q = _redactar(consulta, 120).strip().lower()
+        resultados = []
+        for ruta, clave in _NAV:
+            resultados.append({"tipo": "seccion",
+                               "titulo": _TEXTOS["es"][clave],
+                               "detalle": ruta, "href": ruta})
+        for encargo in self.estado.listar_encargos():
+            resultados.append({
+                "tipo": "encargo", "titulo": f"#{encargo.id} {encargo.nombre}",
+                "detalle": encargo.estado, "href": f"/encargo/{encargo.id}"})
+            for nodo in self.grafo_encargo(encargo.id)["nodos"]:
+                if nodo.get("tipo") == "endpoint":
+                    resultados.append({
+                        "tipo": "endpoint",
+                        "titulo": _redactar(nodo.get("etiqueta"), 160),
+                        "detalle": f"#{encargo.id} {encargo.nombre}",
+                        "href": f"/activos?encargo={encargo.id}"})
+        for d in self.hallazgos_todos():
+            h = d["hallazgo"]
+            resultados.append({
+                "tipo": "hallazgo",
+                "titulo": _redactar(h.titulo, 200),
+                "detalle": " · ".join(x for x in (
+                    h.severidad, h.cwe or "", d["clase"],
+                    f"#{d['encargo_id']}") if x),
+                "href": f"/encargo/{d['encargo_id']}#h-{h.id}"})
+        if q:
+            resultados = [r for r in resultados
+                          if q in (r["titulo"] + " " + r["detalle"]).lower()]
+        return resultados[:max(1, min(limite, 100))]
+
+    def trafico_evidencia(self, encargo_id: int) -> list[dict]:
+        """Tráfico/evidencia del encargo enlazado a hallazgos (W1).
+
+        No hay tabla de intercambios HTTP: se enlaza lo registrado
+        (eventos de acción/corrida/denegación/detectores con hash de
+        evidencia y la evidencia de cada hallazgo por tarea/título).
+        """
+        hallazgos = self.estado.listar_hallazgos(encargo_id)
+        por_tarea = {h.tarea_id: h for h in hallazgos if h.tarea_id}
+        items = []
+        for h in hallazgos:
+            if h.evidencia:
+                items.append({
+                    "tipo": "evidencia", "creado": h.creado,
+                    "titulo": _redactar(h.titulo, 200),
+                    "detalle": _redactar(h.evidencia, 800),
+                    "hash_evidencia": None, "hallazgo_id": h.id,
+                    "severidad": h.severidad})
+        for evento in self.estado.listar_eventos(encargo_id):
+            if evento.tipo not in ("accion", "corrida", "denegacion",
+                                   "detectores", "hallazgo",
+                                   "encargo_completado", "parada_global"):
+                continue
+            enlazado = None
+            tarea_id = (evento.datos or {}).get("tarea_id")
+            if isinstance(tarea_id, int) and tarea_id in por_tarea:
+                enlazado = por_tarea[tarea_id].id
+            else:
+                for h in hallazgos:
+                    if h.titulo and h.titulo in evento.detalle:
+                        enlazado = h.id
+                        break
+            items.append({
+                "tipo": evento.tipo, "creado": evento.creado,
+                "titulo": _redactar(evento.detalle, 240),
+                "detalle": _redactar(evento.detalle, 800),
+                "hash_evidencia": evento.hash_evidencia,
+                "hallazgo_id": enlazado, "severidad": None})
+        items.sort(key=lambda d: d["creado"], reverse=True)
+        return items[:200]
 
     def grafo_encargo(self, encargo_id: int) -> dict:
         try:
@@ -1379,7 +1545,7 @@ def _pagina(app: AplicacionWeb, lang: str, titulo: str, cuerpo: str,
 <form class="buscador" method="get" action="/hallazgos" role="search">
 {_icono('buscar')}
 <input name="q" type="search" placeholder="{_esc(t['buscar'])}"
- aria-label="{_esc(t['buscar'])}">
+ aria-label="{_esc(t['buscar'])}"><kbd>Ctrl K</kbd>
 <button type="submit">{_esc(t['buscar_btn'])}</button></form>
 <a class="estado-pill" href="/evidencia"><span class="{punto}"></span>
 <span class="texto">{_esc(t['estado_sistema'])}</span></a>
@@ -1389,9 +1555,18 @@ def _pagina(app: AplicacionWeb, lang: str, titulo: str, cuerpo: str,
 <span class="avatar" aria-hidden="true">OP</span>
 </header>
 <main>{cuerpo}</main>
+<div class="paleta-fondo" id="paleta-fondo" hidden>
+<div class="paleta" role="dialog" aria-modal="true" aria-label="{_esc(t['buscar_global'])}">
+<input id="paleta-entrada" type="search" placeholder="{_esc(t['buscar_global'])}"
+ aria-label="{_esc(t['buscar_global'])}" autocomplete="off">
+<div class="resultados" id="paleta-resultados">
+<div class="esqueleto" style="margin:1rem" aria-label="{_esc(t['cargando'])}"></div></div>
+<div class="ayuda">{_esc(t['buscar_global_ayuda'])}</div></div></div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
 <footer>Optimus Prime v{_esc(__version__)} · {_esc(t['advertencia'])}</footer>
 </div></div>
 <script>{_JS_TEMA}</script>
+<script>{_JS_W1}</script>
 {scripts}
 </body></html>"""
     return documento.encode("utf-8")
@@ -1612,8 +1787,10 @@ def _chips_severidad(conteo: dict) -> str:
 
 
 def _mensajes(mensaje: str, error: str) -> str:
-    return ((f'<div class="ok">{_esc(mensaje)}</div>' if mensaje else "")
-            + (f'<div class="error">{_esc(error)}</div>' if error else ""))
+    return ((f'<div class="ok" data-toast="ok">{_esc(mensaje)}</div>'
+             if mensaje else "")
+            + (f'<div class="error" data-toast="error">{_esc(error)}</div>'
+               if error else ""))
 
 
 def _kpi(etiqueta: str, numero: str, detalle: str = "",
@@ -1979,7 +2156,7 @@ def _detalle_hallazgo(app: AplicacionWeb, lang: str, dato: dict) -> str:
 <a href="/encargo/{dato['encargo_id']}">#{dato['encargo_id']}
 {_esc(dato['encargo_nombre'])}</a></p>
 {f'<p>{_esc(h.descripcion)}</p>' if h.descripcion else ''}
-{f'<pre>{_esc(h.evidencia)}</pre>' if h.evidencia else ''}
+{f'<pre>{_esc(_redactar(h.evidencia, 4000))}</pre>' if h.evidencia else ''}
 <div class="rejilla" style="margin:0">
 <div><h4>{_esc(t['como_se_ataca'])}</h4><ol>{pasos}</ol>
 <p><code>{_esc(forma['comando'])}</code></p>
@@ -4400,6 +4577,22 @@ def _detalle(app: AplicacionWeb, lang: str, encargo_id: int,
                f'US${corrida["resumen"]["costo_usd"]:.4f}'
                if corrida.get("resumen") else "")
             + "</p>")
+    trafico = app.trafico_evidencia(encargo_id)
+    trafico_html = "".join(
+        f'<article class="trafico-item"><span class="chip">'
+        f'{_esc(item["tipo"])}</span> '
+        f'<span class="cuando">{_esc(item["creado"][:16].replace("T", " "))}</span> '
+        + (f'<a href="#h-{item["hallazgo_id"]}">{_esc(t["ver_hallazgo"])}'
+           f' #{item["hallazgo_id"]}</a>' if item["hallazgo_id"] else "")
+        + f'<p><strong>{_esc(item["titulo"])}</strong></p>'
+        + (f'<pre>{_esc(item["detalle"])}</pre>'
+           if item["detalle"] != item["titulo"] else "")
+        + (f'<p class="suave">{_esc(t["hash_evidencia"])}: '
+           f'<code>{_esc(item["hash_evidencia"][:32])}…</code></p>'
+           if item["hash_evidencia"] else "")
+        + "</article>" for item in trafico)
+    ultimo_evento = max(
+        (e.id for e in app.estado.listar_eventos(encargo_id)), default=0)
     grafo = app.grafo_encargo(encargo_id)
     grafo_html = f"""
 <section class="tarjeta"><div class="cab"><h3>{_esc(t['grafo'])}</h3>
@@ -4431,15 +4624,22 @@ def _detalle(app: AplicacionWeb, lang: str, encargo_id: int,
 <p><a href="/encargos">{_esc(t['volver'])}</a></p>
 {_mensajes(mensaje, error)}
 <div class="kpis">{kpis_html}</div>
+<nav class="pestanas" role="tablist" aria-label="{_esc(t['tab_operacion'])}">
+<button type="button" role="tab" data-pestana="operacion"
+ aria-selected="true">{_esc(t['tab_operacion'])}</button>
+<button type="button" role="tab" data-pestana="hallazgos"
+ aria-selected="false">{_esc(t['hallazgos'])} ({len(hallazgos)})</button>
+<button type="button" role="tab" data-pestana="trafico"
+ aria-selected="false">{_esc(t['tab_trafico'])}</button>
+<button type="button" role="tab" data-pestana="activos"
+ aria-selected="false">{_esc(t['tab_activos'])}</button>
+<button type="button" role="tab" data-pestana="presupuesto"
+ aria-selected="false">{_esc(t['presupuesto'])}</button>
+</nav>
+<div data-panel="operacion" role="tabpanel">
 <div class="rejilla">
 <section class="tarjeta"><h3>#{encargo.id} {_esc(encargo.nombre)}</h3>
 {estado_corrida}
-<form method="post" action="/encargo/{encargo.id}/presupuesto">
-<input type="hidden" name="csrf" value="{app.csrf()}">
-<div class="fila-form"><div><label>{_esc(t['fijar'])}</label>
-<input name="tope" type="number" step="0.01" min="0.01" required
- placeholder="0.50"></div>
-<div style="flex:0"><button type="submit">{_esc(t['fijar'])}</button></div></div></form>
 <div class="fila-acciones">
 <form method="post" action="/encargo/{encargo.id}/informe">
 <input type="hidden" name="csrf" value="{app.csrf()}">
@@ -4469,10 +4669,13 @@ def _detalle(app: AplicacionWeb, lang: str, encargo_id: int,
 <button class="exito" type="submit">{_icono('rayo')} {_esc(t['lanzar'])}</button>
 </div></form></section>
 </div>
-<section class="tarjeta"><h3>{_esc(t['hallazgos'])} ({len(hallazgos)})</h3>
-{hallazgos_html or f'<p class="suave">{_esc(t["sin_datos"])}</p>'}
+<section class="tarjeta"><h3>{_esc(t['actividad_vivo'])}
+<span class="chip" id="vivo-estado">{_esc(t['conexion_vivo'])}</span></h3>
+<div class="feed-scroll"><ul class="feed" id="actividad-vivo"
+ data-encargo="{encargo.id}" data-ultimo="{ultimo_evento}"
+ data-conectado="{_esc(t['conexion_vivo'])}"
+ data-reconectando="{_esc(t['conexion_pausa'])}">{eventos_html}</ul></div>
 </section>
-{grafo_html}
 <div class="rejilla ancha">
 <section class="tarjeta"><h3>{_esc(t['objetivos'])}</h3>
 <div class="tabla-envoltura"><table>
@@ -4483,12 +4686,32 @@ def _detalle(app: AplicacionWeb, lang: str, encargo_id: int,
 <tr><th>#</th><th>Fase</th><th>Tarea</th><th>{_esc(t['estado'])}</th></tr>
 {tareas_html}</table></div></section>
 </div>
-<div class="rejilla ancha">
 <section class="tarjeta"><h3>{_esc(t['denegaciones'])}
 ({len(denegaciones)})</h3><ul class="feed">{denegaciones_html}</ul></section>
-<section class="tarjeta"><h3>{_esc(t['eventos'])}</h3>
-<div class="feed-scroll"><ul class="feed">{eventos_html}</ul></div></section>
-</div>"""
+</div>
+<div data-panel="hallazgos" role="tabpanel" hidden>
+<section class="tarjeta"><h3>{_esc(t['hallazgos'])} ({len(hallazgos)})</h3>
+{hallazgos_html or f'<p class="suave">{_esc(t["sin_datos"])}</p>'}
+</section></div>
+<div data-panel="trafico" role="tabpanel" hidden>
+<section class="tarjeta"><h3>{_esc(t['tab_trafico'])}</h3>
+<p class="suave">{_esc(t['trafico_ayuda'])}</p>
+{trafico_html or f'<p class="suave">{_esc(t["sin_trafico"])}</p>'}
+</section></div>
+<div data-panel="activos" role="tabpanel" hidden>
+{grafo_html}
+</div>
+<div data-panel="presupuesto" role="tabpanel" hidden>
+<section class="tarjeta"><h3>{_esc(t['presupuesto'])}</h3>
+<p>US${datos['gastado_usd']:.4f} · {presupuesto_det}</p>
+{_barra(gasto_pct, 'gasto')}
+<form method="post" action="/encargo/{encargo.id}/presupuesto">
+<input type="hidden" name="csrf" value="{app.csrf()}">
+<div class="fila-form"><div><label>{_esc(t['fijar'])}</label>
+<input name="tope" type="number" step="0.01" min="0.01" required
+ placeholder="0.50"></div>
+<div style="flex:0"><button type="submit">{_esc(t['fijar'])}</button></div></div></form>
+</section></div>"""
     return _pagina(app, lang, f"#{encargo.id} {encargo.nombre}", cuerpo,
                    activa="/encargos")
 
@@ -4556,6 +4779,179 @@ _JS_FEED = r"""
 
 
 
+
+
+# Fase W1: Ctrl+K, toasts, pestañas y SSE con reanudación.
+# Todo con textContent; el token viaja en cookie HttpOnly o cabecera,
+# nunca en la URL.
+_JS_W1 = r"""
+(function () {
+  function toast(texto, clase) {
+    var caja = document.getElementById('toasts');
+    if (!caja || !texto) return;
+    var d = document.createElement('div');
+    d.className = 'toast ' + (clase || '');
+    d.textContent = texto;
+    caja.appendChild(d);
+    setTimeout(function () { d.remove(); }, 6000);
+  }
+  window.optimusToast = toast;
+  document.querySelectorAll('[data-toast]').forEach(function (el) {
+    toast(el.textContent, el.dataset.toast);
+  });
+
+  // Pestañas del detalle de encargo (hash #h-<id> abre Hallazgos).
+  var botones = document.querySelectorAll('[data-pestana]');
+  function activar(nombre) {
+    botones.forEach(function (b) {
+      b.setAttribute('aria-selected', b.dataset.pestana === nombre ? 'true' : 'false');
+    });
+    document.querySelectorAll('[data-panel]').forEach(function (panel) {
+      panel.hidden = panel.dataset.panel !== nombre;
+    });
+  }
+  if (botones.length) {
+    botones.forEach(function (b) {
+      b.addEventListener('click', function () { activar(b.dataset.pestana); });
+    });
+    activar(/^#h-/.test(location.hash) ? 'hallazgos' : 'operacion');
+    if (/^#h-/.test(location.hash)) {
+      var destino = document.querySelector(location.hash);
+      if (destino) { destino.open = true; destino.scrollIntoView(); }
+    }
+  }
+
+  // Buscador global Ctrl+K contra /api/buscar (misma sesión).
+  var fondo = document.getElementById('paleta-fondo');
+  var entrada = document.getElementById('paleta-entrada');
+  var resultados = document.getElementById('paleta-resultados');
+  var activo = 0, temporizador = null;
+  function pintar(items) {
+    resultados.textContent = '';
+    if (!items.length) {
+      var vacio = document.createElement('div');
+      vacio.className = 'resultado suave';
+      vacio.textContent = resultados.dataset.vacio || '—';
+      resultados.appendChild(vacio);
+      return;
+    }
+    items.forEach(function (item, i) {
+      var a = document.createElement('a');
+      a.className = 'resultado' + (i === activo ? ' activo' : '');
+      a.href = item.href;
+      var titulo = document.createElement('strong');
+      titulo.textContent = item.titulo;
+      var detalle = document.createElement('span');
+      detalle.className = 'suave';
+      detalle.textContent = ' · ' + item.tipo + ' · ' + item.detalle;
+      a.appendChild(titulo); a.appendChild(detalle);
+      resultados.appendChild(a);
+    });
+  }
+  function buscar() {
+    resultados.innerHTML = '<div class="esqueleto" style="margin:1rem"></div>';
+    fetch('/api/buscar?q=' + encodeURIComponent(entrada.value),
+          {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (d) { activo = 0; pintar(d.resultados || []); })
+      .catch(function () { pintar([]); });
+  }
+  function abrirPaleta() {
+    if (!fondo) return;
+    fondo.hidden = false; fondo.classList.add('abierta');
+    entrada.value = ''; entrada.focus(); buscar();
+  }
+  function cerrarPaleta() {
+    if (!fondo) return;
+    fondo.classList.remove('abierta'); fondo.hidden = true;
+  }
+  document.addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault(); abrirPaleta();
+    } else if (e.key === 'Escape') {
+      cerrarPaleta();
+    } else if (fondo && !fondo.hidden && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      e.preventDefault();
+      var enlaces = resultados.querySelectorAll('a.resultado');
+      if (!enlaces.length) return;
+      activo = (activo + (e.key === 'ArrowDown' ? 1 : -1) + enlaces.length) % enlaces.length;
+      enlaces.forEach(function (a, i) { a.classList.toggle('activo', i === activo); });
+    } else if (fondo && !fondo.hidden && e.key === 'Enter') {
+      var elegido = resultados.querySelectorAll('a.resultado')[activo];
+      if (elegido) { e.preventDefault(); location.href = elegido.href; }
+    }
+  });
+  if (entrada) entrada.addEventListener('input', function () {
+    clearTimeout(temporizador); temporizador = setTimeout(buscar, 180);
+  });
+  if (fondo) fondo.addEventListener('click', function (e) {
+    if (e.target === fondo) cerrarPaleta();
+  });
+
+  // SSE de actividad del encargo: fetch con Last-Event-ID al reconectar.
+  var vivo = document.getElementById('actividad-vivo');
+  if (!vivo || !window.fetch || !window.ReadableStream) return;
+  var ultimo = parseInt(vivo.dataset.ultimo || '0', 10);
+  var estado = document.getElementById('vivo-estado');
+  function marcar(ok) {
+    if (!estado) return;
+    estado.textContent = ok ? vivo.dataset.conectado : vivo.dataset.reconectando;
+  }
+  function pintarEvento(e) {
+    var vacio = vivo.querySelector('.vacio');
+    if (vacio) vacio.remove();
+    var li = document.createElement('li');
+    li.className = 'nuevo ' + e.tipo;
+    var cuando = document.createElement('span');
+    cuando.className = 'cuando';
+    cuando.textContent = String(e.creado || '').slice(0, 16).replace('T', ' ');
+    var cuerpo = document.createElement('span');
+    var tipo = document.createElement('span');
+    tipo.className = 'tipo'; tipo.textContent = e.tipo;
+    cuerpo.appendChild(tipo);
+    cuerpo.appendChild(document.createTextNode(' — ' + e.detalle));
+    li.appendChild(cuando); li.appendChild(cuerpo);
+    vivo.insertBefore(li, vivo.firstChild);
+    while (vivo.children.length > 40) vivo.removeChild(vivo.lastChild);
+    if (e.tipo === 'hallazgo' || e.tipo === 'denegacion' || e.tipo === 'corrida') {
+      toast(e.tipo + ': ' + e.detalle, e.tipo === 'denegacion' ? 'error' : 'ok');
+    }
+  }
+  function conectar() {
+    var cabeceras = {'Accept': 'text/event-stream'};
+    if (ultimo > 0) cabeceras['Last-Event-ID'] = String(ultimo);
+    fetch('/api/eventos?encargo=' + encodeURIComponent(vivo.dataset.encargo),
+          {credentials: 'same-origin', headers: cabeceras})
+      .then(function (r) {
+        if (!r.ok || !r.body) throw new Error(r.status);
+        marcar(true);
+        var lector = r.body.getReader();
+        var decodificador = new TextDecoder();
+        var resto = '';
+        function leer() {
+          return lector.read().then(function (trozo) {
+            if (trozo.done) throw new Error('fin');
+            resto += decodificador.decode(trozo.value, {stream: true});
+            var bloques = resto.split('\n\n');
+            resto = bloques.pop();
+            bloques.forEach(function (bloque) {
+              var datos = '';
+              bloque.split('\n').forEach(function (linea) {
+                if (linea.indexOf('id:') === 0) ultimo = parseInt(linea.slice(3), 10) || ultimo;
+                if (linea.indexOf('data:') === 0) datos += linea.slice(5).trim();
+              });
+              if (datos) { try { pintarEvento(JSON.parse(datos)); } catch (err) {} }
+            });
+            return leer();
+          });
+        }
+        return leer();
+      })
+      .catch(function () { marcar(false); setTimeout(conectar, 3000); });
+  }
+  conectar();
+})();
+"""
 
 # ------------------------------------------------------------------- servidor
 
@@ -4648,6 +5044,50 @@ class _Manejador(BaseHTTPRequestHandler):
         if self.app.token_valido(self.headers.get("X-Optimus-Token")):
             return True
         return self.app.csrf_valido(formulario.get("csrf"))
+
+
+    def _sse_eventos(self, encargo_id: int | None, desde: int) -> None:
+        """SSE W1: cursor Last-Event-ID, heartbeat, sin secretos.
+
+        Autenticación ya exigida (cookie HttpOnly o cabecera de token);
+        el token nunca viaja en la URL. Solo lectura.
+        """
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Connection", "close")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+        self.end_headers()
+        cursor = desde
+        ultimo_latido = time.monotonic()
+        try:
+            self.wfile.write(b"retry: 3000\n\n")
+            self.wfile.flush()
+            while True:
+                eventos = self.app.eventos_desde(encargo_id, cursor)
+                for evento in eventos:
+                    cursor = evento["id"]
+                    datos = json.dumps(evento, ensure_ascii=False)
+                    self.wfile.write(
+                        f"id: {cursor}\nevent: {evento['tipo']}\n"
+                        f"data: {datos}\n\n".encode("utf-8"))
+                if eventos:
+                    self.wfile.flush()
+                    ultimo_latido = time.monotonic()
+                elif time.monotonic() - ultimo_latido >= self.app.sse_latido_s:
+                    self.wfile.write(b": latido\n\n")
+                    self.wfile.flush()
+                    ultimo_latido = time.monotonic()
+                time.sleep(self.app.sse_sondeo_s)
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            return
+        except Exception:
+            return  # cliente cerrado o estado detenido al apagar
 
     def do_GET(self) -> None:  # noqa: N802 (nombre de la stdlib)
         url = urlparse(self.path)
@@ -4745,6 +5185,23 @@ class _Manejador(BaseHTTPRequestHandler):
                     json.dumps(datos, ensure_ascii=False,
                                default=str).encode("utf-8"),
                     "application/json; charset=utf-8", cabeceras)
+                return
+            elif ruta == "/api/buscar":
+                datos = {"resultados": self.app.buscar_global(
+                    (consulta.get("q") or [""])[0])}
+                self._responder(
+                    HTTPStatus.OK,
+                    json.dumps(datos, ensure_ascii=False).encode("utf-8"),
+                    "application/json; charset=utf-8", cabeceras)
+                return
+            elif ruta == "/api/eventos":
+                encargo_txt = (consulta.get("encargo") or [""])[0]
+                encargo_id = int(encargo_txt) if encargo_txt else None
+                if encargo_id is not None:
+                    self.app.estado.obtener_encargo(encargo_id)  # 404
+                cursor_txt = (self.headers.get("Last-Event-ID")
+                              or (consulta.get("desde") or ["0"])[0] or "0")
+                self._sse_eventos(encargo_id, max(0, int(cursor_txt)))
                 return
             elif ruta.startswith("/encargo/"):
                 encargo_id = int(ruta.split("/")[2])

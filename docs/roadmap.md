@@ -139,7 +139,7 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
 - `$` solo dentro de cuerpo curl JSON válido como operador NoSQL acotado (`$regex` anclado, `$ne`/`$gt` con escalar seguro); rechazo intacto de `$(...)`, backticks, `;`, `|`, `>`, saltos de línea y operadores sin anclar. Diagnóstico con la denegación real. Web SaaS intacta.
 - 279 pruebas automatizadas en verde. Detalle en [`fase-10-5-nosql-validador.md`](fase-10-5-nosql-validador.md). Corrida 16 medida: índice **93.4**, 41 hallazgos, cobertura 100 %, evidencia 41/41, US$0.0386 en 2.877 minutos; superó la línea base ARTEX 91.2.
 
-## Fase 11 — Móvil y escritorio ✅ (actual)
+## Fase 11 — Móvil y escritorio ✅
 
 - Análisis estático autorizado sin ejecutar binarios ni tocar terceros, solo biblioteca estándar y sin red: APK/AAB/IPA como ZIP seguro en memoria (anti zip-bomb, traversal rechazado sin extraer, inventario SHA-256, permisos/exportados/deep links, network security config/cleartext, ATS/entitlements iOS, endpoints y secretos redactados, «sin datos» honesto si el manifiesto binario no se lee) y PE/ELF/Mach-O por cabeceras con `struct` (arquitectura, secciones, imports, ASLR/DEP/NX/PIE/canary/RELRO, firma presente, funciones peligrosas).
 - CLI bilingüe `movil analizar` / `mobile analyze` y `escritorio analizar` / `desktop analyze`, JSON e informe Markdown, forma de ataque y defensa por hallazgo. Web SaaS intacta.
@@ -151,3 +151,13 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
 - Post-explotación, movimiento lateral y C2 solo en laboratorio.
 - Navegador headless para DOM XSS cuando la imagen lo permita sin disparar el VPS.
 - Comparación entre corridas (qué cambió, qué se cerró, qué sigue abierto) sobre el benchmark de la Fase 4.
+
+## Fase W1 — Web en tiempo real ✅ (actual)
+
+- Sobre `aee9b5b` (cinco diseños animados del grafo de Claude Code, intactos).
+- SSE `/api/eventos` con cursor `Last-Event-ID`, heartbeat y reconexión;
+  detalle de encargo por pestañas Operación/Hallazgos/Tráfico-Evidencia/
+  Activos/Presupuesto; buscador global Ctrl+K (`/api/buscar`); toasts y
+  esqueletos; tráfico/evidencia enlazado a hallazgos con secretos redactados.
+- 303 pruebas automatizadas en verde. Detalle en
+  [`fase-w1-web-tiempo-real.md`](fase-w1-web-tiempo-real.md).
