@@ -19,8 +19,8 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache-2.0 license"></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab" alt="Python 3.11 or later">
-  <img src="https://img.shields.io/badge/status-Phase%206.2%20%C2%B7%20detectors-orange" alt="Status: Phase 6.2, detectors">
-  <img src="https://img.shields.io/badge/tests-170%20OK-brightgreen" alt="Tests: 170 OK">
+  <img src="https://img.shields.io/badge/status-Phase%207%20%C2%B7%20localhost%20web-orange" alt="Status: Phase 7, localhost web">
+  <img src="https://img.shields.io/badge/tests-185%20OK-brightgreen" alt="Tests: 185 OK">
   <img src="https://img.shields.io/badge/languages-Spanish%20%C2%B7%20English-red" alt="Languages: Spanish and English">
 </p>
 
@@ -52,9 +52,9 @@ Optimus Prime runs a red team engagement the way a professional team would, not 
 
 Multilingual by design: Spanish (Latin American) by default and English available in the README and the CLI (`--lang en` or `OPTIMUS_LANG=en`). Descriptions are translated; commands and code stay in English. See [`docs/i18n.md`](docs/i18n.md).
 
-## Current status: Phase 6.2 (deterministic detectors)
+## Current status: Phase 7 (localhost web interface)
 
-Phase 0 built the secure base, Phase 1 the Kali sandbox (deployed on Contabo with contract-only egress, verified: target 200, internet blocked), Phase 2 the orchestrator, and Phase 3 added the tiered brain: DeepSeek Flash (`eco`) for recon/web, DeepSeek V4 Pro (`pro`) for planning/report, and free local Ollama as fallback, with a **hard per-engagement spend cap**, automatic degradation, and bounded context. The key lives only in the `DEEPSEEK_API_KEY` environment variable. Phase 4 added the honest benchmark and **Phase 5 closes the loop**: a native MCP server over stdio to operate from Claude Code or Codex CLI, a sandbox executor with no free shell (curl/nmap/dig/nc allowlist, target extracted from argv and gated before execution), and a full run plan → model → gate → sandbox → findings → report + benchmark JSON, safe simulation by default and real only with `--ejecutar`. Its first real run against Juice Shop scored **45.7** (7 findings, US$0.0068) versus ARTEX at 91.2: **Phase 6** attacks that gap with six OWASP-class specialists (injection, XSS, authentication/JWT, access control/IDOR, exposure, SSRF/upload), a strictly allowlisted expanded arsenal (whatweb, nikto, bounded sqlmap with no dumping, gobuster with a small wordlist, safe NSE scripts, curl methods/headers/body), and multiple iterations per task (`--iteraciones`, default 3) with accumulated context and hard spend/action caps. **Phase 6.1** adds the agent dispatcher by function/technique with bounded concurrency and global deduplication, 12 built-in check templates, REST/GraphQL API specialists, a validated powerful arsenal (lab-only hydra, ffuf at contract rate, testssl.sh), finding chaining, an authorized WiFi audit module with no deauthentication (local agent; the VPS has no adapter), and attack/remediation steps per finding in the report and JSON. Web and APIs are tested now; mobile and desktop/AD remain documented future phases. The 6.1 run scored **43.0** (4 findings, US$0.0358): the bottleneck was turning tool output into findings. **Phase 6.2** adds deterministic detectors that register findings straight from each action's output (headers, CORS, sensitive routes, JWT, SQLi/NoSQL, XSS, IDOR, mass assignment, GraphQL, SSRF, upload, TLS, CVEs, sqlmap/hydra/nikto/gobuster/ffuf/nmap/whatweb/testssl) with evidence and attack steps, without depending on model analysis, plus patterns applied from studying Decepticon (Apache-2.0, original design, no copied code): head/tail bounded output, defensive JSON parsing, and retries only on transient errors.
+Phase 0 built the secure base, Phase 1 the Kali sandbox (deployed on Contabo with contract-only egress, verified: target 200, internet blocked), Phase 2 the orchestrator, and Phase 3 added the tiered brain: DeepSeek Flash (`eco`) for recon/web, DeepSeek V4 Pro (`pro`) for planning/report, and free local Ollama as fallback, with a **hard per-engagement spend cap**, automatic degradation, and bounded context. The key lives only in the `DEEPSEEK_API_KEY` environment variable. Phase 4 added the honest benchmark and **Phase 5 closes the loop**: a native MCP server over stdio to operate from Claude Code or Codex CLI, a sandbox executor with no free shell (curl/nmap/dig/nc allowlist, target extracted from argv and gated before execution), and a full run plan → model → gate → sandbox → findings → report + benchmark JSON, safe simulation by default and real only with `--ejecutar`. Its first real run against Juice Shop scored **45.7** (7 findings, US$0.0068) versus ARTEX at 91.2: **Phase 6** attacks that gap with six OWASP-class specialists (injection, XSS, authentication/JWT, access control/IDOR, exposure, SSRF/upload), a strictly allowlisted expanded arsenal (whatweb, nikto, bounded sqlmap with no dumping, gobuster with a small wordlist, safe NSE scripts, curl methods/headers/body), and multiple iterations per task (`--iteraciones`, default 3) with accumulated context and hard spend/action caps. **Phase 6.1** adds the agent dispatcher by function/technique with bounded concurrency and global deduplication, 12 built-in check templates, REST/GraphQL API specialists, a validated powerful arsenal (lab-only hydra, ffuf at contract rate, testssl.sh), finding chaining, an authorized WiFi audit module with no deauthentication (local agent; the VPS has no adapter), and attack/remediation steps per finding in the report and JSON. Web and APIs are tested now; mobile and desktop/AD remain documented future phases. The 6.1 run scored **43.0** (4 findings, US$0.0358): the bottleneck was turning tool output into findings. **Phase 6.2** adds deterministic detectors that register findings straight from each action's output (headers, CORS, sensitive routes, JWT, SQLi/NoSQL, XSS, IDOR, mass assignment, GraphQL, SSRF, upload, TLS, CVEs, sqlmap/hydra/nikto/gobuster/ffuf/nmap/whatweb/testssl) with evidence and attack steps, without depending on model analysis, plus patterns applied from studying Decepticon (Apache-2.0, original design, no copied code): head/tail bounded output, defensive JSON parsing, and retries only on transient errors. Its measured run scored **67.2** (26 findings, US$0.0375). **Phase 7** adds the ARTEX-style localhost web interface: a Spanish panel (basic English selector) served only on `127.0.0.1` (port 8790, SSH tunnel on the VPS) with a generated token printed in the console, engagements/budget/spend, findings by severity with attack and remediation steps, tasks, denials, benchmark against the ARTEX 91.2 baseline, verified evidence, and eco/pro/local models; from the web you create engagements by pasting or uploading the contract (invalid creates nothing), set the cap, launch simulated or real runs in a thread with global stop, and generate the report, all through the same gate as CLI/MCP.
 
 - ✅ JSON scope contract with strict validation (IP/CIDR/domain targets, time window, allowed and forbidden actions, rate limits).
 - ✅ Security gate that denies any target or action outside the contract, with a global stop.
@@ -67,7 +67,9 @@ Phase 0 built the secure base, Phase 1 the Kali sandbox (deployed on Contabo wit
 - ✅ Native MCP (`python3 -m optimus mcp`) and full runs with real sandbox execution behind the gate. See [`docs/fase-5-mcp-y-ejecucion.md`](docs/fase-5-mcp-y-ejecucion.md) (Spanish).
 - ✅ OWASP specialists, validated expanded arsenal, and iterations with accumulated context. See [`docs/fase-6-especialistas.md`](docs/fase-6-especialistas.md) (Spanish).
 - ✅ Dispatcher by function/technique, built-in templates, API specialists, authorized WiFi with no deauth, chaining, and attack steps per finding. See [`docs/fase-6-1-arsenal-y-distribuidor.md`](docs/fase-6-1-arsenal-y-distribuidor.md) (Spanish).
-- ✅ **170 automated tests, all passing.**
+- ✅ Deterministic per-tool detectors with positive/negative controls and the applied Decepticon study. See [`docs/fase-6-2-detectores.md`](docs/fase-6-2-detectores.md) (Spanish).
+- ✅ Local web panel on 127.0.0.1 only, token in console, no dependencies or external resources. See [`docs/fase-7-web-localhost.md`](docs/fase-7-web-localhost.md) (Spanish).
+- ✅ **185 automated tests, all passing.**
 
 The following phases are in [`docs/roadmap.md`](docs/roadmap.md) (currently in Spanish).
 
@@ -147,7 +149,7 @@ Honest A/B/C benchmark in an owned lab, same target and contract. Real measured 
 | Tool | Target | Result |
 |---|---|---|
 | ARTEX + DeepSeek | Juice Shop | 33 findings (5 critical), weighted coverage 96.4%, 32/33 with evidence, ~US$1.43, index 91.2 |
-| Optimus Prime | Juice Shop | First run (Phase 5): 7 findings, 33.3% coverage, 7/7 with evidence, US$0.0068, 0.518 min, index 45.7 |
+| Optimus Prime | Juice Shop | Phase 5: 7 findings, index 45.7, US$0.0068 · Phase 6.1: 4 findings, index 43.0, US$0.0358 · Phase 6.2: 26 findings, index 67.2, US$0.0375 |
 | Decepticon (reference fork) | Juice Shop | No data: run pending |
 
 Methodology and index in [`docs/fase-4-benchmark.md`](docs/fase-4-benchmark.md) (Spanish).
@@ -164,13 +166,13 @@ Methodology and index in [`docs/fase-4-benchmark.md`](docs/fase-4-benchmark.md) 
 | 5 | MCP for Claude Code and Codex + sandbox execution | ✅ Done |
 | 6 | OWASP specialists, expanded arsenal, and iterations | ✅ Done |
 | 6.1 | Dispatcher, templates, API, authorized WiFi, attack steps | ✅ Done |
-| 6.2 | Deterministic detectors and applied Decepticon study | ✅ Done (170 tests OK) |
-| 7 | Localhost web interface (ARTEX-style) | Pending |
+| 6.2 | Deterministic detectors and applied Decepticon study | ✅ Done |
+| 7 | Localhost web interface (ARTEX-style) | ✅ Done (185 tests OK) |
 | 8 | Knowledge graph, verifiable defense, measurable quality | Pending |
 
 Detail in [`docs/roadmap.md`](docs/roadmap.md) (currently in Spanish).
 
-## Installation and use (Phase 6.2)
+## Installation and use (Phase 7)
 
 Requirements: Python 3.11 or later. No external dependencies in this phase.
 
@@ -194,6 +196,10 @@ python -m optimus --lang en engagement plan 1
 python -m optimus --lang en task list 1
 python -m optimus --lang en finding list 1
 python -m optimus --lang en report generate 1 --output informe.md
+
+# Phase 7: local web panel (token in console; SSH tunnel on the VPS)
+python -m optimus web --puerto 8790
+# From your PC: ssh -L 8790:127.0.0.1:8790 root@VPS-IP  →  http://localhost:8790
 
 # Run the tests
 python -m unittest discover -s tests -v
