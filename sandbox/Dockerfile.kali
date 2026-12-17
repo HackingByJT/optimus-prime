@@ -10,7 +10,12 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       nmap curl dnsutils netcat-traditional tmux python3 git \
       iproute2 iputils-ping ca-certificates iptables nftables \
+      whatweb nikto sqlmap gobuster dirb \
  && rm -rf /var/lib/apt/lists/*
+
+# Wordlist pequeña propia para gobuster (Fase 6); la lista blanca del
+# ejecutor solo permite esta y la de dirb.
+COPY sandbox/wordlist.txt /usr/share/optimus/wordlist.txt
 
 # Usuario sin privilegios: el sandbox nunca corre como root.
 RUN useradd --create-home --shell /bin/bash operador \
