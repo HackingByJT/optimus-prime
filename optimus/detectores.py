@@ -145,7 +145,8 @@ def _cabecera_peticion(argv: list[str], nombre: str) -> str:
 
 def _cuerpo_peticion(argv: list[str]) -> str:
     for i, arg in enumerate(argv[:-1]):
-        if arg in ("-d", "--data", "--data-raw", "--json"):
+        if arg in ("-d", "--data", "--data-raw", "--json",
+                   "--data-urlencode", "--data-binary"):
             return argv[i + 1]
     return ""
 
@@ -989,6 +990,44 @@ def _conteo_datos(cuerpo: str) -> int | None:
     return None
 
 
+def _conteo_pedidos_reales(cuerpo: str) -> int | None:
+    """Pedidos reales en track-order, sin el placeholder.
+
+    Fase 10.3 (corrida 13): si no hay pedidos, Juice Shop rellena
+    ``data[0] = {orderId: id}``, así que control e inyección
+    contaban 1 y 1. Un pedido real trae más campos (email,
+    productos, totalPrice...); el placeholder solo orderId.
+    """
+    try:
+        datos = json.loads(cuerpo)
+    except (json.JSONDecodeError, TypeError):
+        datos = None
+    if isinstance(datos, dict) and isinstance(datos.get("data"), list):
+        elementos = [x for x in datos["data"] if isinstance(x, dict)]
+        if len(elementos) > 1:
+            return len(elementos)
+        return sum(1 for x in elementos if len(x) > 1)
+    texto = cuerpo or ""
+    if re.search(r'"data"\s*:\s*\[\s*(?:\]|null\s*\]|'
+                 r'\{\s*"orderId"\s*:\s*"[^"]*"\s*\}\s*\])', texto):
+        return 0
+    if re.search(r'"data"\s*:\s*\[\s*\{', texto):
+        return max(len(re.findall(
+            r'"(?:email|totalPrice|products)"\s*:', texto)), 0)
+    return _conteo_datos(cuerpo)
+
+
+def _modificados(cuerpo: str) -> int | None:
+    """Registros modificados en una respuesta de actualización."""
+    m = re.search(r'"(?:modified|matched|nModified|n)"\s*:\s*(\d+)',
+                  cuerpo or "")
+    if m:
+        return int(m.group(1))
+    m = re.search(r'(?:modified|matched)\D{0,4}(\d+)', cuerpo or "",
+                  re.IGNORECASE)
+    return int(m.group(1)) if m else None
+
+
 def _detectar_diferenciales_lote(resultados, host, puerto):
     """Fase 10: diferenciales NoSQL (track-order) y SSRF.
 
@@ -1001,6 +1040,10 @@ def _detectar_diferenciales_lote(resultados, host, puerto):
     hallazgos = []
     control_pedidos = None
     inyeccion_pedidos = None
+    control_resenas = None
+    inyeccion_resenas = None
+    operador_modificados = None
+    control_modificados = None
     ssrf_robots = None
     ssrf_control = None
     subidas: list[str] = []
@@ -1014,7 +1057,7 @@ def _detectar_diferenciales_lote(resultados, host, puerto):
         if http is None:
             continue
         if "/rest/track-order/" in ruta:
-            conteo = _conteo_datos(http["cuerpo"])
+            conteo = _conteo_pedidos_reales(http["cuerpo"])
             if conteo is None:
                 continue
             if "optimus-inexistente" in ruta:
@@ -1027,6 +1070,30 @@ def _detectar_diferenciales_lote(resultados, host, puerto):
                 inyeccion_pedidos = conteo \
                     if inyeccion_pedidos is None else max(
                         inyeccion_pedidos, conteo)
+        if re.search(r"/rest/products/[^/]+/reviews$", ruta):
+            conteo = _conteo_datos(http["cuerpo"])
+            if conteo is not None:
+                if "999999" in ruta and "%7c" not in ruta.lower():
+                    control_resenas = conteo \
+                        if control_resenas is None else min(
+                            control_resenas, conteo)
+                elif "%7c%7c" in ruta.lower():
+                    inyeccion_resenas = conteo \
+                        if inyeccion_resenas is None else max(
+                            inyeccion_resenas, conteo)
+        if ruta.rstrip("/").lower() == "/rest/products/reviews" \
+                and _metodo_peticion(argv) == "PATCH":
+            peticion = _cuerpo_peticion(argv)
+            modificados = _modificados(http["cuerpo"])
+            if modificados is not None:
+                if "$regex" in peticion or "$ne" in peticion:
+                    operador_modificados = modificados \
+                        if operador_modificados is None else max(
+                            operador_modificados, modificados)
+                elif "optimus-inexistente" in peticion:
+                    control_modificados = modificados \
+                        if control_modificados is None else min(
+                            control_modificados, modificados)
         if ruta.rstrip("/").lower() == "/profile/image/url":
             peticion = _cuerpo_peticion(argv)
             if "robots.txt" in peticion or "application-version" in peticion:
@@ -1048,6 +1115,35 @@ def _detectar_diferenciales_lote(resultados, host, puerto):
             "sin volcar pedidos.",
             f"control inexistente: {control_pedidos} pedidos; "
             f"inyección booleana: {inyeccion_pedidos} pedidos",
+            host, puerto))
+    if inyeccion_resenas is not None and control_resenas is not None \
+            and inyeccion_resenas > control_resenas \
+            and control_resenas == 0:
+        hallazgos.append(_hallazgo(
+            "Inyección NoSQL en reseñas de producto (booleana $where)",
+            "alta", "CWE-943", "inyeccion-nosql",
+            "La inyección booleana en el id de producto devolvió "
+            "reseñas donde el producto inexistente devolvió cero: "
+            "el id llega a una expresión $where de documentos. "
+            "Evidencia redactada a conteos.",
+            f"control inexistente: {control_resenas} reseñas; "
+            f"inyección booleana: {inyeccion_resenas} reseñas",
+            host, puerto))
+    if operador_modificados is not None \
+            and control_modificados is not None \
+            and operador_modificados >= 1 \
+            and control_modificados == 0:
+        hallazgos.append(_hallazgo(
+            "Inyección NoSQL de operadores en reseñas",
+            "alta", "CWE-943", "inyeccion-nosql",
+            "El PATCH de reseñas con id operador ($regex anclado a "
+            "la reseña propia de laboratorio) modificó el registro "
+            "donde el control escalar inexistente modificó cero: "
+            "el servidor evalúa operadores en el filtro de "
+            "documentos sin validar el tipo. Solo se tocó la reseña "
+            "propia; un operador sin anclar tocaría todas.",
+            f"control escalar: {control_modificados} modificados; "
+            f"operador anclado: {operador_modificados} modificados",
             host, puerto))
     # Fase 10.1: diferencial de la imagen guardada. El control
     # inexistente en una SPA devuelve index.html (200, sin error), así
@@ -1119,6 +1215,17 @@ def diagnostico_sondas(resultados: list[dict]) -> list[dict]:
             sonda = ("control-inexistente"
                      if "optimus-inexistente" in ruta
                      else "inyeccion-booleana")
+        elif re.search(r"/rest/products/[^/]+/reviews$", ruta):
+            clase = "inyeccion-nosql"
+            sonda = ("resenas-control"
+                     if "%7c" not in ruta.lower()
+                     else "resenas-inyeccion")
+        elif ruta.rstrip("/").lower() == "/rest/products/reviews" \
+                and _metodo_peticion(argv) == "PATCH":
+            clase = "inyeccion-nosql"
+            sonda = ("operador-resena-propia"
+                     if "$regex" in peticion or "$ne" in peticion
+                     else "operador-control")
         elif ruta.rstrip("/").lower() == "/profile/image/url":
             clase = "ssrf"
             sonda = ("descarga-interna" if "robots.txt" in peticion
@@ -1140,8 +1247,22 @@ def diagnostico_sondas(resultados: list[dict]) -> list[dict]:
             "http": http["estado"] if http else None,
             "motivo": resultado.get("motivo"),
         }
+        if http and http["cabeceras"].get("location"):
+            # Location redactado: solo esquema/host/ruta, sin query
+            # (puede llevar tokens o destinos con parámetros).
+            loc = urlparse(http["cabeceras"]["location"])
+            entrada["location"] = (
+                f"{loc.scheme}://{loc.hostname or ''}{loc.path}"
+                if loc.hostname else loc.path)
         if clase == "inyeccion-nosql" and http:
-            entrada["conteo_pedidos"] = _conteo_datos(http["cuerpo"])
+            if sonda in ("control-inexistente", "inyeccion-booleana"):
+                entrada["conteo_pedidos"] = _conteo_pedidos_reales(
+                    http["cuerpo"])
+            elif sonda.startswith("resenas-"):
+                entrada["conteo_resenas"] = _conteo_datos(
+                    http["cuerpo"])
+            elif sonda.startswith("operador-"):
+                entrada["modificados"] = _modificados(http["cuerpo"])
             entrada["salida_truncada"] = bool(
                 resultado.get("truncada"))
         if sonda == "lectura-imagen-guardada" and http:
@@ -1152,9 +1273,48 @@ def diagnostico_sondas(resultados: list[dict]) -> list[dict]:
         if clave not in vistos:
             vistos.add(clave)
             entradas.append(entrada)
+    # Fase 10.3: motivo de no disparo por clase, con los conteos.
+    def _max(sonda, campo):
+        valores = [e[campo] for e in entradas
+                   if e["sonda"] == sonda and e.get(campo) is not None]
+        return max(valores) if valores else None
+
+    def _min(sonda, campo):
+        valores = [e[campo] for e in entradas
+                   if e["sonda"] == sonda and e.get(campo) is not None]
+        return min(valores) if valores else None
+
+    op = _max("operador-resena-propia", "modificados")
+    op_ctl = _min("operador-control", "modificados")
+    if not (op is not None and op >= 1 and op_ctl == 0):
+        if op is None:
+            motivo = ("sin sonda de operador sobre reseña propia: "
+                      "no se resolvió el _id de la reseña de "
+                      "laboratorio o la cadena no tuvo sesión")
+        else:
+            motivo = (f"operador modificó {op} y control {op_ctl}: "
+                      "sin diferencial (operador rechazado o tratado "
+                      "como literal)")
+        entradas.append({
+            "clase": "inyeccion-nosql", "sonda": "resumen",
+            "autenticada": True, "estado_ejecucion": "diagnostico",
+            "http": None, "motivo_no_disparo": motivo})
+    marcador = any(e.get("marcador_interno") for e in entradas)
+    if not marcador:
+        locs = sorted({e["location"] for e in entradas
+                       if e.get("location")})
+        entradas.append({
+            "clase": "ssrf", "sonda": "resumen",
+            "autenticada": True, "estado_ejecucion": "diagnostico",
+            "http": None,
+            "motivo_no_disparo": (
+                "imagen guardada sin marcador interno; "
+                f"Location observados: {locs or 'ninguno'}; "
+                "revisar que imageUrl viaje como formulario y que "
+                "la descarga interna responda 200 en el loopback")})
     # Cortes explícitos: lo que no corrió también se dice.
     if not any(e["clase"] == "ssrf" and e["autenticada"]
-               for e in entradas):
+               and e["sonda"] != "resumen" for e in entradas):
         entradas.append({
             "clase": "ssrf", "sonda": "cadena-autenticada",
             "autenticada": False, "estado_ejecucion": "no_ejecutada",
@@ -1185,6 +1345,13 @@ def detectar_lote(resultados: list[dict], host: str,
                 salida.append(hallazgo)
     diferenciales = _detectar_diferenciales_lote(
         resultados, host, puerto)
+    if any("operadores en reseñas" in h["titulo"]
+           for h in diferenciales):
+        # El diferencial con control subsume al detector simple.
+        salida = [h for h in salida
+                  if "operadores en reseñas" not in h["titulo"]]
+        vistos = {(h["titulo"].strip().lower(), host, puerto)
+                  for h in salida}
     if any(h["clase"] == "ssrf" for h in diferenciales):
         # El diferencial subsume al detector simple de la imagen.
         salida = [h for h in salida if h["clase"] != "ssrf"]

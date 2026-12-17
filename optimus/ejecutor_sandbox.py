@@ -17,7 +17,7 @@ import re
 import subprocess
 from collections.abc import Callable
 from dataclasses import dataclass
-from urllib.parse import urlparse
+from urllib.parse import unquote_plus, urlparse
 
 from .evidencia import redactar, redactar_argv
 
@@ -174,10 +174,16 @@ def _objetivo_curl(args: list[str]) -> tuple[str, int | None]:
     # puerto. Nunca terceros ni metadata cloud, aunque el modelo lo
     # proponga; la puerta solo ve el host exterior del argv.
     for i, arg in enumerate(args[:-1]):
-        if arg not in ("-d", "--data", "--data-raw", "--json"):
+        if arg not in ("-d", "--data", "--data-raw", "--json",
+                       "--data-urlencode", "--data-binary"):
             continue
-        for destino in re.findall(
-                r'"imageUrl"\s*:\s*"([^"]+)"', args[i + 1]):
+        # JSON {"imageUrl": "..."} y formulario imageUrl=... (Fase
+        # 10.3: la ruta SSRF lee el campo como formulario).
+        destinos = re.findall(
+            r'"imageUrl"\s*:\s*"([^"]+)"', args[i + 1])
+        destinos += [unquote_plus(d) for d in re.findall(
+            r'(?:^|&)imageUrl=([^&]+)', args[i + 1])]
+        for destino in destinos:
             interno = urlparse(destino)
             host_interno = (interno.hostname or "").lower()
             puerto_interno = interno.port or (

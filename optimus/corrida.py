@@ -22,10 +22,10 @@ from pathlib import Path
 
 from .ataque import forma_de_ataque
 from .cadena import (accion_captcha, accion_login, accion_registro,
-                     accion_whoami,
-                     acciones_autenticadas, acciones_sin_sesion,
-                     extraer_captcha, extraer_id_usuario,
-                     extraer_token)
+                     accion_whoami, acciones_autenticadas,
+                     acciones_nosql_operador, acciones_sin_sesion,
+                     extraer_captcha, extraer_id_resena_lab,
+                     extraer_id_usuario, extraer_token)
 from .especialistas import _base_url
 from .evidencia import redactar, redactar_argv
 from .defensa import paquete_defensa
@@ -331,11 +331,30 @@ class Corrida:
             "captcha_presente": captcha is not None,
             "simulacion": simulacion,
         }
+        resena_id = None
         if token:
             for argv in acciones_autenticadas(
                     base, token, usuario_id=usuario_id,
                     captcha=captcha):
                 _correr(argv)
+            # Fase 10.3: operador NoSQL anclado a la reseña propia
+            # creada en la cadena (track-order no diferencia en el
+            # contenedor, corrida 13).
+            if not simulacion:
+                for resultado in resultados:
+                    argv = [str(a) for a in resultado.get("argv", [])]
+                    if argv and "/rest/products/1/reviews" in argv[-1] \
+                            and "-X" not in argv:
+                        resena_id = extraer_id_resena_lab(
+                            str(resultado.get("salida", "") or ""))
+                        if resena_id:
+                            break
+            if resena_id:
+                for argv in acciones_nosql_operador(
+                        base, token, resena_id):
+                    _correr(argv)
+        self._diagnostico_cadena["resena_lab_presente"] = bool(
+            resena_id)
         hallazgos = 0
         if not simulacion and resultados:
             hallazgos = self._registrar_detectores(
