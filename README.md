@@ -20,7 +20,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-Apache--2.0-blue" alt="Licencia Apache-2.0"></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab" alt="Python 3.11 o superior">
   <img src="https://img.shields.io/badge/estado-Fase%20AD-Lab%20%C2%B7%20Samba%20AD-orange" alt="Estado: Fase AD-Lab, laboratorio Samba AD">
-  <img src="https://img.shields.io/badge/pruebas-398%20OK-brightgreen" alt="Pruebas: 398 OK">
+  <img src="https://img.shields.io/badge/pruebas-402%20OK-brightgreen" alt="Pruebas: 402 OK">
   <img src="https://img.shields.io/badge/idiomas-espa%C3%B1ol%20%C2%B7%20English-red" alt="Idiomas: español e inglés">
 </p>
 
@@ -209,6 +209,11 @@ Detalle en [`docs/roadmap.md`](docs/roadmap.md).
 
 ## Instalación y uso (Fase L1)
 
+**¿Primera vez o instalación para otra persona?** Siga la
+[guía de instalación limpia para terceros](docs/guia-instalacion.md):
+requisitos, clave API propia, sandbox, panel localhost, primer encargo
+y solución de problemas, paso a paso.
+
 Requisitos: Python 3.11 o superior. Sin dependencias externas en esta fase.
 
 ```bash
@@ -258,6 +263,7 @@ python -m unittest discover -s tests -v
 
 ## Documentación
 
+- [`docs/guia-instalacion.md`](docs/guia-instalacion.md) — instalación limpia para terceros, paso a paso: requisitos, clave API propia, sandbox, panel, primer encargo y problemas frecuentes.
 - [`docs/i18n.md`](docs/i18n.md) — idiomas, uso en la CLI y cómo añadir un idioma nuevo.
 - [`docs/arquitectura.md`](docs/arquitectura.md) — orquestador, agentes por fase, sandbox, grafo de conocimiento, modelos por niveles y MCP.
 - [`docs/reglas-de-enfrentamiento.md`](docs/reglas-de-enfrentamiento.md) — reglas de enfrentamiento (RoE) y formato obligatorio del contrato de alcance.

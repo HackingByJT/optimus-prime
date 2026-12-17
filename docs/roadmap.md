@@ -386,8 +386,8 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   (zh-CN)**, con paridad de claves i18n y revisión de la interfaz y
   los informes. Pendiente de fase propia; no se implementa en
   AD-Lab.5.
-- **Guía de instalación limpia para terceros** (pendiente explícito):
-  paso a paso completo —requisitos de Python/Docker, clonación, clave
-  API propia, sandbox, panel localhost, laboratorio y solución de
-  problemas—, porque el README actual explica el uso pero no todo el
-  proceso de instalación desde cero.
+- **Guía de instalación limpia para terceros** ✅ hecha:
+  [`guia-instalacion.md`](guia-instalacion.md), paso a paso completo
+  —requisitos de Python/Docker, clonación, clave API propia, sandbox,
+  panel localhost, laboratorio y solución de problemas—, enlazada
+  desde el README en español e inglés.

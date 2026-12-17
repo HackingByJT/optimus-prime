@@ -20,7 +20,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache-2.0 license"></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab" alt="Python 3.11 or later">
   <img src="https://img.shields.io/badge/status-Phase%20AD-Lab.1%20%C2%B7%20AD%20paths-orange" alt="Status: Phase AD-Lab, Samba AD lab">
-  <img src="https://img.shields.io/badge/tests-381%20OK-brightgreen" alt="Tests: 381 OK">
+  <img src="https://img.shields.io/badge/tests-402%20OK-brightgreen" alt="Tests: 402 OK">
   <img src="https://img.shields.io/badge/languages-Spanish%20%C2%B7%20English-red" alt="Languages: Spanish and English">
 </p>
 
@@ -205,6 +205,11 @@ Detail in [`docs/roadmap.md`](docs/roadmap.md) (currently in Spanish).
 
 ## Installation and use (Phase L1)
 
+**First time, or installing for someone else?** Follow the
+[clean-install guide](docs/guia-instalacion.md) (currently in Spanish):
+requirements, your own API key, sandbox, localhost panel, first
+engagement and troubleshooting, step by step.
+
 Requirements: Python 3.11 or later. No external dependencies in this phase.
 
 ```bash
@@ -251,6 +256,7 @@ python -m unittest discover -s tests -v
 
 Most documents are currently in Spanish; translations follow the process in [`docs/i18n.md`](docs/i18n.md).
 
+- [`docs/guia-instalacion.md`](docs/guia-instalacion.md) — clean-install guide for third parties, step by step (Spanish).
 - [`docs/i18n.md`](docs/i18n.md) — languages, CLI usage, and how to add a new language.
 - [`docs/arquitectura.md`](docs/arquitectura.md) — orchestrator, agents by phase, sandbox, knowledge graph, tiered models, and MCP.
 - [`docs/reglas-de-enfrentamiento.md`](docs/reglas-de-enfrentamiento.md) — rules of engagement (RoE) and the mandatory scope-contract format.
