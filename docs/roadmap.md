@@ -133,15 +133,21 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
 - 273 pruebas automatizadas en verde. Detalle en [`fase-10-4-cierre-sesion.md`](fase-10-4-cierre-sesion.md). Corrida 15 medida: índice 88.7, 38 hallazgos, cobertura 91.7 %; SSRF entró y NoSQL fue denegado por el validador.
 
 
-## Fase 10.5 — Validador NoSQL ✅ (actual)
+## Fase 10.5 — Validador NoSQL ✅
 
 - Causa corrida 15: el operador `$regex` anclado a la reseña propia fue denegado por el validador antes de ejecutar y el resumen decía que no se resolvió el `_id`.
 - `$` solo dentro de cuerpo curl JSON válido como operador NoSQL acotado (`$regex` anclado, `$ne`/`$gt` con escalar seguro); rechazo intacto de `$(...)`, backticks, `;`, `|`, `>`, saltos de línea y operadores sin anclar. Diagnóstico con la denegación real. Web SaaS intacta.
-- 279 pruebas automatizadas en verde. Detalle en [`fase-10-5-nosql-validador.md`](fase-10-5-nosql-validador.md). El cierre NoSQL lo dirá la corrida 10.5 contra el 91.2.
+- 279 pruebas automatizadas en verde. Detalle en [`fase-10-5-nosql-validador.md`](fase-10-5-nosql-validador.md). Corrida 16 medida: índice **93.4**, 41 hallazgos, cobertura 100 %, evidencia 41/41, US$0.0386 en 2.877 minutos; superó la línea base ARTEX 91.2.
 
-## Futuro documentado (fuera del cierre web/API)
+## Fase 11 — Móvil y escritorio ✅ (actual)
 
-- Móvil (APK/IPA) con emulador/dispositivo y escritorio/AD con especialistas dedicados.
+- Análisis estático autorizado sin ejecutar binarios ni tocar terceros, solo biblioteca estándar y sin red: APK/AAB/IPA como ZIP seguro en memoria (anti zip-bomb, traversal rechazado sin extraer, inventario SHA-256, permisos/exportados/deep links, network security config/cleartext, ATS/entitlements iOS, endpoints y secretos redactados, «sin datos» honesto si el manifiesto binario no se lee) y PE/ELF/Mach-O por cabeceras con `struct` (arquitectura, secciones, imports, ASLR/DEP/NX/PIE/canary/RELRO, firma presente, funciones peligrosas).
+- CLI bilingüe `movil analizar` / `mobile analyze` y `escritorio analizar` / `desktop analyze`, JSON e informe Markdown, forma de ataque y defensa por hallazgo. Web SaaS intacta.
+- 290 pruebas automatizadas en verde. Detalle en [`fase-11-movil-escritorio.md`](fase-11-movil-escritorio.md). Benchmark previo registrado: corrida 16 índice 93.4.
+
+## Futuro documentado
+
+- Móvil dinámico con emulador/dispositivo propio y escritorio/AD con especialistas dedicados.
 - Post-explotación, movimiento lateral y C2 solo en laboratorio.
 - Navegador headless para DOM XSS cuando la imagen lo permita sin disparar el VPS.
 - Comparación entre corridas (qué cambió, qué se cerró, qué sigue abierto) sobre el benchmark de la Fase 4.
