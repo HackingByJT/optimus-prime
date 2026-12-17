@@ -6,4 +6,4 @@ defensa, detectores deterministas, distribuidor y especialistas
 OWASP/API/WiFi/host.
 """
 
-__version__ = "0.13.1"
+__version__ = "0.14.0"

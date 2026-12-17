@@ -179,7 +179,7 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
 - Detalle en
   [`fase-w2-aprobaciones-perfiles-temas.md`](fase-w2-aprobaciones-perfiles-temas.md).
 
-## Fase W2.1 — Correcciones del panel ✅ (actual)
+## Fase W2.1 — Correcciones del panel ✅
 
 - Tema estable: solo el botón alterna (el selector `[data-tema]`
   cazaba `<html>` y cualquier clic alternaba Claro/Oscuro).
@@ -194,3 +194,26 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   124→11 ms y 1.690→39 KiB (16/269/1.763/781).
 - 322 pruebas automatizadas en verde. Detalle en
   `docs/fase-w2-1-correcciones.md`.
+
+## Fase W3 — Pulido visual de producto ✅
+
+- Sobre `a13bdc1`, por Claude Code (`5a8aaeb`): cabecera de página con
+  descripción, miga en la barra superior, estados vacíos, tablas legibles,
+  paginación en una línea, pestañas segmentadas y responsive en teléfono.
+  Solo presentación; seguridad y lógica intactas. Verificado por Sasha:
+  322/322 pruebas, rutas 2–13 ms. Detalle en
+  [`fase-w3-pulido-visual.md`](fase-w3-pulido-visual.md).
+
+## Fase L1 — Lanzador de un comando ✅ (actual)
+
+- Sobre `5a8aaeb` (diseño Claude intacto). En el VPS, `optimus-abrir`
+  actualiza con `git pull --ff-only` sin pisar cambios locales, detiene
+  solo el panel anterior verificado del puerto 8790, pide la clave
+  DeepSeek oculta si no está en el entorno y arranca el panel en
+  `127.0.0.1:8790`. Instalación única con
+  `scripts/instalar-optimus-abrir.sh`.
+- En Windows, `scripts/optimus-tuneles.ps1` abre los túneles ARTEX 8787
+  y Optimus 8790 a la vez, con reapertura automática y sin guardar la
+  contraseña. Servidor y puertos configurables.
+- 329 pruebas automatizadas en verde. Detalle en
+  [`fase-l1-lanzador-un-comando.md`](fase-l1-lanzador-un-comando.md).

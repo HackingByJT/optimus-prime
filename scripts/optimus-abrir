@@ -1,0 +1,158 @@
+#!/usr/bin/env bash
+# Optimus Prime: un comando en el VPS.
+# Actualiza con fast-forward, detiene solo el panel anterior verificado,
+# pide la clave sin mostrarla y arranca el panel en 127.0.0.1.
+set -u
+umask 077
+
+PUERTO="${OPTIMUS_PUERTO:-8790}"
+RAMA="${OPTIMUS_RAMA:-project}"
+ACTUALIZAR=1
+DIR="${OPTIMUS_DIR:-}"
+
+uso() {
+  cat <<'EOF'
+Uso: optimus-abrir [--sin-actualizar] [--puerto 8790] [--dir /opt/optimus-prime]
+
+Variables opcionales:
+  OPTIMUS_DIR      Carpeta del repositorio (defecto: /opt/optimus-prime)
+  OPTIMUS_RAMA     Rama a actualizar (defecto: project)
+  OPTIMUS_PUERTO   Puerto local del panel (defecto: 8790)
+  OPTIMUS_PYTHON   Ejecutable de Python (defecto: python3)
+  DEEPSEEK_API_KEY Si ya está en el entorno, no se pregunta.
+EOF
+}
+
+error() { printf 'Error: %s\n' "$*" >&2; exit 1; }
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --sin-actualizar) ACTUALIZAR=0 ;;
+    --puerto)
+      [ "$#" -ge 2 ] || error "falta el valor de --puerto"
+      PUERTO="$2"; shift ;;
+    --dir)
+      [ "$#" -ge 2 ] || error "falta el valor de --dir"
+      DIR="$2"; shift ;;
+    -h|--ayuda|--help) uso; exit 0 ;;
+    *) error "opción no reconocida: $1 (usa --ayuda)" ;;
+  esac
+  shift
+done
+
+case "$PUERTO" in
+  ''|*[!0-9]*) error "el puerto debe ser un número entre 1 y 65535" ;;
+esac
+[ "$PUERTO" -ge 1 ] && [ "$PUERTO" -le 65535 ] || \
+  error "el puerto debe estar entre 1 y 65535"
+case "$RAMA" in
+  ''|*[!A-Za-z0-9._/-]*|*..*|/*|*/|*//*) error "nombre de rama no válido" ;;
+esac
+
+if [ -z "$DIR" ]; then
+  if [ -d /opt/optimus-prime/.git ]; then
+    DIR=/opt/optimus-prime
+  else
+    # Si se ejecuta desde el repo o mediante el enlace instalado, usa su raíz.
+    ORIGEN="$(readlink -f -- "$0" 2>/dev/null || printf '%s' "$0")"
+    DIR="$(cd -- "$(dirname -- "$ORIGEN")/.." 2>/dev/null && pwd -P)"
+  fi
+fi
+[ -n "$DIR" ] && [ -d "$DIR/.git" ] || \
+  error "no encuentro el repositorio en $DIR; usa --dir o OPTIMUS_DIR"
+[ -f "$DIR/optimus/__main__.py" ] || [ -f "$DIR/optimus/cli.py" ] || \
+  error "$DIR no parece el repositorio de Optimus Prime"
+cd -- "$DIR" || error "no pude entrar en $DIR"
+
+command -v git >/dev/null 2>&1 || error "git no está instalado"
+PYTHON="${OPTIMUS_PYTHON:-python3}"
+command -v "$PYTHON" >/dev/null 2>&1 || error "no encuentro Python: $PYTHON"
+
+if [ "$ACTUALIZAR" -eq 1 ]; then
+  RAMA_ACTUAL="$(git symbolic-ref --quiet --short HEAD 2>/dev/null || true)"
+  [ "$RAMA_ACTUAL" = "$RAMA" ] || \
+    error "el repo está en la rama '${RAMA_ACTUAL:-desconocida}', no en '$RAMA'; no toco nada"
+  if [ -n "$(git status --porcelain --untracked-files=normal)" ]; then
+    error "hay cambios locales sin guardar en $DIR; no actualizo ni piso nada. Guárdalos o usa --sin-actualizar"
+  fi
+  printf 'Actualizando Optimus Prime (%s, solo fast-forward)…\n' "$RAMA"
+  git pull --ff-only origin "$RAMA" || \
+    error "git pull no pudo avanzar limpio; el panel anterior quedó intacto"
+else
+  printf 'Sin actualizar: uso el código actual de %s.\n' "$DIR"
+fi
+
+# Detener únicamente un proceso cuyo cmdline demuestre que es este panel.
+# Nunca matar a ciegas: otro servicio en el puerto se respeta y se avisa.
+pids_en_puerto() {
+  if command -v ss >/dev/null 2>&1; then
+    ss -ltnpH "sport = :$PUERTO" 2>/dev/null \
+      | grep -o 'pid=[0-9][0-9]*' | cut -d= -f2 | sort -u
+  elif command -v lsof >/dev/null 2>&1; then
+    lsof -tiTCP:"$PUERTO" -sTCP:LISTEN 2>/dev/null | sort -u
+  else
+    return 2
+  fi
+}
+
+es_panel_optimus() {
+  local pid="$1" cmd
+  [ -r "/proc/$pid/cmdline" ] || return 1
+  cmd="$(tr '\0' ' ' < "/proc/$pid/cmdline")"
+  case "$cmd" in
+    *" -m optimus web"*|*" -m optimus --lang "*" web"*) ;;
+    *) return 1 ;;
+  esac
+  case "$cmd" in
+    *"--puerto $PUERTO"*|*"--port $PUERTO"*|*"--puerto=$PUERTO"*|*"--port=$PUERTO"*) return 0 ;;
+  esac
+  # El puerto por defecto del panel es 8790 aunque no vaya en el argv.
+  [ "$PUERTO" = "8790" ]
+}
+
+proceso_vivo() {
+  local pid="$1" estado=""
+  kill -0 "$pid" 2>/dev/null || return 1
+  [ -r "/proc/$pid/stat" ] && estado="$(cut -d' ' -f3 "/proc/$pid/stat" 2>/dev/null)"
+  [ "$estado" != "Z" ]
+}
+
+PIDS="$(pids_en_puerto)"; ESTADO_PIDS=$?
+if [ "$ESTADO_PIDS" -eq 2 ]; then
+  error "necesito ss o lsof para comprobar el puerto $PUERTO sin matar procesos a ciegas"
+fi
+for pid in $PIDS; do
+  [ "$pid" = "$$" ] && continue
+  if es_panel_optimus "$pid"; then
+    printf 'Deteniendo el panel anterior de Optimus (PID %s)…\n' "$pid"
+    kill -TERM "$pid" 2>/dev/null || error "no pude detener el panel anterior (PID $pid)"
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+      proceso_vivo "$pid" || break
+      sleep 0.3
+    done
+    if proceso_vivo "$pid"; then
+      es_panel_optimus "$pid" || error "el PID $pid cambió; no lo fuerzo"
+      kill -KILL "$pid" 2>/dev/null || error "no pude forzar el cierre del panel anterior"
+    fi
+  else
+    error "el puerto $PUERTO lo usa otro proceso (PID $pid), no Optimus; no lo detengo"
+  fi
+done
+
+if [ -z "${DEEPSEEK_API_KEY:-}" ]; then
+  [ -r /dev/tty ] || \
+    error "no hay terminal para pedir la clave; define DEEPSEEK_API_KEY en el entorno"
+  printf 'Pega tu clave DeepSeek (no se mostrará ni se guardará): ' > /dev/tty
+  IFS= read -r -s DEEPSEEK_API_KEY < /dev/tty || true
+  printf '\n' > /dev/tty
+  [ -n "${DEEPSEEK_API_KEY:-}" ] || error "la clave quedó vacía; no arranco el panel"
+  export DEEPSEEK_API_KEY
+fi
+
+cat <<EOF
+Arrancando Optimus Prime en http://127.0.0.1:$PUERTO (solo localhost).
+En tu PC abre los túneles con optimus-tuneles.ps1 y entra a http://localhost:$PUERTO
+El token nuevo aparece abajo: pégalo en el navegador y no le tomes foto.
+Para detener el panel: Ctrl+C en esta ventana.
+EOF
+exec "$PYTHON" -m optimus web --puerto "$PUERTO"
