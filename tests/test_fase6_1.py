@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 
@@ -22,6 +23,7 @@ from optimus.ejecutor_sandbox import (ArgvRechazado, EjecutorSandbox,
 from optimus.especialistas import (ESPECIALISTAS_API, acciones_desde_openapi,
                                    parsear_openapi)
 from optimus.estado import Estado
+from optimus.evidencia import verificar as verificar_evidencia
 from optimus.modelos import ClienteModelo
 from optimus.navegador import NavegadorNoDisponible, visitar_con_navegador
 from optimus.orquestador import Orquestador
@@ -202,6 +204,50 @@ class TestDistribuidor(unittest.TestCase):
         self.assertEqual(len(resultados), 10)
         self.assertLess(encolados, len(trabajos) + 1)
         self.assertTrue(distribuidor.contexto.resumen())
+
+    def test_concurrencia_4_estado_en_disco_sin_error_sqlite(self):
+        # Regresión VPS 2026-12-16: --distribuidor --concurrencia 4
+        # explotó con sqlite3.ProgrammingError «SQLite objects created
+        # in a thread can only be used in that same thread» al llamar
+        # obtener_encargo desde los hilos del pool. Estado real en
+        # disco + barrera que fuerza 4 trabajos simultáneos.
+        with tempfile.TemporaryDirectory() as tmp:
+            ruta_estado = Path(tmp) / "estado.db"
+            ruta_evidencia = Path(tmp) / "evidencia.jsonl"
+            estado = Estado(ruta_estado)
+            orquestador = Orquestador(
+                estado, ruta_evidencia=ruta_evidencia)
+            encargo_id = orquestador.crear_encargo(contrato_prueba())
+            barrera = threading.Barrier(4)
+            hilos = set()
+            lock = threading.Lock()
+
+            def proceso(argv, timeout):
+                with lock:
+                    hilos.add(threading.get_ident())
+                # Sin concurrencia real esto agota el timeout y falla.
+                barrera.wait(timeout=10)
+                return 0, "HTTP/1.1 200 OK"
+
+            distribuidor = Distribuidor(
+                orquestador,
+                EjecutorSandbox(orquestador, proceso=proceso),
+                concurrencia=4)
+            for i in range(16):
+                distribuidor.encolar(Trabajo(
+                    "inyeccion", "curl",
+                    ["curl", "-s", f"{BASE}/ruta-{i}"]))
+            resultados = distribuidor.ejecutar(
+                encargo_id, simulacion=False)
+            self.assertEqual(len(resultados), 16)
+            self.assertTrue(all(r["estado"] == "ejecutado"
+                                for r in resultados))
+            self.assertGreaterEqual(len(hilos), 2)
+            acciones = estado.listar_eventos(encargo_id, "accion_sandbox")
+            self.assertEqual(len(acciones), 16)
+            ok, errores = verificar_evidencia(ruta_evidencia)
+            self.assertTrue(ok, errores)
+            estado.cerrar()
 
     def test_fuera_de_alcance_denegado_sin_ejecutar(self):
         estado, orquestador, encargo_id = _entorno()

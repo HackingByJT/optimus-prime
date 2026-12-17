@@ -194,8 +194,9 @@ class TestIteraciones(unittest.TestCase):
         _, _, ejecutados_3, resumen, datos = self._corrida(iteraciones=3)
         self.assertGreater(len(ejecutados_3), len(ejecutados_1))
         self.assertEqual(datos["iteraciones"], 3)
+        # -1: la sonda nc -z de verificación previa del objetivo.
         self.assertEqual(resumen["acciones_totales"],
-                         len(ejecutados_3))
+                         len(ejecutados_3) - 1)
 
     def test_sin_duplicados_entre_iteraciones(self):
         _, _, ejecutados, _, _ = self._corrida(iteraciones=3)
@@ -205,7 +206,8 @@ class TestIteraciones(unittest.TestCase):
     def test_tope_acciones_totales(self):
         _, _, ejecutados, resumen, _ = self._corrida(
             iteraciones=3, max_acciones=10)
-        self.assertLessEqual(len(ejecutados), 10)
+        # +1: la sonda nc -z de verificación previa del objetivo.
+        self.assertLessEqual(len(ejecutados), 11)
         self.assertLessEqual(resumen["acciones_totales"], 10)
 
     def test_tope_gasto_corta_corrida_parcial(self):
