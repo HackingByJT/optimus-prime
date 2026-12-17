@@ -335,7 +335,7 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
 ## Fase AD-Lab — Active Directory real ✅ (actual)
 
 - Samba AD DC reproducible para Contabo 4 vCPU/8 GB: red Docker
-  interna `10.77.10.0/29`, DC `10.77.10.10`, dominio
+  interna `10.77.10.0/28`, DC `10.77.10.10`, dominio
   `lab.optimus.invalid`, sin puertos públicos y sandbox con egress
   solo al contrato AD.
 - Semilla usuarios/grupos/equipos/SPN/AS-REP/delegación/GPO y
@@ -343,5 +343,5 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   e ignorados por Git. Scripts levantar/verificar/corrida/detener/reset.
 - Benchmark esperado vs detectado: 15 hallazgos Fase 12 desde
   nmap/LDIF reales del sandbox. Primera corrida en el VPS por medir.
-- 380 pruebas automatizadas en verde. Detalle en
+- 381 pruebas automatizadas en verde. Detalle en
   [`fase-ad-lab.md`](fase-ad-lab.md).

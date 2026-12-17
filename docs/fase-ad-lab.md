@@ -1,6 +1,6 @@
 # Fase AD-Lab — Active Directory real reproducible
 
-Sobre `e575c3f` (W5: ocho grafos + login robot). Versión **0.17.1**.
+Sobre `e575c3f` (W5: ocho grafos + login robot). Versión **0.17.2**.
 Cierra también el cosmético W5 en README/versión.
 
 ## Qué es
@@ -11,7 +11,9 @@ el Contabo de 4 vCPU/8 GB junto a ARTEX y Juice Shop, de uno en uno:
 DC máximo 1,5 GB/2 CPU y sandbox 2 GB/2 CPU.
 
 - Dominio ficticio `lab.optimus.invalid`, DC `dc01` en `10.77.10.10`.
-- Red Docker `optimus-ad-lab-net`, `10.77.10.0/29`, **`internal: true`**.
+- Red Docker `optimus-ad-lab-net`, `10.77.10.0/28`, **`internal: true`**,
+  gateway `10.77.10.1`, DC `10.77.10.10` y sandbox `10.77.10.11`
+  (AD-Lab.2: el /29 anterior terminaba en `.7` y Docker rechazaba el DC).
 - **Sin puertos publicados** en el host ni en `0.0.0.0`; solo el
   sandbox entra a esa red y su egress se limita al contrato AD.
 - Credenciales generadas localmente con OpenSSL en

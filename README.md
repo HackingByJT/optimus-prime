@@ -20,7 +20,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-Apache--2.0-blue" alt="Licencia Apache-2.0"></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab" alt="Python 3.11 o superior">
   <img src="https://img.shields.io/badge/estado-Fase%20AD-Lab%20%C2%B7%20Samba%20AD-orange" alt="Estado: Fase AD-Lab, laboratorio Samba AD">
-  <img src="https://img.shields.io/badge/pruebas-377%20OK-brightgreen" alt="Pruebas: 380 OK">
+  <img src="https://img.shields.io/badge/pruebas-381%20OK-brightgreen" alt="Pruebas: 381 OK">
   <img src="https://img.shields.io/badge/idiomas-espa%C3%B1ol%20%C2%B7%20English-red" alt="Idiomas: español e inglés">
 </p>
 
@@ -84,8 +84,8 @@ La **Fase W4.1** corrige el CSRF de los formularios de empresas: W4 insertaba la
 - ✅ Diagnóstico de estabilidad E2E reproducible (`optimus diagnostico`) con correcciones de redacción, presupuesto finito y manifiesto empaquetado. Ver [`docs/fase-s1-estabilidad.md`](docs/fase-s1-estabilidad.md).
 - ✅ **Empresas y reset seguro (W4)**: trabajos divididos por empresa con aislamiento total del panel (selector visible, cookie segura, detalle ajeno 404), migración automática de encargos existentes a Laboratorio, archivar para dejar el panel en cero sin destruir datos y reset por empresa/global solo tras respaldo verificable JSON + SQLite + evidencia con manifiesto SHA-256 y confirmación escrita. Icono sol/luna visible en tema claro y en los 5 temas. CLI `empresas listar/crear/renombrar/archivar/reset`. Ver [`docs/fase-w4-empresas-reset.md`](docs/fase-w4-empresas-reset.md).
 - ✅ **Grafo hacker y login robot (W5, Claude Code `e575c3f`, verificado por Sasha)**: ocho diseños de grafo —Flujo, Radial, Red viva, Árbol, Constelación, Terminal hacker, Núcleo Prime y Mapa de ataque— y acceso con robot mecánico original animado, sin tocar empresas/CSRF/autenticación.
-- ✅ **Laboratorio AD real (AD-Lab)**: Samba AD DC reproducible en red Docker interna `10.77.10.0/29`, sin puertos públicos, semilla de usuarios/grupos/equipos/SPN/AS-REP/delegación/GPO y configuraciones débiles controladas, secretos generados localmente, scripts levantar/verificar/corrida/detener/reset y benchmark esperado vs detectado de 15 hallazgos Fase 12. Detalle en [`docs/fase-ad-lab.md`](docs/fase-ad-lab.md).
-- ✅ **380 pruebas automatizadas, todas pasando.**
+- ✅ **Laboratorio AD real (AD-Lab)**: Samba AD DC reproducible en red Docker interna `10.77.10.0/28`, sin puertos públicos, semilla de usuarios/grupos/equipos/SPN/AS-REP/delegación/GPO y configuraciones débiles controladas, secretos generados localmente, scripts levantar/verificar/corrida/detener/reset y benchmark esperado vs detectado de 15 hallazgos Fase 12. Detalle en [`docs/fase-ad-lab.md`](docs/fase-ad-lab.md).
+- ✅ **381 pruebas automatizadas, todas pasando.**
 
 Las fases siguientes están en el [`docs/roadmap.md`](docs/roadmap.md).
 
@@ -203,7 +203,7 @@ Metodología e índice en [`docs/fase-4-benchmark.md`](docs/fase-4-benchmark.md)
 | W4 | Empresas: aislamiento total del panel por empresa, archivar/reset seguro con respaldo verificable, icono sol/luna en claro | ✅ Hecha (359 pruebas OK) |
 | W4.1 | CSRF real en formularios de empresas y error 403 amable | ✅ Hecha (364 pruebas OK) |
 | W5 | Ocho grafos (Terminal hacker/Núcleo Prime/Mapa de ataque) y login robot | ✅ Hecha (370 pruebas OK) |
-| AD-Lab | Samba AD DC real aislado + benchmark Fase 12 esperado/detectado | ✅ Hecha (380 pruebas OK; corrida VPS por medir) |
+| AD-Lab | Samba AD DC real aislado + benchmark Fase 12 esperado/detectado | ✅ Hecha (381 pruebas OK; corrida VPS por medir) |
 
 Detalle en [`docs/roadmap.md`](docs/roadmap.md).
 

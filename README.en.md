@@ -20,7 +20,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache-2.0 license"></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab" alt="Python 3.11 or later">
   <img src="https://img.shields.io/badge/status-Phase%20AD-Lab.1%20%C2%B7%20AD%20paths-orange" alt="Status: Phase AD-Lab, Samba AD lab">
-  <img src="https://img.shields.io/badge/tests-377%20OK-brightgreen" alt="Tests: 380 OK">
+  <img src="https://img.shields.io/badge/tests-381%20OK-brightgreen" alt="Tests: 381 OK">
   <img src="https://img.shields.io/badge/languages-Spanish%20%C2%B7%20English-red" alt="Languages: Spanish and English">
 </p>
 
@@ -80,8 +80,8 @@ Phase 0 built the secure base, Phase 1 the Kali sandbox (deployed on Contabo wit
 
 - ✅ **Company CSRF fix (W4.1)**: fixes CSRF in the company forms: W4 inserted the representation of the `csrf` method instead of its value, so create/rename/archive/reset and the selector received 403 with cookie auth. Every rendered POST now carries the valid CSRF token, and a rejection shows a friendly back/reload page without weakening validation. See [`docs/fase-w4-1-csrf-empresas.md`](docs/fase-w4-1-csrf-empresas.md) (Spanish).
 - ✅ **Hacker graph and robot login (W5, Claude Code `e575c3f`, verified by Sasha)**: eight graph layouts —Flow, Radial, Live network, Tree, Constellation, Hacker terminal, Prime core, and Attack map— plus an original animated mechanical-robot login, without touching companies/CSRF/authentication.
-- ✅ **Real AD lab (AD-Lab)**: reproducible Samba AD DC on internal Docker network `10.77.10.0/29`, no public ports, seeded users/groups/computers/SPN/AS-REP/delegation/GPO and controlled weak settings, locally generated secrets, start/verify/run/stop/reset scripts, and an expected-vs-detected Phase 12 benchmark of 15 findings. See [`docs/fase-ad-lab.md`](docs/fase-ad-lab.md) (Spanish).
-- ✅ **380 automated tests, all passing.**
+- ✅ **Real AD lab (AD-Lab)**: reproducible Samba AD DC on internal Docker network `10.77.10.0/28`, no public ports, seeded users/groups/computers/SPN/AS-REP/delegation/GPO and controlled weak settings, locally generated secrets, start/verify/run/stop/reset scripts, and an expected-vs-detected Phase 12 benchmark of 15 findings. See [`docs/fase-ad-lab.md`](docs/fase-ad-lab.md) (Spanish).
+- ✅ **381 automated tests, all passing.**
 
 The following phases are in [`docs/roadmap.md`](docs/roadmap.md) (currently in Spanish).
 
@@ -199,7 +199,7 @@ Methodology and index in [`docs/fase-4-benchmark.md`](docs/fase-4-benchmark.md) 
 | W4 | Companies: full panel isolation per company, archive/safe reset with verified backup, sun/moon icon in light theme | ✅ Done (359 tests OK) |
 | W4.1 | Real CSRF in company forms and friendly 403 page | ✅ Done (364 tests OK) |
 | W5 | Eight graphs (Hacker terminal/Prime core/Attack map) and robot login | ✅ Done (370 tests OK) |
-| AD-Lab | Real isolated Samba AD DC + expected/detected Phase 12 benchmark | ✅ Done (380 tests OK; VPS run to be measured) |
+| AD-Lab | Real isolated Samba AD DC + expected/detected Phase 12 benchmark | ✅ Done (381 tests OK; VPS run to be measured) |
 
 Detail in [`docs/roadmap.md`](docs/roadmap.md) (currently in Spanish).
 

@@ -48,7 +48,8 @@ services:
 
   sandbox:
     networks:
-      - optimus-ad-lab-net
+      optimus-ad-lab-net:
+        ipv4_address: 10.77.10.11
     volumes:
       - ${OPTIMUS_AD_LAB_DIR:-lab/ad}/.lab-secrets/optimus-ldap-password:/run/secrets/optimus-ldap-password:ro
       - ${OPTIMUS_AD_LAB_DIR:-lab/ad}/.lab-secrets/optimus-smb-credentials:/run/secrets/optimus-smb-credentials:ro
@@ -60,7 +61,10 @@ networks:
     internal: true
     ipam:
       config:
-        - subnet: 10.77.10.0/29
+        # /28 (10.77.10.0–15): contiene gateway .1, DC .10 y sandbox .11.
+        # Un /29 terminaría en .7 y Docker rechazaría el DC .10.
+        - subnet: 10.77.10.0/28
+          gateway: 10.77.10.1
 
 volumes:
   ad-data:

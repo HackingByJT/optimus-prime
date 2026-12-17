@@ -1,6 +1,8 @@
 """Fase AD-Lab: laboratorio Samba reproducible y benchmark."""
+import ipaddress
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -23,13 +25,35 @@ class TestADLab(unittest.TestCase):
     def test_compose_aislado_sin_puertos_y_acotado(self):
         compose = leer("lab/ad/docker-compose.ad-lab.yml")
         self.assertIn("internal: true", compose)
-        self.assertIn("10.77.10.0/29", compose)
+        self.assertIn("10.77.10.0/28", compose)
         self.assertIn("ipv4_address: 10.77.10.10", compose)
         self.assertNotIn("ports:", compose)
         self.assertNotIn("0.0.0.0", compose)
         self.assertIn("mem_limit: 1536m", compose)
         self.assertIn("/run/secrets/optimus-ldap-password", compose)
         self.assertIn("privileged: true", compose)
+
+    def test_subnet_contiene_dc_sandbox_y_gateway(self):
+        # Regresión AD-Lab.2: 10.77.10.0/29 no contiene el DC .10 y
+        # Docker rechazaba el endpoint en el VPS.
+        compose = leer("lab/ad/docker-compose.ad-lab.yml")
+        subnet = ipaddress.ip_network(
+            re.search(r"subnet:\s*(\S+)", compose).group(1))
+        gateway = ipaddress.ip_address(
+            re.search(r"gateway:\s*(\S+)", compose).group(1))
+        direcciones = [ipaddress.ip_address(ip) for ip in
+                       re.findall(r"ipv4_address:\s*(\S+)", compose)]
+        self.assertEqual(subnet, ipaddress.ip_network("10.77.10.0/28"))
+        self.assertEqual(
+            direcciones,
+            [ipaddress.ip_address("10.77.10.10"),
+             ipaddress.ip_address("10.77.10.11")])
+        for direccion in [gateway, *direcciones]:
+            self.assertIn(direccion, subnet)
+            self.assertNotIn(direccion,
+                             (subnet.network_address,
+                              subnet.broadcast_address))
+        self.assertEqual(len({gateway, *direcciones}), 3)
 
     def test_secretos_generados_e_ignorados(self):
         gitignore = leer(".gitignore")
@@ -61,7 +85,7 @@ class TestADLab(unittest.TestCase):
             str(RAIZ / "examples/contrato-ad-lab.json"))
         valores = [o.valor for o in contrato.objetivos]
         self.assertIn("10.77.10.10", valores)
-        self.assertIn("10.77.10.0/29", valores)
+        self.assertIn("10.77.10.0/28", valores)
         self.assertEqual(set(contrato.acciones_permitidas),
                          {"reconocimiento", "reporte"})
 
@@ -121,7 +145,7 @@ class TestADLab(unittest.TestCase):
         self.assertEqual(resultado["cobertura_pct"], 100.0)
 
     def test_version_y_readme_w5_ad_lab(self):
-        self.assertEqual(__version__, "0.17.1")
+        self.assertEqual(__version__, "0.17.2")
         self.assertIn("Fase AD-Lab", leer("README.md"))
         self.assertIn("AD-Lab", leer("README.en.md"))
         self.assertIn("ocho", leer("README.md").lower())

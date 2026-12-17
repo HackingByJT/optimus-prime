@@ -11,6 +11,6 @@ bash lab/ad/scripts/detener.sh
 bash lab/ad/scripts/reset.sh --confirmar
 ```
 
-Sin puertos públicos, red Docker interna `10.77.10.0/29`, dominio
+Sin puertos públicos, red Docker interna `10.77.10.0/28`, dominio
 `lab.optimus.invalid` y secretos generados localmente en
 `.lab-secrets/` (nunca subirlos).
