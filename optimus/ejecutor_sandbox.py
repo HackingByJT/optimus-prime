@@ -1,4 +1,4 @@
-"""Ejecución real dentro del sandbox Kali (Fases 5 y 6).
+"""Ejecución real dentro del sandbox Kali (Fases 5, 6 y 6.1).
 
 Sin shell libre: solo binarios de una lista blanca (``curl``, ``nmap``
 con flags acotados, ``dig`` y ``nc -z``), argv validado token a token,
@@ -20,7 +20,9 @@ from dataclasses import dataclass
 from urllib.parse import urlparse
 
 BINARIOS_PERMITIDOS = ("curl", "nmap", "dig", "nc", "whatweb",
-                       "nikto", "sqlmap", "gobuster")
+                       "nikto", "sqlmap", "gobuster", "hydra", "ffuf",
+                       "testssl.sh", "airodump-ng", "aircrack-ng",
+                       "wash", "iw", "iwconfig")
 CONTENEDOR_DEFECTO = "optimus-sandbox"
 MAX_SALIDA_DEFECTO = 8000
 TIMEOUT_DEFECTO = 60.0
@@ -36,6 +38,11 @@ _ACCION_BINARIO = {
     "dig": "reconocimiento", "nc": "reconocimiento",
     "whatweb": "reconocimiento", "nikto": "explotacion",
     "sqlmap": "explotacion", "gobuster": "reconocimiento",
+    "hydra": "explotacion", "ffuf": "reconocimiento",
+    "testssl.sh": "reconocimiento",
+    "airodump-ng": "reconocimiento", "aircrack-ng": "explotacion",
+    "wash": "reconocimiento", "iw": "reconocimiento",
+    "iwconfig": "reconocimiento",
 }
 
 # Scripts NSE seguros permitidos (lista cerrada, Fase 6). Nada de
@@ -49,6 +56,14 @@ SCRIPTS_NMAP_PERMITIDOS = frozenset({
 WORDLISTS_PERMITIDAS = frozenset({
     "/usr/share/optimus/wordlist.txt",
     "/usr/share/wordlists/dirb/common.txt",
+})
+# Fase 6.1: listas pequeñas propias de laboratorio para hydra. Nada de
+# diccionarios grandes: cuentas de laboratorio y ritmo del contrato.
+USUARIOS_PERMITIDOS = frozenset({"/usr/share/optimus/usuarios.txt"})
+CLAVES_PERMITIDAS = frozenset({"/usr/share/optimus/claves.txt"})
+SERVICIOS_HYDRA = frozenset({
+    "http-get", "https-get", "http-post-form", "https-post-form",
+    "ssh", "ftp",
 })
 MAX_CUERPO = 4096
 MAX_CABECERA = 1024
@@ -433,15 +448,15 @@ def _objetivo_sqlmap(args: list[str]) -> tuple[str, int | None]:
 
 
 def _objetivo_gobuster(args: list[str]) -> tuple[str, int | None]:
-    if not args or args[0] != "dir":
-        raise ArgvRechazado("gobuster solo permite el modo 'dir'")
+    if not args or args[0] not in ("dir", "vhost"):
+        raise ArgvRechazado("gobuster solo permite los modos 'dir' y 'vhost'")
     url: str | None = None
     wordlist: str | None = None
     i = 1
     while i < len(args):
         arg = args[i]
         if arg in ("-q", "--quiet", "--no-error", "-e", "--expanded",
-                   "-r", "--follow-redirect"):
+                   "-r", "--follow-redirect", "--append-domain"):
             if arg in ("-r", "--follow-redirect"):
                 raise ArgvRechazado(
                     "gobuster -r no permitido (podría salir del alcance)")
@@ -487,7 +502,7 @@ def _objetivo_gobuster(args: list[str]) -> tuple[str, int | None]:
             raise ArgvRechazado(
                 f"argumento de gobuster no permitido: {arg}")
     if url is None or wordlist is None:
-        raise ArgvRechazado("gobuster dir exige -u y -w")
+        raise ArgvRechazado("gobuster exige -u y -w")
     return _url_objetivo(url)
 
 
@@ -497,6 +512,357 @@ _EXTRACTORES = {
     "whatweb": _objetivo_whatweb, "nikto": _objetivo_nikto,
     "sqlmap": _objetivo_sqlmap, "gobuster": _objetivo_gobuster,
 }
+
+
+# -- Fase 6.1: hydra, ffuf, testssl.sh y WiFi autorizado ------------------
+#
+# hydra/ffuf solo contra el objetivo del contrato, con listas pequeñas
+# propias y ritmo acotado (el ejecutor además lo cruza con el límite
+# del contrato). WiFi: airodump/aircrack/wash/iw/iwconfig sin
+# desautenticación (aireplay-ng y reaver NO están en la lista blanca:
+# deauth es DoS y está prohibido por contrato).
+
+_RE_MAC = re.compile(r"^(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$")
+_RE_IFACE = re.compile(r"^[A-Za-z0-9_.-]{1,16}$")
+_RE_CAPTURA = re.compile(r"^/(?:tmp|trabajo)/[A-Za-z0-9_.-]{1,64}\.cap$")
+
+
+def _objetivo_hydra(args: list[str]) -> tuple[str, int | None]:
+    usuario = usuarios = claves = None
+    tareas = None
+    puerto = None
+    posicionales: list[str] = []
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        if arg in ("-f", "-q", "-vV", "-I"):
+            i += 1
+        elif arg in ("-l", "-L", "-p", "-P", "-t", "-w", "-s",
+                     "-e", "-m", "-o"):
+            if i + 1 >= len(args):
+                raise ArgvRechazado(f"hydra {arg} sin valor")
+            valor = args[i + 1]
+            if arg == "-l":
+                if not re.fullmatch(r"[A-Za-z0-9._@-]{1,64}", valor):
+                    raise ArgvRechazado("hydra -l usuario no válido")
+                usuario = valor
+            elif arg == "-L":
+                if valor not in USUARIOS_PERMITIDOS:
+                    raise ArgvRechazado(
+                        "hydra -L solo permite la lista pequeña de "
+                        "laboratorio: " + ", ".join(sorted(USUARIOS_PERMITIDOS)))
+                usuarios = valor
+            elif arg == "-p":
+                if len(valor) > 64:
+                    raise ArgvRechazado("hydra -p demasiado largo")
+            elif arg == "-P":
+                if valor not in CLAVES_PERMITIDAS:
+                    raise ArgvRechazado(
+                        "hydra -P solo permite la lista pequeña de "
+                        "laboratorio: " + ", ".join(sorted(CLAVES_PERMITIDAS)))
+                claves = valor
+            elif arg == "-t":
+                tareas = _entero_en_rango(valor, 1, 4, "hydra -t")
+            elif arg == "-w":
+                _entero_en_rango(valor, 1, 30, "hydra -w")
+            elif arg == "-s":
+                puerto = _validar_puerto(valor)
+            elif arg == "-e":
+                if not set(valor) <= set("nsr"):
+                    raise ArgvRechazado("hydra -e solo n/s/r")
+            elif arg == "-m":
+                if len(valor) > 256 or "://" in valor:
+                    raise ArgvRechazado("hydra -m no válido")
+            elif arg == "-o":
+                raise ArgvRechazado("hydra -o a archivo no permitido")
+            i += 2
+        elif arg.startswith("-"):
+            raise ArgvRechazado(f"flag de hydra no permitida: {arg}")
+        else:
+            posicionales.append(arg)
+            i += 1
+    if len(posicionales) != 2:
+        raise ArgvRechazado("hydra exige objetivo y servicio")
+    host, servicio = posicionales
+    if servicio not in SERVICIOS_HYDRA:
+        raise ArgvRechazado(
+            "hydra solo servicios de laboratorio: "
+            + ", ".join(sorted(SERVICIOS_HYDRA)))
+    if not (usuario or usuarios) or not claves:
+        raise ArgvRechazado(
+            "hydra exige -l/-L de laboratorio y -P de laboratorio")
+    if puerto is None:
+        puerto = {"https-get": 443, "https-post-form": 443,
+                  "ssh": 22, "ftp": 21}.get(servicio, 80)
+    return _validar_host(host), puerto
+
+
+def _objetivo_ffuf(args: list[str]) -> tuple[str, int | None]:
+    url = wordlist = None
+    ritmo = None
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        nombre, igual, inline = arg.partition("=")
+        if nombre in ("-s", "-c", "-noninteractive", "-ac"):
+            if igual:
+                raise ArgvRechazado(f"ffuf {nombre} sin valor")
+            i += 1
+            continue
+        if nombre in ("-u", "-w", "-rate", "-t", "-timeout", "-mc",
+                      "-fs", "-fl", "-fw", "-fc", "-H", "-X", "-d",
+                      "-e", "-recursion-depth"):
+            if igual:
+                valor, avance = inline, 1
+            elif i + 1 < len(args):
+                valor, avance = args[i + 1], 2
+            else:
+                raise ArgvRechazado(f"ffuf {nombre} sin valor")
+            if nombre == "-u":
+                if url is not None or "FUZZ" not in valor:
+                    raise ArgvRechazado("ffuf -u exige una URL con FUZZ")
+                url = valor
+            elif nombre == "-w":
+                if valor not in WORDLISTS_PERMITIDAS:
+                    raise ArgvRechazado(
+                        "ffuf -w solo permite las wordlists del sandbox")
+                wordlist = valor
+            elif nombre == "-rate":
+                ritmo = _entero_en_rango(valor, 1, 10, "ffuf -rate")
+            elif nombre == "-t":
+                _entero_en_rango(valor, 1, 10, "ffuf -t")
+            elif nombre == "-timeout":
+                _entero_en_rango(valor, 1, 30, "ffuf -timeout")
+            elif nombre in ("-mc", "-fc"):
+                if not re.fullmatch(r"[0-9,]{3,32}", valor):
+                    raise ArgvRechazado(f"ffuf {nombre} no válido")
+            elif nombre in ("-fs", "-fl", "-fw"):
+                if not re.fullmatch(r"[0-9,]{1,32}", valor):
+                    raise ArgvRechazado(f"ffuf {nombre} no válido")
+            elif nombre == "-H":
+                if len(valor) > MAX_CABECERA:
+                    raise ArgvRechazado("ffuf -H demasiado largo")
+            elif nombre == "-X":
+                if valor.upper() not in ("GET", "POST", "PUT", "PATCH",
+                                         "DELETE", "HEAD", "OPTIONS"):
+                    raise ArgvRechazado("ffuf -X método no permitido")
+            elif nombre == "-d":
+                if len(valor) > MAX_CUERPO:
+                    raise ArgvRechazado("ffuf -d demasiado largo")
+            elif nombre == "-e":
+                if not re.fullmatch(r"[A-Za-z0-9.,]{1,32}", valor):
+                    raise ArgvRechazado("ffuf -e no válido")
+            elif nombre == "-recursion-depth":
+                _entero_en_rango(valor, 0, 2, "ffuf -recursion-depth")
+            i += avance
+            continue
+        # -o/-of (archivos), -x/-replay-proxy (proxy), -maxtime largo: fuera.
+        raise ArgvRechazado(f"flag de ffuf no permitida: {arg}")
+    if url is None or wordlist is None:
+        raise ArgvRechazado("ffuf exige -u con FUZZ y -w del sandbox")
+    if ritmo is None:
+        raise ArgvRechazado("ffuf exige -rate acotado (ritmo del contrato)")
+    return _url_objetivo(url.replace("FUZZ", "optimus"))
+
+
+def _objetivo_testssl(args: list[str]) -> tuple[str, int | None]:
+    sin_valor = {"--quiet", "--protocols", "--server-defaults",
+                 "--headers", "--vulnerabilities", "--heartbleed",
+                 "--ccs-injection", "--robot", "--sweet32",
+                 "--server-preference", "--cipher-per-proto"}
+    objetivos: list[str] = []
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        nombre, igual, inline = arg.partition("=")
+        if nombre in sin_valor and not igual:
+            i += 1
+        elif nombre in ("--color", "--warning", "--openssl-timeout",
+                        "--connect-timeout"):
+            valor = inline if igual else (
+                args[i + 1] if i + 1 < len(args) else "")
+            if not valor:
+                raise ArgvRechazado(f"testssl.sh {nombre} sin valor")
+            if nombre == "--color" and valor not in ("0", "1", "2", "3"):
+                raise ArgvRechazado("testssl.sh --color entre 0 y 3")
+            if nombre in ("--openssl-timeout", "--connect-timeout"):
+                _entero_en_rango(valor, 1, 30, f"testssl.sh {nombre}")
+            i += 1 if igual else 2
+        elif arg.startswith("-"):
+            # --logfile/--jsonfile/--htmlfile y demás salidas: fuera.
+            raise ArgvRechazado(f"flag de testssl.sh no permitida: {arg}")
+        else:
+            objetivos.append(arg)
+            i += 1
+    if len(objetivos) != 1:
+        raise ArgvRechazado("testssl.sh exige exactamente un objetivo")
+    objetivo = objetivos[0]
+    if "://" in objetivo:
+        return _url_objetivo(objetivo)
+    host, sep, puerto_txt = objetivo.rpartition(":")
+    if sep and puerto_txt.isdigit():
+        return _validar_host(host), _validar_puerto(puerto_txt)
+    return _validar_host(objetivo), 443
+
+
+def _iface_valida(valor: str) -> str:
+    if not _RE_IFACE.match(valor):
+        raise ArgvRechazado(f"interfaz no válida: {valor!r}")
+    return valor
+
+
+def _objetivo_airodump(args: list[str]) -> tuple[str, int | None]:
+    bssid = essid = iface = None
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        if arg in ("--bssid", "--essid", "-c", "--channel", "-w",
+                   "--write", "--output-format", "--write-interval",
+                   "-a", "--band"):
+            if i + 1 >= len(args):
+                raise ArgvRechazado(f"airodump-ng {arg} sin valor")
+            valor = args[i + 1]
+            if arg == "--bssid":
+                if not _RE_MAC.match(valor):
+                    raise ArgvRechazado("airodump-ng --bssid no es una MAC")
+                bssid = valor.upper()
+            elif arg == "--essid":
+                if not 1 <= len(valor) <= 32:
+                    raise ArgvRechazado("airodump-ng --essid no válido")
+                essid = valor
+            elif arg in ("-c", "--channel"):
+                _entero_en_rango(valor, 1, 165, "airodump-ng -c")
+            elif arg in ("-w", "--write"):
+                if not re.fullmatch(r"/(?:tmp|trabajo)/[A-Za-z0-9_.-]{1,64}",
+                                    valor):
+                    raise ArgvRechazado(
+                        "airodump-ng -w solo bajo /tmp o /trabajo")
+            elif arg == "--output-format":
+                if valor not in ("csv", "pcap", "csv,pcap", "pcap,csv"):
+                    raise ArgvRechazado(
+                        "airodump-ng --output-format solo csv/pcap")
+            elif arg == "--write-interval":
+                _entero_en_rango(valor, 1, 60,
+                                 "airodump-ng --write-interval")
+            elif arg == "-a":
+                raise ArgvRechazado("airodump-ng -a sin valor no esperado")
+            elif arg == "--band":
+                if valor not in ("a", "b", "g", "abg"):
+                    raise ArgvRechazado("airodump-ng --band no válido")
+            i += 2
+        elif arg in ("--manufacturer", "--uptime", "--wps"):
+            i += 1
+        elif arg.startswith("-"):
+            # Sin --deauth (no existe aquí), sin filtros de cliente ajenos.
+            raise ArgvRechazado(f"flag de airodump-ng no permitida: {arg}")
+        else:
+            if iface is not None:
+                raise ArgvRechazado("airodump-ng exige una sola interfaz")
+            iface = _iface_valida(arg)
+            i += 1
+    if iface is None:
+        raise ArgvRechazado("airodump-ng exige la interfaz monitor")
+    # Escaneo dirigido: debe declarar la red propia/contratada.
+    if bssid is None and essid is None:
+        return "wifi:escaneo", None
+    return bssid or essid, None
+
+
+def _objetivo_aircrack(args: list[str]) -> tuple[str, int | None]:
+    bssid = essid = wordlist = captura = None
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        if arg in ("-w", "-b", "-e", "-q", "-a"):
+            if arg == "-q":
+                i += 1
+                continue
+            if i + 1 >= len(args):
+                raise ArgvRechazado(f"aircrack-ng {arg} sin valor")
+            valor = args[i + 1]
+            if arg == "-w":
+                if valor not in CLAVES_PERMITIDAS:
+                    raise ArgvRechazado(
+                        "aircrack-ng -w solo la wordlist pequeña propia")
+                wordlist = valor
+            elif arg == "-b":
+                if not _RE_MAC.match(valor):
+                    raise ArgvRechazado("aircrack-ng -b no es una MAC")
+                bssid = valor.upper()
+            elif arg == "-e":
+                if not 1 <= len(valor) <= 32:
+                    raise ArgvRechazado("aircrack-ng -e no válido")
+                essid = valor
+            elif arg == "-a":
+                _entero_en_rango(valor, 1, 2, "aircrack-ng -a")
+            i += 2
+        elif arg.startswith("-"):
+            raise ArgvRechazado(f"flag de aircrack-ng no permitida: {arg}")
+        else:
+            if captura is not None or not _RE_CAPTURA.match(arg):
+                raise ArgvRechazado(
+                    "aircrack-ng captura solo .cap bajo /tmp o /trabajo")
+            captura = arg
+            i += 1
+    if wordlist is None or captura is None or (bssid is None and essid is None):
+        raise ArgvRechazado(
+            "aircrack-ng exige -w pequeña, captura propia y -b/-e de la "
+            "red del contrato")
+    return bssid or essid, None
+
+
+def _objetivo_wash(args: list[str]) -> tuple[str, int | None]:
+    iface = None
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        if arg in ("-i", "--interface", "-c", "--channel",
+                   "-s", "--scan-time"):
+            if i + 1 >= len(args):
+                raise ArgvRechazado(f"wash {arg} sin valor")
+            valor = args[i + 1]
+            if arg in ("-i", "--interface"):
+                iface = _iface_valida(valor)
+            elif arg in ("-c", "--channel"):
+                _entero_en_rango(valor, 1, 165, "wash -c")
+            else:
+                _entero_en_rango(valor, 1, 120, "wash -s")
+            i += 2
+        elif arg in ("-2", "-5", "-a", "--all", "-n", "--no-probe"):
+            i += 1
+        elif arg.startswith("-"):
+            raise ArgvRechazado(f"flag de wash no permitida: {arg}")
+        else:
+            raise ArgvRechazado(f"argumento de wash no permitido: {arg}")
+    if iface is None:
+        raise ArgvRechazado("wash exige -i interfaz (solo detección WPS)")
+    return "wifi:escaneo", None
+
+
+def _objetivo_iw(args: list[str]) -> tuple[str, int | None]:
+    # iw dev <iface> scan|info ; iw list. Solo lectura/inventario.
+    if args == ["list"]:
+        return "wifi:escaneo", None
+    if len(args) == 3 and args[0] == "dev" and args[2] in ("scan", "info"):
+        _iface_valida(args[1])
+        return "wifi:escaneo", None
+    raise ArgvRechazado("iw solo permite: list | dev <iface> scan|info")
+
+
+def _objetivo_iwconfig(args: list[str]) -> tuple[str, int | None]:
+    if len(args) == 1:
+        _iface_valida(args[0])
+        return "wifi:escaneo", None
+    raise ArgvRechazado("iwconfig solo permite consultar una interfaz")
+
+
+_EXTRACTORES.update({
+    "hydra": _objetivo_hydra, "ffuf": _objetivo_ffuf,
+    "testssl.sh": _objetivo_testssl,
+    "airodump-ng": _objetivo_airodump,
+    "aircrack-ng": _objetivo_aircrack, "wash": _objetivo_wash,
+    "iw": _objetivo_iw, "iwconfig": _objetivo_iwconfig,
+})
 
 
 def validar_argv(argv: object, accion: str | None = None) -> ObjetivoArgv:
@@ -576,9 +942,31 @@ class EjecutorSandbox:
                  "motivo": str(exc), "tarea": tarea_id})
             return {"estado": "denegado", "motivo": str(exc),
                     "argv": argv}
-        decision = self.orquestador.proponer_accion(
-            encargo_id, objetivo.host, objetivo.accion,
-            puerto=objetivo.puerto)
+        # Ritmo del contrato: hydra -t y ffuf -rate no pueden superarlo.
+        ritmo = self.orquestador.contrato_de(
+            encargo_id).max_peticiones_por_segundo
+        for flag in ("-t", "-rate"):
+            if objetivo.binario in ("hydra", "ffuf") and flag in argv:
+                try:
+                    valor = int(argv[argv.index(flag) + 1])
+                except (ValueError, IndexError):
+                    valor = 0
+                if valor > ritmo:
+                    motivo = (f"{objetivo.binario} {flag} {valor} supera "
+                              f"el ritmo del contrato ({ritmo}/s)")
+                    self.orquestador.registrar_evento(
+                        encargo_id, "argv_rechazado", motivo,
+                        {"argv": list(argv), "motivo": motivo,
+                         "tarea": tarea_id})
+                    return {"estado": "denegado", "motivo": motivo,
+                            "argv": list(argv)}
+        if objetivo.host == "wifi:escaneo":
+            decision = self.orquestador.proponer_escaneo_wifi(
+                encargo_id, objetivo.accion)
+        else:
+            decision = self.orquestador.proponer_accion(
+                encargo_id, objetivo.host, objetivo.accion,
+                puerto=objetivo.puerto)
         if not decision.permitido:
             return {"estado": "denegado", "motivo": decision.motivo,
                     "argv": list(argv), "host": objetivo.host,

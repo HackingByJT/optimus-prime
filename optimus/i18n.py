@@ -18,7 +18,7 @@ _MESSAGES: dict[str, dict[str, str]] = {
     "es": {
         "cli_description": (
             "Optimus Prime — solo uso autorizado. "
-            "Fase 6: especialistas OWASP, arsenal ampliado e iteraciones, sobre contrato, evidencia, sandbox, modelos por niveles, benchmark y MCP."
+            "Fase 6.1: distribuidor de agentes, plantillas, API y WiFi autorizado, sobre especialistas OWASP, contrato, evidencia, sandbox, modelos, benchmark y MCP."
         ),
         "language_help": "idioma de los mensajes: es (defecto) o en",
         "validate_help": "valida un contrato de alcance JSON",
@@ -120,11 +120,23 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "run_error": "Error de corrida: {error}",
         "run_iterations_help": "iteraciones por tarea (defecto: 3, máximo 10)",
         "run_max_actions_help": "tope de acciones totales de la corrida (defecto: 120)",
+        "run_dispatcher_help": "distribuidor de agentes por función/técnica con plantillas, API y encadenado (Fase 6.1)",
+        "run_concurrency_help": "concurrencia del distribuidor (defecto: 3, máximo 8)",
+        "templates_help": "plantillas propias de comprobación",
+        "templates_list_help": "lista las plantillas con clase, severidad e indicador",
+        "template_line": "  {clave} [{severidad}] {nombre} ({clase}, {cwe}): {indicador}",
+        "wifi_help": "WiFi autorizado: analizar captura de la red propia/contratada",
+        "wifi_analyze_help": "analiza un CSV de airodump-ng filtrando solo el SSID/BSSID del contrato",
+        "wifi_csv_help": "ruta del CSV de airodump-ng",
+        "wifi_ssid_help": "SSID de la red propia/contratada",
+        "wifi_bssid_help": "BSSID de la red propia/contratada",
+        "wifi_summary": "APs propios: {propios}; ajenos no auditados: {ajenos}; clientes asociados: {clientes}; hallazgos: {hallazgos}",
+        "wifi_finding_line": "  [{severidad}] {titulo} — {evidencia}",
     },
     "en": {
         "cli_description": (
             "Optimus Prime — authorized use only. "
-            "Phase 6: OWASP specialists, an expanded arsenal, and iterations, on top of the contract, evidence, sandbox, tiered models, benchmark, and MCP."
+            "Phase 6.1: agent dispatcher, templates, API and authorized WiFi, on top of OWASP specialists, contract, evidence, sandbox, models, benchmark, and MCP."
         ),
         "language_help": "message language: es (default) or en",
         "validate_help": "validate a JSON scope contract",
@@ -226,6 +238,18 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "run_error": "Run error: {error}",
         "run_iterations_help": "iterations per task (default: 3, max 10)",
         "run_max_actions_help": "cap on total run actions (default: 120)",
+        "run_dispatcher_help": "agent dispatcher by function/technique with templates, API, and chaining (Phase 6.1)",
+        "run_concurrency_help": "dispatcher concurrency (default: 3, max 8)",
+        "templates_help": "built-in check templates",
+        "templates_list_help": "list templates with class, severity, and indicator",
+        "template_line": "  {clave} [{severidad}] {nombre} ({clase}, {cwe}): {indicador}",
+        "wifi_help": "authorized WiFi: analyze a capture of your own/contracted network",
+        "wifi_analyze_help": "analyze an airodump-ng CSV filtering only the contracted SSID/BSSID",
+        "wifi_csv_help": "path to the airodump-ng CSV",
+        "wifi_ssid_help": "SSID of your own/contracted network",
+        "wifi_bssid_help": "BSSID of your own/contracted network",
+        "wifi_summary": "Own APs: {propios}; foreign not audited: {ajenos}; associated clients: {clientes}; findings: {hallazgos}",
+        "wifi_finding_line": "  [{severidad}] {titulo} — {evidencia}",
     },
 }
 

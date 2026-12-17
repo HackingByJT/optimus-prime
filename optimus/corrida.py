@@ -1,4 +1,4 @@
-"""Corrida completa del encargo (Fases 5 y 6).
+"""Corrida completa del encargo (Fases 5, 6 y 6.1).
 
 plan → acciones propuestas por el modelo → puerta → ejecución en el
 sandbox → hallazgos → informe + JSON propio para el benchmark.
@@ -19,9 +19,11 @@ import json
 import time
 from pathlib import Path
 
+from .ataque import forma_de_ataque
+from .distribuidor import Distribuidor, Trabajo, acciones_seguimiento
 from .ejecutor_sandbox import EjecutorSandbox
-from .especialistas import (ESPECIALISTAS_OWASP, Reporte, Web,
-                            acciones_recon_base)
+from .especialistas import (ESPECIALISTAS_API, ESPECIALISTAS_OWASP,
+                            Reporte, Web, acciones_recon_base)
 from .modelos import PresupuestoAgotado
 
 MAX_ACCIONES_POR_TAREA = 6
@@ -38,7 +40,10 @@ _SISTEMA_ACCIONES = (
     "--level 1..3 --risk 1..2 --technique BEUS, sin --dump ni "
     "--os-shell) y gobuster (dir -u URL -w "
     "/usr/share/optimus/wordlist.txt). Nada de shell, metacaracteres, "
-    "exfiltración ni DoS. No repitas acciones ya ejecutadas del "
+    "exfiltración ni DoS. También: hydra acotado con listas de "
+    "laboratorio y ritmo del contrato, ffuf con -rate acotado, "
+    "testssl.sh de lectura y plantillas propias. No repitas acciones "
+    "ya ejecutadas del "
     "contexto. Máximo {maximo} acciones nuevas. Responde SOLO JSON: "
     '{{"acciones": [{{"argv": ["curl", "-s", "-i", "--max-time", "10", '
     '"http://10.77.0.1:3000/"], "descripcion": "..."}}], "notas": "..."}}'
@@ -62,6 +67,9 @@ def _acciones_base(tarea) -> list[list[str]]:
     if tarea.fase == "web":
         acciones: list[list[str]] = []
         for especialista in ESPECIALISTAS_OWASP.values():
+            acciones += especialista.acciones_base(
+                tarea.host, tarea.puerto)
+        for especialista in ESPECIALISTAS_API.values():
             acciones += especialista.acciones_base(
                 tarea.host, tarea.puerto)
         return acciones
@@ -152,9 +160,18 @@ class Corrida:
             return [("recon", "Reconocimiento e inventario",
                      acciones_recon_base(tarea.host, tarea.puerto))]
         if tarea.fase == "web":
-            return [(e.clave, e.prompt,
-                     e.acciones_base(tarea.host, tarea.puerto))
-                    for e in ESPECIALISTAS_OWASP.values()]
+            ritmo = self.orquestador.contrato_de(
+                tarea.encargo_id).max_peticiones_por_segundo
+            unidades = [(e.clave, e.prompt,
+                         e.acciones_base(tarea.host, tarea.puerto))
+                        for e in ESPECIALISTAS_OWASP.values()]
+            for e in ESPECIALISTAS_API.values():
+                acciones = (e.acciones_base(tarea.host, tarea.puerto,
+                                            ritmo)
+                            if e.clave == "api-rest"
+                            else e.acciones_base(tarea.host, tarea.puerto))
+                unidades.append((e.clave, e.prompt, acciones))
+            return unidades
         return []
 
     def _ejecutar_tarea(self, encargo_id: int, tarea,
@@ -271,6 +288,138 @@ class Corrida:
                 "hallazgos": hallazgos,
                 "iteraciones": iteraciones_hechas}
 
+    def _ejecutar_tarea_distribuidor(self, encargo_id, tarea, simulacion,
+                                     iteraciones=1,
+                                     presupuesto_acciones=None,
+                                     contexto_acumulado=None,
+                                     ejecutadas_global=None,
+                                     concurrencia=3) -> dict:
+        """Corrida 6.1: distribuidor por función/técnica + encadenado."""
+        decision = self.orquestador.proponer_accion(
+            encargo_id, tarea.host, tarea.accion, puerto=tarea.puerto)
+        if not decision.permitido:
+            self.estado.actualizar_tarea(
+                tarea.id, estado="denegada",
+                resultado={"motivo": decision.motivo})
+            return {"tarea": tarea.id, "fase": tarea.fase,
+                    "estado": "denegada", "acciones": [],
+                    "hallazgos": 0, "iteraciones": 0}
+        self.estado.actualizar_encargo(encargo_id, estado="en_curso")
+        self.estado.actualizar_tarea(tarea.id, estado="en_curso")
+        if presupuesto_acciones is None:
+            presupuesto_acciones = [MAX_ACCIONES_TOTAL_DEFECTO]
+        if contexto_acumulado is None:
+            contexto_acumulado = []
+        ejecutadas = ejecutadas_global if ejecutadas_global is not None \
+            else set()
+        ritmo = self.orquestador.contrato_de(
+            encargo_id).max_peticiones_por_segundo
+        distribuidor = Distribuidor(self.orquestador, self.ejecutor,
+                                    concurrencia=concurrencia)
+        # Dedup global compartido con el resto de la corrida.
+        distribuidor._vistos |= ejecutadas
+        resultados: list[dict] = []
+        hallazgos = 0
+        iteraciones_hechas = 0
+        for iteracion in range(1, iteraciones + 1):
+            trabajos: list[Trabajo] = []
+            if iteracion == 1:
+                trabajos += distribuidor.trabajos_para_objetivo(
+                    tarea.host, tarea.puerto, tarea_id=tarea.id,
+                    fase=tarea.fase, ritmo=ritmo)
+                for trabajo in trabajos:
+                    trabajo.accion = tarea.accion
+            if not simulacion:
+                contexto = self.orquestador.contexto_tarea(tarea.id)
+                contexto["iteracion"] = iteracion
+                contexto["contexto_acumulado"] = contexto_acumulado[-12:]
+                contexto["distribuidor"] = distribuidor.contexto.resumen()
+                for propuesta in self._proponer_con_modelo(
+                        encargo_id, tarea, contexto):
+                    trabajos.append(Trabajo(
+                        "modelo", propuesta["argv"][0]
+                        if propuesta["argv"] else "modelo",
+                        propuesta["argv"], accion=tarea.accion,
+                        tarea_id=tarea.id, prioridad=4))
+            encolados = distribuidor.encolar_muchos(trabajos)
+            if encolados == 0 or presupuesto_acciones[0] <= 0:
+                iteraciones_hechas = iteracion
+                break
+            lote = distribuidor.ejecutar(
+                encargo_id, simulacion=simulacion,
+                max_acciones=presupuesto_acciones[0])
+            presupuesto_acciones[0] -= len(lote)
+            for resultado in lote:
+                resultado["especialista"] = resultado.get("funcion")
+                resultado["iteracion"] = iteracion
+                ejecutadas.add(tuple(resultado["argv"]))
+                if resultado["estado"] == "ejecutado":
+                    contexto_acumulado.append({
+                        "especialista": resultado.get("funcion"),
+                        "argv": resultado["argv"],
+                        "codigo": resultado.get("codigo"),
+                        "salida": resultado.get("salida", "")[:1000]})
+            resultados += lote
+            iteraciones_hechas = iteracion
+            if not simulacion:
+                antes = {h.id for h in
+                         self.estado.listar_hallazgos(encargo_id)}
+                hallazgos += self._analizar_hallazgos(
+                    encargo_id, tarea, lote)
+                # Encadenado: seguimientos de los hallazgos nuevos.
+                nuevos = [h for h in
+                          self.estado.listar_hallazgos(encargo_id)
+                          if h.id not in antes]
+                seguimientos: list[Trabajo] = []
+                for hallazgo in nuevos:
+                    seguimientos += acciones_seguimiento(
+                        {"titulo": hallazgo.titulo},
+                        tarea.host, tarea.puerto)
+                for trabajo in seguimientos:
+                    trabajo.accion = tarea.accion
+                    trabajo.tarea_id = tarea.id
+                if distribuidor.encolar_muchos(seguimientos) \
+                        and presupuesto_acciones[0] > 0:
+                    lote2 = distribuidor.ejecutar(
+                        encargo_id, simulacion=simulacion,
+                        max_acciones=presupuesto_acciones[0])
+                    presupuesto_acciones[0] -= len(lote2)
+                    for resultado in lote2:
+                        resultado["especialista"] = resultado.get("funcion")
+                        resultado["iteracion"] = iteracion
+                        resultado["encadenado"] = True
+                        ejecutadas.add(tuple(resultado["argv"]))
+                    resultados += lote2
+                    hallazgos += self._analizar_hallazgos(
+                        encargo_id, tarea, lote2)
+            if presupuesto_acciones[0] <= 0:
+                break
+        resumen = {
+            "simulacion": simulacion, "distribuidor": True,
+            "concurrencia": concurrencia,
+            "iteraciones": iteraciones_hechas,
+            "acciones": [
+                {"argv": r["argv"], "estado": r["estado"],
+                 "codigo": r.get("codigo"), "motivo": r.get("motivo"),
+                 "especialista": r.get("especialista"),
+                 "tecnica": r.get("tecnica"),
+                 "iteracion": r.get("iteracion")}
+                for r in resultados],
+            "hallazgos_registrados": hallazgos,
+        }
+        self.estado.actualizar_tarea(tarea.id, estado="completada",
+                                     resultado=resumen)
+        self.orquestador.registrar_evento(
+            encargo_id, "tarea_completada",
+            f"Tarea {tarea.id} completada vía distribuidor: "
+            f"{len(resultados)} acciones, {hallazgos} hallazgos",
+            {"tarea": tarea.id, "distribuidor": True})
+        return {"tarea": tarea.id, "fase": tarea.fase,
+                "estado": "completada", "acciones": resultados,
+                "hallazgos": hallazgos,
+                "iteraciones": iteraciones_hechas}
+
+
     # -- corrida completa ---------------------------------------------------
 
     def ejecutar(self, encargo_id: int, simulacion: bool = True,
@@ -278,6 +427,8 @@ class Corrida:
                  ruta_json: str | Path = "optimus-resultado.json",
                  iteraciones: int = ITERACIONES_DEFECTO,
                  max_acciones_total: int = MAX_ACCIONES_TOTAL_DEFECTO,
+                 distribuidor: bool = False,
+                 concurrencia: int = 3,
                  ) -> dict:
         if not 1 <= iteraciones <= 10:
             raise ValueError("iteraciones entre 1 y 10")
@@ -297,7 +448,9 @@ class Corrida:
                           else "real en sandbox")
             + f" del encargo {encargo_id}",
             {"simulacion": simulacion, "iteraciones": iteraciones,
-             "max_acciones_total": max_acciones_total})
+             "max_acciones_total": max_acciones_total,
+             "distribuidor": distribuidor,
+             "concurrencia": concurrencia})
         tareas = [t for t in self.estado.listar_tareas(encargo_id)
                   if t.estado in ("pendiente", "en_curso")
                   and t.fase in ("recon", "web")]
@@ -310,12 +463,21 @@ class Corrida:
         ejecutadas_global: set = set()
         for tarea in tareas:
             try:
-                resultados.append(self._ejecutar_tarea(
-                    encargo_id, tarea, simulacion,
-                    iteraciones=iteraciones,
-                    presupuesto_acciones=presupuesto_acciones,
-                    contexto_acumulado=contexto_acumulado,
-                    ejecutadas_global=ejecutadas_global))
+                if distribuidor:
+                    resultados.append(self._ejecutar_tarea_distribuidor(
+                        encargo_id, tarea, simulacion,
+                        iteraciones=iteraciones,
+                        presupuesto_acciones=presupuesto_acciones,
+                        contexto_acumulado=contexto_acumulado,
+                        ejecutadas_global=ejecutadas_global,
+                        concurrencia=concurrencia))
+                else:
+                    resultados.append(self._ejecutar_tarea(
+                        encargo_id, tarea, simulacion,
+                        iteraciones=iteraciones,
+                        presupuesto_acciones=presupuesto_acciones,
+                        contexto_acumulado=contexto_acumulado,
+                        ejecutadas_global=ejecutadas_global))
             except PresupuestoAgotado as exc:
                 parcial = True
                 self.estado.actualizar_tarea(
@@ -349,6 +511,8 @@ class Corrida:
             "encargo": encargo.nombre,
             "simulacion": simulacion,
             "iteraciones": iteraciones,
+            "distribuidor": distribuidor,
+            "concurrencia": concurrencia if distribuidor else None,
             "acciones_totales": max_acciones_total
                 - presupuesto_acciones[0],
             "costo_usd": uso["gastado_usd"],
@@ -357,7 +521,10 @@ class Corrida:
                 {"titulo": h.titulo, "severidad": h.severidad,
                  "cwe": h.cwe, "host": h.host, "puerto": h.puerto,
                  "evidencia": h.evidencia,
-                 "con_evidencia": bool(h.evidencia.strip())}
+                 "con_evidencia": bool(h.evidencia.strip()),
+                 "forma_ataque": forma_de_ataque({
+                     "titulo": h.titulo, "cwe": h.cwe,
+                     "host": h.host, "puerto": h.puerto})}
                 for h in hallazgos],
         }
         destino_json = Path(ruta_json)
@@ -371,6 +538,7 @@ class Corrida:
             "encargo_id": encargo_id,
             "simulacion": simulacion,
             "parcial": parcial,
+            "distribuidor": distribuidor,
             "iteraciones": iteraciones,
             "acciones_totales": max_acciones_total
                 - presupuesto_acciones[0],

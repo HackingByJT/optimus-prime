@@ -13,7 +13,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
-TIPOS_OBJETIVO = ("ip", "cidr", "dominio")
+TIPOS_OBJETIVO = ("ip", "cidr", "dominio", "wifi")
+_RE_MAC = re.compile(r"^(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$")
 _RE_DOMINIO = re.compile(
     r"^(?=.{1,253}$)([a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)"
     r"(\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$"
@@ -33,6 +34,8 @@ class Objetivo:
     tipo: str
     valor: str
     puertos: tuple[int, ...] = ()
+    # Solo wifi: BSSID de la red propia/contratada (valor = SSID).
+    bssid: str | None = None
 
     def cubre(self, host: str, puerto: int | None = None) -> bool:
         if self.puertos and puerto is not None and puerto not in self.puertos:
@@ -44,6 +47,11 @@ class Objetivo:
                 return ipaddress.ip_address(host) in ipaddress.ip_network(self.valor)
             except ValueError:
                 return False
+        if self.tipo == "wifi":
+            # El objetivo es el SSID declarado o su BSSID exacto.
+            if host == self.valor:
+                return True
+            return bool(self.bssid) and host.upper() == self.bssid.upper()
         if self.tipo == "dominio":
             host = host.lower().rstrip(".")
             dominio = self.valor.lower().rstrip(".")
@@ -123,7 +131,8 @@ def validar_contrato(datos: object) -> ContratoAlcance:
         tipo = crudo.get("tipo")
         valor = crudo.get("valor")
         if tipo not in TIPOS_OBJETIVO:
-            errores.append(f"objetivos[{i}].tipo: debe ser ip, cidr o dominio")
+            errores.append(
+                f"objetivos[{i}].tipo: debe ser ip, cidr, dominio o wifi")
             continue
         if not isinstance(valor, str) or not valor.strip():
             errores.append(f"objetivos[{i}].valor: obligatorio")
@@ -134,12 +143,25 @@ def validar_contrato(datos: object) -> ContratoAlcance:
                 ipaddress.ip_address(valor)
             elif tipo == "cidr":
                 ipaddress.ip_network(valor, strict=False)
+            elif tipo == "wifi":
+                if len(valor) > 32 or any(ord(c) < 32 for c in valor):
+                    errores.append(
+                        f"objetivos[{i}].valor: SSID no válido: {valor!r}")
+                    continue
             elif not _RE_DOMINIO.match(valor):
                 errores.append(f"objetivos[{i}].valor: dominio no válido: {valor!r}")
                 continue
         except ValueError:
             errores.append(f"objetivos[{i}].valor: {tipo} no válido: {valor!r}")
             continue
+        bssid = crudo.get("bssid")
+        if bssid is not None:
+            if tipo != "wifi" or not isinstance(bssid, str) \
+                    or not _RE_MAC.match(bssid.strip()):
+                errores.append(
+                    f"objetivos[{i}].bssid: MAC válida solo en wifi")
+                continue
+            bssid = bssid.strip().upper()
         puertos_crudos = crudo.get("puertos", [])
         puertos: list[int] = []
         if puertos_crudos is not None:
@@ -150,7 +172,8 @@ def validar_contrato(datos: object) -> ContratoAlcance:
                 errores.append(f"objetivos[{i}].puertos: enteros entre 1 y 65535")
                 continue
             puertos = puertos_crudos
-        objetivos.append(Objetivo(tipo=tipo, valor=valor, puertos=tuple(puertos)))
+        objetivos.append(Objetivo(tipo=tipo, valor=valor,
+                                  puertos=tuple(puertos), bssid=bssid))
 
     ventana = datos.get("ventana")
     if not isinstance(ventana, dict):

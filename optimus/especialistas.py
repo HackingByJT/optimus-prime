@@ -355,6 +355,19 @@ class Reporte:
                     lineas += ["", hallazgo.descripcion]
                 if hallazgo.evidencia:
                     lineas += ["", f"**Evidencia:** {hallazgo.evidencia}"]
+                from .ataque import forma_de_ataque
+                forma = forma_de_ataque({
+                    "titulo": hallazgo.titulo, "cwe": hallazgo.cwe,
+                    "host": hallazgo.host, "puerto": hallazgo.puerto})
+                lineas += ["", "**Cómo se ataca** (reproducible en el "
+                           "laboratorio autorizado):", ""]
+                lineas += [f"{i}. {paso}" for i, paso in
+                           enumerate(forma["como_se_ataca"], 1)]
+                lineas += ["", f"Comando/petición: `{forma['comando']}`",
+                           "",
+                           f"Confirma el hallazgo: {forma['confirmacion']}",
+                           "", "**Cómo se corrige:**", ""]
+                lineas += [f"- {paso}" for paso in forma["como_se_corrige"]]
                 lineas.append("")
         else:
             lineas.append(
@@ -603,3 +616,125 @@ def acciones_recon_base(host: str,
          "-nointeractive"],
         _curl(f"{base}/", "-I"),
     ]
+
+
+# -- especialistas API REST/GraphQL (Fase 6.1) ------------------------------
+#
+# Aplicaciones web y APIs se prueban ahora; móvil (APK/IPA) y
+# escritorio/AD quedan como fases futuras documentadas (ver
+# docs/fase-6-1-arsenal-y-distribuidor.md).
+
+import json as _json
+
+_METODOS_API = ("get", "post", "put", "patch", "delete", "head", "options")
+_RE_RUTA_API = re.compile(r"^/[A-Za-z0-9._~%/{}/-]{0,160}$")
+
+
+def parsear_openapi(documento) -> list[dict]:
+    """Endpoints de un OpenAPI del blanco (solo rutas y métodos).
+
+    Acepta dict o texto JSON. Descarta rutas con ``..``, URLs absolutas
+    y métodos fuera de la lista; acota a 100 endpoints. No sigue
+    referencias externas: el descubrimiento ocurre en alcance.
+    """
+    if isinstance(documento, str):
+        try:
+            documento = _json.loads(documento)
+        except _json.JSONDecodeError as exc:
+            raise ValueError(f"OpenAPI no es JSON válido: {exc}") from exc
+    if not isinstance(documento, dict):
+        raise ValueError("OpenAPI debe ser un objeto JSON")
+    rutas = documento.get("paths")
+    if not isinstance(rutas, dict):
+        return []
+    endpoints: list[dict] = []
+    for ruta in sorted(rutas):
+        if not isinstance(ruta, str) or not _RE_RUTA_API.match(ruta) \
+                or ".." in ruta or "://" in ruta:
+            continue
+        operaciones = rutas[ruta]
+        if not isinstance(operaciones, dict):
+            continue
+        metodos = [m.upper() for m in _METODOS_API if m in operaciones]
+        if metodos:
+            endpoints.append({"ruta": ruta, "metodos": metodos})
+        if len(endpoints) >= 100:
+            break
+    return endpoints
+
+
+def acciones_desde_openapi(host: str, puerto: int | None,
+                           endpoints: list[dict],
+                           maximo: int = 20) -> list[list[str]]:
+    """Curl de lectura por endpoint descubierto (ids de laboratorio)."""
+    base = _base_url(host, puerto)
+    acciones: list[list[str]] = []
+    for endpoint in endpoints[:maximo]:
+        ruta = re.sub(r"\{[^}]+\}", "1", endpoint["ruta"])
+        if "GET" in endpoint["metodos"]:
+            acciones.append(_curl(f"{base}{ruta}"))
+        if "OPTIONS" in endpoint["metodos"]:
+            acciones.append(_curl(f"{base}{ruta}", "-X", "OPTIONS"))
+    return acciones[:maximo]
+
+
+class ApiREST(EspecialistaOWASP):
+    clave = "api-rest"
+    nombre = "API REST (BOLA, mass assignment, ritmo)"
+    cwe = "CWE-862"
+    prompt = (
+        "Especialista API REST: descubre OpenAPI en alcance, métodos, "
+        "autenticación, BOLA/IDOR por id, mass assignment y límite de "
+        "ritmo con el ritmo del contrato. Solo lectura salvo registro "
+        "de laboratorio.")
+
+    def acciones_base(self, host, puerto, ritmo: int = 5):
+        base = _base_url(host, puerto)
+        acciones = [
+            _curl(f"{base}/openapi.json"),
+            _curl(f"{base}/swagger.json"),
+            _curl(f"{base}/api-docs"),
+            _curl(f"{base}/api/Users", "-X", "OPTIONS"),
+            _curl(f"{base}/api/Users/1"),
+            _curl(f"{base}/api/Users/2"),
+            _curl(f"{base}/api/Users", "-X", "POST",
+                  "-H", "Content-Type: application/json",
+                  "-d", '{"email":"optimus-api@example.invalid",'
+                        '"password":"OptimusLab123!","role":"admin"}'),
+        ]
+        # Ritmo: tantas sondas como permite el contrato (máx. 5),
+        # diferenciadas para no deduplicarlas.
+        for i in range(max(1, min(ritmo, 5))):
+            acciones.append(_curl(
+                f"{base}/rest/user/whoami",
+                "-H", f"X-Optimus-Probe: {i + 1}"))
+        return acciones
+
+
+class ApiGraphQL(EspecialistaOWASP):
+    clave = "api-graphql"
+    nombre = "API GraphQL"
+    cwe = "CWE-200"
+    prompt = (
+        "Especialista GraphQL: introspección, __typename, errores que "
+        "filtran esquema y autorización por campo. Sin consultas de "
+        "volcado masivo.")
+
+    def acciones_base(self, host, puerto):
+        base = _base_url(host, puerto)
+        return [
+            _curl(f"{base}/graphql", "-X", "POST",
+                  "-H", "Content-Type: application/json",
+                  "-d", '{"query":"{__schema{queryType{name} '
+                        'types{name}}}"}'),
+            _curl(f"{base}/graphql?query=%7B__typename%7D"),
+            _curl(f"{base}/graphql", "-X", "POST",
+                  "-H", "Content-Type: application/json",
+                  "-d", '{"query":"{__type(name:\\"User\\")'
+                        '{fields{name}}}"}'),
+        ]
+
+
+ESPECIALISTAS_API: dict[str, EspecialistaOWASP] = {
+    clase.clave: clase() for clase in (ApiREST, ApiGraphQL)
+}

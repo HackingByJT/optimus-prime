@@ -1,4 +1,4 @@
-"""CLI de Optimus Prime (Fase 5: MCP y ejecución en sandbox)."""
+"""CLI de Optimus Prime (Fase 6.1: distribuidor, plantillas, API y WiFi)."""
 
 from __future__ import annotations
 
@@ -21,6 +21,8 @@ from .corrida import Corrida
 from .ejecutor_sandbox import CONTENEDOR_DEFECTO, EjecutorSandbox
 from .mcp_server import ServidorMCP
 from .orquestador import Orquestador
+from .plantillas import listar_plantillas
+from .wifi import EspecialistaWiFi
 
 
 def _language_from_argv(argv: list[str]) -> str | None:
@@ -405,7 +407,9 @@ def _cmd_corrida_ejecutar(args: argparse.Namespace) -> int:
                 args.encargo_id, simulacion=not args.ejecutar,
                 ruta_informe=args.salida, ruta_json=args.json,
                 iteraciones=args.iteraciones,
-                max_acciones_total=args.max_acciones)
+                max_acciones_total=args.max_acciones,
+                distribuidor=args.distribuidor,
+                concurrencia=args.concurrencia)
         except KeyError:
             print(t(args.lang, "engagement_not_found", id=args.encargo_id),
                   file=sys.stderr)
@@ -420,6 +424,38 @@ def _cmd_corrida_ejecutar(args: argparse.Namespace) -> int:
             costo=f"{resumen['costo_usd']:.4f}",
             informe=resumen["informe"], json=resumen["json"])
           + (t(args.lang, "run_partial") if resumen["parcial"] else ""))
+    return 0
+
+
+def _cmd_plantillas_listar(args: argparse.Namespace) -> int:
+    for plantilla in listar_plantillas():
+        print(t(args.lang, "template_line", clave=plantilla.clave,
+                severidad=plantilla.severidad, nombre=plantilla.nombre,
+                clase=plantilla.clase, cwe=plantilla.cwe,
+                indicador=plantilla.indicador))
+    return 0
+
+
+def _cmd_wifi_analizar(args: argparse.Namespace) -> int:
+    try:
+        with open(args.archivo, encoding="utf-8", errors="replace") as f:
+            texto = f.read()
+    except FileNotFoundError:
+        print(t(args.lang, "file_not_found", archivo=args.archivo),
+              file=sys.stderr)
+        return 2
+    objetivo = {"valor": args.ssid, "bssid": args.bssid}
+    resultado = EspecialistaWiFi().analizar(texto, [objetivo])
+    print(t(args.lang, "wifi_summary",
+            propios=len(resultado["aps_propios"]),
+            ajenos=resultado["aps_ajenos_no_auditados"],
+            clientes=len(resultado["clientes_asociados"]),
+            hallazgos=len(resultado["hallazgos"])))
+    for hallazgo in resultado["hallazgos"]:
+        print(t(args.lang, "wifi_finding_line",
+                severidad=hallazgo["severidad"],
+                titulo=hallazgo["titulo"],
+                evidencia=hallazgo["evidencia"]))
     return 0
 
 
@@ -679,8 +715,36 @@ def main(argv: list[str] | None = None) -> int:
     p_corrida_ejecutar.add_argument(
         "--max-acciones", "--max-actions", dest="max_acciones",
         type=int, default=120, help=t(lang, "run_max_actions_help"))
+    p_corrida_ejecutar.add_argument(
+        "--distribuidor", "--dispatcher", dest="distribuidor",
+        action="store_true", help=t(lang, "run_dispatcher_help"))
+    p_corrida_ejecutar.add_argument(
+        "--concurrencia", "--concurrency", dest="concurrencia",
+        type=int, default=3, help=t(lang, "run_concurrency_help"))
     _opciones_estado(p_corrida_ejecutar)
     p_corrida_ejecutar.set_defaults(func=_cmd_corrida_ejecutar)
+
+    p_plantillas = sub.add_parser(
+        "plantillas", aliases=["templates"], parents=[language_parent],
+        help=t(lang, "templates_help"))
+    sub_plantillas = p_plantillas.add_subparsers(
+        dest="subcomando", required=True)
+    p_plantillas_listar = sub_plantillas.add_parser(
+        "listar", aliases=["list"], parents=[language_parent],
+        help=t(lang, "templates_list_help"))
+    p_plantillas_listar.set_defaults(func=_cmd_plantillas_listar)
+
+    p_wifi = sub.add_parser(
+        "wifi", parents=[language_parent], help=t(lang, "wifi_help"))
+    sub_wifi = p_wifi.add_subparsers(dest="subcomando", required=True)
+    p_wifi_analizar = sub_wifi.add_parser(
+        "analizar-csv", aliases=["analyze-csv"], parents=[language_parent],
+        help=t(lang, "wifi_analyze_help"))
+    p_wifi_analizar.add_argument("archivo", help=t(lang, "wifi_csv_help"))
+    p_wifi_analizar.add_argument("--ssid", required=True,
+                                 help=t(lang, "wifi_ssid_help"))
+    p_wifi_analizar.add_argument("--bssid", help=t(lang, "wifi_bssid_help"))
+    p_wifi_analizar.set_defaults(func=_cmd_wifi_analizar)
 
     args = parser.parse_args(argv)
     # --lang may appear before or after the subcommand; environment and the

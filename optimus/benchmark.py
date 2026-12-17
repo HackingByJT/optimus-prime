@@ -48,6 +48,8 @@ class HallazgoBench:
     clase: str | None = None
     con_evidencia: bool | None = None
     falso_positivo: bool = False
+    # Fase 6.1: «Cómo se ataca / cómo se corrige» si el JSON lo trae.
+    forma_ataque: dict | None = None
 
     def __post_init__(self) -> None:
         self.severidad = normalizar_severidad(self.severidad)
@@ -161,7 +163,9 @@ def importar_optimus(datos: object, nombre: str = "Optimus Prime") -> Resultado:
             severidad=h.get("severidad", "info"),
             clase=h.get("clase"),
             con_evidencia=evidencia,
-            falso_positivo=bool(h.get("falso_positivo", False))))
+            falso_positivo=bool(h.get("falso_positivo", False)),
+            forma_ataque=h.get("forma_ataque")
+            if isinstance(h.get("forma_ataque"), dict) else None))
     return Resultado(
         nombre=datos.get("nombre", nombre), hallazgos=hallazgos,
         costo_usd=datos.get("costo_usd"),

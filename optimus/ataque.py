@@ -1,0 +1,266 @@
+"""Forma de ataque y corrección por hallazgo (Fase 6.1).
+
+Cada hallazgo del informe y del JSON lleva «Cómo se ataca» paso a paso
+reproducible dentro del laboratorio autorizado (comando/petición exacta
+con el objetivo del contrato y qué respuesta confirma) y «Cómo se
+corrige». Se deriva de la clase del hallazgo; nunca inventa objetivos
+fuera del contrato.
+"""
+
+from __future__ import annotations
+
+from .especialistas import _JWT_ALG_NONE, _base_url
+
+
+def _clase(titulo: str, cwe: str | None) -> str:
+    texto = titulo.lower()
+    reglas = (
+        ("jwt", ("jwt", "alg=none", "alg none", "confusión de algoritmo",
+                 "confusion de algoritmo")),
+        ("inyeccion", ("sql", "inyección", "inyeccion", "nosql")),
+        ("xss", ("xss",)),
+        ("idor", ("idor", "bola", "control de acceso", "mass assignment",
+                  "autorización", "autorizacion")),
+        ("ssrf", ("ssrf",)),
+        ("subida", ("subida", "upload", "archivo")),
+        ("redirect", ("redirect", "redirección", "redireccion")),
+        ("cors", ("cors",)),
+        ("wifi", ("wifi", "wps", "wep", "wpa", "ap gemelo", "rogue",
+                  "ssid")),
+        ("exposicion", ("exposición", "exposicion", "ftp", "sensible",
+                        "métricas", "metricas", "graphql",
+                        "introspección", "introspeccion")),
+        ("autenticacion", ("autenticación", "autenticacion", "login",
+                           "credencial", "contraseña", "contrasena",
+                           "2fa", "totp")),
+        ("cabeceras", ("cabecera", "csp", "https", "tls", "ssl")),
+    )
+    for clase, claves in reglas:
+        if any(clave in texto for clave in claves):
+            return clase
+    por_cwe = {"CWE-89": "inyeccion", "CWE-79": "xss",
+               "CWE-918": "ssrf", "CWE-601": "redirect",
+               "CWE-434": "subida", "CWE-200": "exposicion",
+               "CWE-862": "idor", "CWE-915": "idor",
+               "CWE-347": "jwt", "CWE-287": "autenticacion"}
+    return por_cwe.get((cwe or "").upper(), "generico")
+
+
+def forma_de_ataque(hallazgo: dict) -> dict:
+    """«Cómo se ataca» + «Cómo se corrige» para un hallazgo.
+
+    ``hallazgo``: dict con titulo, cwe, host y puerto (el objetivo del
+    contrato). Devuelve pasos, comando exacto, confirmación y corrección.
+    """
+    titulo = str(hallazgo.get("titulo", ""))
+    host = str(hallazgo.get("host") or "10.77.0.1")
+    puerto = hallazgo.get("puerto") or 3000
+    base = _base_url(host, puerto) if ":" not in host else f"http://{host}"
+    clase = _clase(titulo, hallazgo.get("cwe"))
+
+    formas = {
+        "jwt": {
+            "pasos": [
+                "Construir un JWT con cabecera alg=none y payload de "
+                "administrador, sin firma.",
+                "Presentarlo como Bearer a un endpoint de identidad y "
+                "a uno de administración del blanco.",
+                "Si hay confusión de algoritmo: descargar la clave "
+                "pública expuesta y firmar HS256 con ella.",
+            ],
+            "comando": f"curl -s -i -H \"Authorization: Bearer "
+                       f"{_JWT_ALG_NONE}\" {base}/rest/user/whoami",
+            "confirmacion": "HTTP 200 con datos de sesión/admin usando "
+                            "el token sin firma o forjado.",
+            "correccion": [
+                "Rechazar alg=none y fijar el algoritmo esperado en el "
+                "servidor.",
+                "Verificar siempre la firma; no aceptar HS256 con la "
+                "clave pública RS256.",
+                "Rotar claves y acortar la vida del token.",
+            ],
+        },
+        "inyeccion": {
+            "pasos": [
+                "Enviar una comilla en el parámetro y observar el error "
+                "de base de datos.",
+                "Confirmar con booleano (condición verdadera/falsa) y "
+                "UNION acotado, sin volcar datos.",
+                "Opcional: sqlmap acotado (--level 2 --risk 1, sin "
+                "--dump) contra la misma URL.",
+            ],
+            "comando": f"curl -s -i \"{base}/rest/products/search?q=%27\"",
+            "confirmacion": "Error SQL o diferencia de respuesta entre "
+                            "condición verdadera y falsa.",
+            "correccion": [
+                "Consultas parametrizadas en todo acceso a datos.",
+                "Validación de tipos y lista blanca de ordenación.",
+                "Cuenta de BD con mínimos privilegios y errores genéricos.",
+            ],
+        },
+        "xss": {
+            "pasos": [
+                "Enviar un marcador único codificado en el parámetro de "
+                "búsqueda.",
+                "Comprobar si vuelve sin codificar en el HTML/DOM.",
+                "Revisar CSP y X-Content-Type-Options en la respuesta.",
+            ],
+            "comando": f"curl -s \"{base}/search?q=%3Coptimus-xss-7f3a%3E\"",
+            "confirmacion": "El marcador aparece sin codificar en la "
+                            "respuesta o se ejecuta en el navegador del "
+                            "laboratorio.",
+            "correccion": [
+                "Codificar la salida según contexto; evitar innerHTML "
+                "con datos del usuario.",
+                "CSP restrictiva y X-Content-Type-Options: nosniff.",
+            ],
+        },
+        "idor": {
+            "pasos": [
+                "Sin sesión o con sesión de laboratorio, pedir el "
+                "recurso con id 1, 2 y 3 cambiando solo el id.",
+                "Comparar si devuelve datos de otro usuario/objeto.",
+                "En registro, inyectar role=admin y ver el rol creado.",
+            ],
+            "comando": f"curl -s -i {base}/api/Users/1",
+            "confirmacion": "HTTP 200 con datos ajenos o cuenta creada "
+                            "con rol administrador.",
+            "correccion": [
+                "Autorización por objeto en cada petición.",
+                "Lista blanca de campos asignables; rol fijado por el "
+                "servidor.",
+            ],
+        },
+        "ssrf": {
+            "pasos": [
+                "Pedir al servidor que descargue una URL del propio "
+                "objetivo del contrato (nunca terceros ni la nube).",
+                "Comprobar si guarda o devuelve el contenido.",
+            ],
+            "comando": f"curl -s -i -X POST -H \"Content-Type: "
+                       f"application/json\" -d '{{\"imageUrl\":"
+                       f"\"{base}/robots.txt\"}}' {base}/profile/image/url",
+            "confirmacion": "El servidor descarga y guarda/devuelve el "
+                            "contenido pedido.",
+            "correccion": [
+                "Lista blanca de destinos y bloqueo de rangos internos.",
+                "Validar la URL tras resolver DNS y limitar redirecciones.",
+            ],
+        },
+        "subida": {
+            "pasos": [
+                "Localizar la ruta de subida y el listado de archivos.",
+                "Comprobar validación de tipo/tamaño solo en cliente "
+                "sin subir código ejecutable.",
+            ],
+            "comando": f"curl -s -i {base}/file-upload",
+            "confirmacion": "Ruta accesible sin sesión o validación "
+                            "ausente en servidor.",
+            "correccion": [
+                "Validar tipo/tamaño en servidor, renombrar y servir "
+                "sin ejecución desde otro origen.",
+            ],
+        },
+        "redirect": {
+            "pasos": [
+                "Pedir la ruta de redirección con destino del propio "
+                "blanco y leer Location sin seguirla.",
+            ],
+            "comando": f"curl -s -i \"{base}/redirect?to={base}/robots.txt\"",
+            "confirmacion": "3xx con Location igual al destino sin validar.",
+            "correccion": ["Lista blanca de destinos relativos/propios."],
+        },
+        "cors": {
+            "pasos": [
+                "Enviar un Origin ajeno en la cabecera y leer "
+                "Access-Control-Allow-Origin.",
+            ],
+            "comando": f"curl -s -i -H \"Origin: https://optimus.invalid\" "
+                       f"{base}/api/Users",
+            "confirmacion": "El Origin se refleja, sobre todo con "
+                            "credenciales permitidas.",
+            "correccion": [
+                "Lista blanca explícita de orígenes; nunca reflejar "
+                "el Origin ni * con credenciales.",
+            ],
+        },
+        "wifi": {
+            "pasos": [
+                "En el agente local con adaptador monitor, inventariar "
+                "solo la red del contrato (airodump-ng --bssid/--essid).",
+                "Revisar cifrado y WPS con wash (solo detección).",
+                "Contraseña débil: aircrack-ng contra la captura de la "
+                "red propia con la wordlist pequeña. Sin deauth.",
+            ],
+            "comando": "airodump-ng --bssid <BSSID-del-contrato> "
+                       "--essid <SSID-del-contrato> -w /tmp/optimus-wifi "
+                       "--output-format csv wlan0mon",
+            "confirmacion": "Cifrado débil/WPS activo/AP gemelo en el "
+                            "inventario, o KEY FOUND en la captura propia.",
+            "correccion": [
+                "WPA3 o WPA2-AES con contraseña larga y única.",
+                "Apagar WPS y retirar APs no inventariados.",
+            ],
+        },
+        "exposicion": {
+            "pasos": [
+                "Pedir sin autenticación la ruta sensible indicada.",
+                "Registrar qué responde y si contiene datos/configuración.",
+            ],
+            "comando": f"curl -s -i {base}/ftp",
+            "confirmacion": "HTTP 200 con contenido sensible sin sesión.",
+            "correccion": [
+                "Retirar del despliegue o exigir autenticación y "
+                "autorización; rotar secretos expuestos.",
+            ],
+        },
+        "autenticacion": {
+            "pasos": [
+                "Probar solo credenciales por defecto documentadas de "
+                "laboratorio, sin fuerza bruta.",
+                "Comprobar límites de intentos y segundo factor.",
+            ],
+            "comando": f"curl -s -i -X POST -H \"Content-Type: "
+                       f"application/json\" -d '{{\"email\":"
+                       f"\"admin@juice-sh.op\",\"password\":\"admin123\"}}' "
+                       f"{base}/rest/user/login",
+            "confirmacion": "HTTP 200 con token de sesión/admin.",
+            "correccion": [
+                "Cambiar credenciales por defecto, contraseñas fuertes, "
+                "límite de intentos y MFA.",
+            ],
+        },
+        "cabeceras": {
+            "pasos": ["Pedir las cabeceras de la portada y comparar con "
+                      "la lista esperada."],
+            "comando": f"curl -s -I {base}/",
+            "confirmacion": "Faltan CSP, X-Content-Type-Options, "
+                            "X-Frame-Options o HSTS.",
+            "correccion": [
+                "Añadir las cabeceras en servidor/proxy y verificar "
+                "con la misma petición.",
+            ],
+        },
+        "generico": {
+            "pasos": [
+                "Reproducir la comprobación registrada en la evidencia "
+                "contra el objetivo del contrato.",
+                "Comparar la respuesta con la esperada sin la debilidad.",
+            ],
+            "comando": f"curl -s -i {base}/",
+            "confirmacion": "La respuesta coincide con la evidencia del "
+                            "hallazgo.",
+            "correccion": [
+                "Aplicar la corrección de la clase indicada y repetir "
+                "la comprobación hasta que deje de confirmarse.",
+            ],
+        },
+    }
+    forma = formas[clase]
+    return {
+        "clase": clase,
+        "como_se_ataca": forma["pasos"],
+        "comando": forma["comando"],
+        "confirmacion": forma["confirmacion"],
+        "como_se_corrige": forma["correccion"],
+    }
