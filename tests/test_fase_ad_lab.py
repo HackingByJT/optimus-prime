@@ -201,7 +201,7 @@ class TestADLab(unittest.TestCase):
             validar_argv(argv)
 
     def test_version_y_readme_w5_ad_lab(self):
-        self.assertEqual(__version__, "0.17.5")
+        self.assertEqual(__version__, "0.17.6")
         self.assertIn("Fase AD-Lab", leer("README.md"))
         self.assertIn("AD-Lab", leer("README.en.md"))
         self.assertIn("ocho", leer("README.md").lower())
@@ -406,6 +406,101 @@ class TestADLab3Huerfanos(unittest.TestCase):
         reset = leer("lab/ad/scripts/reset.sh")
         self.assertIn("optimus_ad_limpiar_reset", reset)
         self.assertNotIn("down --volumes", reset)
+
+
+FAKE_DOCKER_CAIDO = """#!/usr/bin/env python3
+import sys
+args = sys.argv[1:]
+if args[:2] == ["container", "inspect"]:
+    nombre = args[-1]
+    if nombre != "optimus-ad-dc":
+        sys.exit(1)
+    fmt = args[args.index("-f") + 1] if "-f" in args else ""
+    if "ExitCode" in fmt:
+        print("status=exited running=false exit=1 oom=false "
+              "error= started=x finished=y restarts=0 health=unhealthy")
+    elif "Networks" in fmt:
+        print("{}")
+    elif "Mounts" in fmt:
+        print("[]")
+    elif "Running" in fmt:
+        print("false")
+    else:
+        print("{}")
+elif args[0] == "logs":
+    print("ERROR: la semilla AD fallo tras 5 intentos")
+    print("Admin password: Lab-0123456789abcdef0123456789abcdef!Aa1")
+elif args[0] == "stats":
+    print("optimus-ad-dc 0B / 0B 0.00%")
+elif args[0] in ("stop", "rm"):
+    pass
+else:
+    sys.exit(1)
+"""
+
+
+class TestADLab6Diagnostico(unittest.TestCase):
+    """AD-Lab.6: healthy prematuro, DC que sale y logs que se perdian."""
+
+    def _entorno_caido(self, tmp):
+        fake = Path(tmp) / "docker"
+        fake.write_text(FAKE_DOCKER_CAIDO); fake.chmod(0o755)
+        diag = Path(tmp) / "resultados/diagnostico-ad.log"
+        env = dict(os.environ, PATH=f"{tmp}:{os.environ['PATH']}",
+                   OPTIMUS_AD_DIAGNOSTICO=str(diag))
+        return diag, env
+
+    def test_health_exige_semilla_y_levantar_estabilidad(self):
+        compose = leer("lab/ad/docker-compose.ad-lab.yml")
+        self.assertIn("test -f /var/lib/samba/.optimus-ad-listo", compose)
+        entrada = leer("lab/ad/scripts/entrypoint.sh")
+        self.assertIn("rm -f /var/lib/samba/.optimus-ad-listo", entrada)
+        self.assertIn("touch /var/lib/samba/.optimus-ad-listo", entrada)
+        self.assertIn("reintento $intento/5", entrada)
+        self.assertLess(entrada.index("optimus-ad-semilla"),
+                        entrada.index("touch /var/lib/samba/.optimus-ad-listo"))
+        levantar = leer("lab/ad/scripts/levantar.sh")
+        self.assertIn("comprobando estabilidad", levantar)
+        self.assertIn("salio antes de quedar sano", levantar)
+        self.assertIn("optimus_ad_fallar_con_diagnostico", levantar)
+
+    def test_corrida_dc_caido_guarda_diagnostico_redactado(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            diag, env = self._entorno_caido(tmp)
+            r = subprocess.run(["bash", "lab/ad/scripts/corrida.sh"],
+                               cwd=RAIZ, env=env, capture_output=True,
+                               text=True)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("diagnostico-ad.log", r.stderr)
+            self.assertIn("exit=1", r.stderr)
+            self.assertIn("semilla AD fallo", r.stderr)
+            self.assertTrue(diag.is_file())
+            contenido = diag.read_text()
+            self.assertIn("oom=false", contenido)
+            self.assertNotIn("Lab-0123456789abcdef", contenido)
+            self.assertNotIn("Lab-0123456789abcdef", r.stderr)
+            self.assertIn("<redacted>", contenido)
+
+    def test_detener_conserva_diagnostico_antes_de_borrar(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            diag, env = self._entorno_caido(tmp)
+            r = subprocess.run(["bash", "lab/ad/scripts/detener.sh"],
+                               cwd=RAIZ, env=env, capture_output=True,
+                               text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("Diagnostico guardado", r.stdout)
+            self.assertTrue(diag.is_file())
+            contenido = diag.read_text()
+            self.assertIn("antes de detener", contenido)
+            self.assertIn("exit=1", contenido)
+            self.assertNotIn("Lab-0123456789abcdef", contenido)
+
+    def test_verificar_exige_running_no_solo_existencia(self):
+        verificar = leer("lab/ad/scripts/verificar.sh")
+        self.assertIn("State.Running", verificar)
+        self.assertIn("salio durante la verificacion", verificar)
+        self.assertLess(verificar.index("State.Running"),
+                        verificar.index("OK: DC sano"))
 
 if __name__ == "__main__":
     unittest.main()

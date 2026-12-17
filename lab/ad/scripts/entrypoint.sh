@@ -8,6 +8,11 @@ DC_IP=${OPTIMUS_AD_DC_IP:-10.77.10.10}
 : "${OPTIMUS_AD_ADMIN_PASSWORD:?falta OPTIMUS_AD_ADMIN_PASSWORD en .lab-secrets/ad.env}"
 
 mkdir -p /var/lib/samba/private /etc/samba /srv/optimus-ad-lab
+# AD-Lab.6: el healthcheck exige este marcador, que solo se crea tras
+# terminar la semilla. Sin el, Docker daba healthy con LDAP arriba
+# mientras la semilla aun corria; si la semilla fallaba, el entrypoint
+# salia, mataba Samba y el DC desaparecia tras el OK de verificar.
+rm -f /var/lib/samba/.optimus-ad-listo
 printf '%s dc01.%s dc01\n127.0.0.1 localhost\n' "$DC_IP" "$REALM" > /etc/hosts
 printf 'nameserver 127.0.0.1\nsearch %s\n' "$REALM" > /etc/resolv.conf || true
 
@@ -58,18 +63,40 @@ trap 'kill "$SAMBA_PID" 2>/dev/null || true' INT TERM
 
 i=0
 until samba-tool domain info 127.0.0.1 >/dev/null 2>&1; do
+  if ! kill -0 "$SAMBA_PID" 2>/dev/null; then
+    codigo=0; wait "$SAMBA_PID" || codigo=$?
+    echo "ERROR: Samba AD termino antes de responder (codigo $codigo)" >&2
+    exit 1
+  fi
   i=$((i + 1))
   if [ "$i" -gt 60 ]; then
-    echo "Samba AD no respondió tras 120 s" >&2
+    echo "Samba AD no respondio tras 120 s" >&2
     exit 1
   fi
   sleep 2
 done
 
+# Semilla idempotente con reintentos: domain info puede responder antes
+# de que SMB/SYSVOL/GPO esten listos y un paso transitorio no debe
+# tumbar el DC. Si tras los reintentos sigue fallando, se sale con
+# error claro y levantar/corrida guardan el diagnostico con los logs.
 if [ ! -f /var/lib/samba/.optimus-ad-semilla-ok ]; then
-  /usr/local/bin/optimus-ad-semilla
+  intento=1
+  until /usr/local/bin/optimus-ad-semilla; do
+    if [ "$intento" -ge 5 ]; then
+      echo "ERROR: la semilla AD fallo tras $intento intentos; revisa lab/ad/resultados/diagnostico-ad.log" >&2
+      exit 1
+    fi
+    intento=$((intento + 1))
+    echo "Semilla AD incompleta; reintento $intento/5 en 5 s..." >&2
+    sleep 5
+  done
   touch /var/lib/samba/.optimus-ad-semilla-ok
 fi
 
+touch /var/lib/samba/.optimus-ad-listo
 echo "Optimus AD Lab listo: dc01.$REALM ($DC_IP), red interna sin puertos públicos"
-wait "$SAMBA_PID"
+codigo=0
+wait "$SAMBA_PID" || codigo=$?
+echo "Samba AD termino (codigo $codigo)" >&2
+exit "$codigo"

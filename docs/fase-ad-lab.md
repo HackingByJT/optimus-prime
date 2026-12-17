@@ -161,3 +161,25 @@ vacío. La corrida AD y el plan Fase 12 (y las sondas de host) fuerzan
 sin `NET_RAW`. `dig`, `ldapsearch` y `smbclient` no llevan file
 capabilities ni necesitan privilegios; quedan como estaban, con
 credenciales solo en secretos montados.
+
+## AD-Lab.6 — healthy prematuro y diagnóstico persistente
+
+En el VPS el DC llegó a dar healthy y «OK: DC sano» (con stats
+`0B / 0B`, señal de contenedor ya salido) y la corrida siguiente dijo
+que no estaba levantado; al detener se borraba el contenedor y se
+perdían los logs. Causa: el healthcheck solo exigía LDAP/domain info,
+que responden mientras la semilla aún corre; si un paso de la semilla
+fallaba (p. ej. GPO/SYSVOL aún no listos), el entrypoint salía por
+`set -e`, mataba Samba y el DC desaparecía segundos después del OK.
+
+Corrección: el healthcheck exige el marcador
+`/var/lib/samba/.optimus-ad-listo`, creado solo tras terminar la
+semilla (y borrado en cada arranque); la semilla se reintenta hasta 5
+veces con pasos idempotentes ante fallos parciales; `levantar.sh`
+falla al momento si el DC sale antes de healthy y exige una ventana
+de estabilidad vivo+sano antes de aplicar egress y verificar;
+`verificar.sh` exige `Running` (no solo existencia) y rechequea antes
+del OK. Además, estado/exit/OOM/logs quedan redactados en
+`lab/ad/resultados/diagnostico-ad.log`: se captura al fallar
+levantar/verificar/corrida y antes de detener/reset, y la corrida
+imprime la cola con la causa en vez de un «no está levantado» pelado.

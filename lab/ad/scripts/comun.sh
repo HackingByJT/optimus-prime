@@ -150,6 +150,11 @@ optimus_ad_limpiar_huerfanos() {
 # Devuelve 0 siempre que el laboratorio quede detenido; imprime qué hizo.
 optimus_ad_detener_limpio() {
   local hizo=0 nombre
+  # AD-Lab.6: guardar estado/logs antes de parar o retirar nada.
+  if optimus_ad_contenedor_existe optimus-ad-dc \
+      || optimus_ad_sandbox_es_del_lab; then
+    optimus_ad_capturar_diagnostico "antes de detener"
+  fi
   if optimus_ad_contenedor_existe optimus-ad-dc; then
     docker stop optimus-ad-dc >/dev/null 2>&1 || true
     hizo=1
@@ -186,6 +191,10 @@ optimus_ad_detener_limpio() {
 # No usa `compose down --volumes`, que también borraría optimus-trabajo.
 optimus_ad_limpiar_reset() {
   local nombre volumen
+  if optimus_ad_contenedor_existe optimus-ad-dc \
+      || optimus_ad_contenedor_existe optimus-sandbox; then
+    optimus_ad_capturar_diagnostico "antes de reset"
+  fi
   for nombre in optimus-ad-dc optimus-sandbox; do
     if optimus_ad_contenedor_existe "$nombre"; then
       docker rm -f "$nombre" >/dev/null
@@ -203,4 +212,90 @@ optimus_ad_limpiar_reset() {
       echo "Volumen AD $volumen eliminado (reset)."
     fi
   done
+}
+
+# AD-Lab.6: diagnostico persistente. En el VPS el DC llego a dar
+# healthy/OK y salir segundos despues (semilla aun corriendo tras el
+# healthcheck); detener borraba el contenedor y se perdian los logs.
+# Ahora estado/exit/OOM/logs quedan redactados en
+# lab/ad/resultados/diagnostico-ad.log antes de detener o al fallar.
+OPTIMUS_AD_DIAGNOSTICO="${OPTIMUS_AD_DIAGNOSTICO:-$OPTIMUS_AD_LAB_DIR/resultados/diagnostico-ad.log}"
+
+optimus_ad_redactar() {
+  # Ojo: nada de heredoc aqui; stdin es el texto a redactar.
+  python3 -c '
+import re, sys
+from pathlib import Path
+secretos = []
+base = Path(sys.argv[1])
+for nombre in ("ad.env", "optimus-ldap-password",
+               "optimus-smb-credentials"):
+    ruta = base / nombre
+    if ruta.is_file():
+        for linea in ruta.read_text(errors="ignore").splitlines():
+            valor = linea.split("=", 1)[-1].strip()
+            if len(valor) >= 4:
+                secretos.append(valor)
+texto = sys.stdin.read()
+for secreto in sorted(set(secretos), key=len, reverse=True):
+    texto = texto.replace(secreto, "<redacted>")
+texto = re.sub(r"(?i)(password|passwd|adminpass|clave)(\s*[:=]\s*)\S+",
+               r"\1\2<redacted>", texto)
+texto = re.sub(r"Lab-[0-9a-f]{16,}!Aa1", "<redacted>", texto)
+sys.stdout.write(texto)
+' "$OPTIMUS_AD_LAB_DIR/.lab-secrets"
+}
+
+optimus_ad_estado_contenedor() {
+  docker container inspect -f \
+    'status={{.State.Status}} running={{.State.Running}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}} error={{.State.Error}} started={{.State.StartedAt}} finished={{.State.FinishedAt}} restarts={{.RestartCount}} health={{if .State.Health}}{{.State.Health.Status}}{{else}}sin-health{{end}}' \
+    "$1" 2>/dev/null || echo "ausente"
+}
+
+optimus_ad_capturar_diagnostico() {
+  local motivo="${1:-sin motivo}" temporal nombre
+  mkdir -p "$(dirname "$OPTIMUS_AD_DIAGNOSTICO")"
+  temporal="$(mktemp)"
+  {
+    echo "=== Diagnostico AD-Lab $(date -u +%Y-%m-%dT%H:%M:%SZ) ==="
+    echo "motivo: $motivo"
+    for nombre in optimus-ad-dc optimus-sandbox; do
+      echo "--- $nombre ---"
+      if optimus_ad_contenedor_existe "$nombre"; then
+        optimus_ad_estado_contenedor "$nombre"
+        docker stats --no-stream \
+          --format '{{.Name}} {{.MemUsage}} {{.CPUPerc}}' \
+          "$nombre" 2>&1 || true
+        echo "logs (ultimas 200 lineas):"
+        docker logs --tail=200 "$nombre" 2>&1 || true
+      else
+        echo "ausente"
+      fi
+    done
+    echo "--- red $OPTIMUS_AD_RED ---"
+    if optimus_ad_red_existe; then
+      echo "subred=$(optimus_ad_red_subred) adjuntos=$(optimus_ad_red_adjuntos)"
+    else
+      echo "ausente"
+    fi
+  } > "$temporal"
+  optimus_ad_redactar < "$temporal" > "$OPTIMUS_AD_DIAGNOSTICO"
+  rm -f "$temporal"
+  chmod 600 "$OPTIMUS_AD_DIAGNOSTICO" 2>/dev/null || true
+  echo "Diagnostico guardado en lab/ad/resultados/diagnostico-ad.log"
+}
+
+# Captura y muestra la cola del diagnostico; devuelve 1 para el llamador.
+optimus_ad_fallar_con_diagnostico() {
+  OPTIMUS_AD_DIAG_HECHO=1
+  echo "FALLA: $1" >&2
+  optimus_ad_capturar_diagnostico "$1" >&2
+  echo "--- cola de diagnostico-ad.log ---" >&2
+  tail -n 60 "$OPTIMUS_AD_DIAGNOSTICO" >&2 || true
+  return 1
+}
+
+optimus_ad_dc_vivo() {
+  [ "$(docker container inspect -f '{{.State.Running}}' \
+      optimus-ad-dc 2>/dev/null || echo false)" = true ]
 }

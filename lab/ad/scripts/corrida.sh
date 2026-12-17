@@ -2,9 +2,14 @@
 set -euo pipefail
 source "$(cd "$(dirname "$0")" && pwd)/comun.sh"
 SALIDA="${1:-lab/ad/resultados}"
+# AD-Lab.6: si el DC cayo (antes o durante la corrida), la causa queda
+# en lab/ad/resultados/diagnostico-ad.log y se imprime su cola, en vez
+# de un «no esta levantado» sin logs tras detener.
+trap 'codigo=$?; [ "${OPTIMUS_AD_DIAG_HECHO:-0}" = 1 ] || optimus_ad_fallar_con_diagnostico "corrida AD fallo (codigo $codigo)"; exit "$codigo"' ERR
 for contenedor in optimus-ad-dc optimus-sandbox; do
   if [ "$(docker inspect -f '{{.State.Running}}' "$contenedor" 2>/dev/null || echo false)" != true ]; then
-    echo "FALLA: $contenedor no está levantado; ejecuta primero: bash lab/ad/scripts/levantar.sh" >&2
+    optimus_ad_fallar_con_diagnostico \
+      "$contenedor no esta levantado ($(optimus_ad_estado_contenedor "$contenedor")); ejecuta primero: bash lab/ad/scripts/levantar.sh"
     exit 1
   fi
 done

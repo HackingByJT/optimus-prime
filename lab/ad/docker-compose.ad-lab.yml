@@ -35,7 +35,7 @@ services:
       optimus-ad-lab-net:
         ipv4_address: 10.77.10.10
     healthcheck:
-      test: ["CMD-SHELL", "samba-tool domain info 127.0.0.1 >/dev/null 2>&1 && ldapsearch -x -H ldap://127.0.0.1 -s base -b '' namingContexts >/dev/null 2>&1"]
+      test: ["CMD-SHELL", "test -f /var/lib/samba/.optimus-ad-listo && samba-tool domain info 127.0.0.1 >/dev/null 2>&1 && ldapsearch -x -H ldap://127.0.0.1 -s base -b '' namingContexts >/dev/null 2>&1"]
       interval: 10s
       timeout: 5s
       retries: 18

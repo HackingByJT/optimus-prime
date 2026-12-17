@@ -352,7 +352,12 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   build) y plan/corrida con `--unprivileged -sT`; con
   `no-new-privileges` + `cap_drop: ALL` el kernel rechazaba el exec.
   Sin NET_RAW ni privilegios amplios.
-- 390 pruebas automatizadas en verde. Detalle en
+- AD-Lab.6: healthy solo tras semilla completa (marcador en el
+  healthcheck), semilla con reintentos idempotentes, ventana de
+  estabilidad en levantar y diagnóstico persistente redactado
+  (`lab/ad/resultados/diagnostico-ad.log`) al fallar y antes de
+  detener/reset; el DC ya no puede dar OK y salir en silencio.
+- 402 pruebas automatizadas en verde. Detalle en
   [`fase-ad-lab.md`](fase-ad-lab.md).
 
 ## Fase W6 — Diseño S+ del panel ✅ (actual)
