@@ -127,6 +127,23 @@ CREATE TABLE IF NOT EXISTS grafo_aristas (
     datos_json TEXT NOT NULL DEFAULT '{}',
     UNIQUE(encargo_id, origen_id, destino_id, relacion)
 );
+CREATE INDEX IF NOT EXISTS idx_hallazgos_encargo_sev
+    ON hallazgos(encargo_id, severidad, id);
+CREATE INDEX IF NOT EXISTS idx_eventos_encargo_id
+    ON eventos(encargo_id, id);
+CREATE INDEX IF NOT EXISTS idx_eventos_tipo_id
+    ON eventos(tipo, id);
+CREATE INDEX IF NOT EXISTS idx_uso_encargo ON uso_llm(encargo_id);
+CREATE INDEX IF NOT EXISTS idx_grafo_nodos_encargo
+    ON grafo_nodos(encargo_id, tipo, id);
+CREATE INDEX IF NOT EXISTS idx_grafo_aristas_encargo
+    ON grafo_aristas(encargo_id, id);
+CREATE INDEX IF NOT EXISTS idx_aprobaciones_estado
+    ON aprobaciones(estado, id);
+CREATE INDEX IF NOT EXISTS idx_objetivos_encargo
+    ON objetivos(encargo_id, id);
+CREATE INDEX IF NOT EXISTS idx_tareas_encargo
+    ON tareas(encargo_id, estado, id);
 """
 
 
@@ -320,8 +337,14 @@ class Estado:
         )
 
     def listar_encargos(self) -> list[Encargo]:
-        filas = self._db.execute("SELECT id FROM encargos ORDER BY id").fetchall()
-        return [self.obtener_encargo(f["id"]) for f in filas]
+        filas = self._db.execute(
+            "SELECT * FROM encargos ORDER BY id").fetchall()
+        return [Encargo(
+            id=f["id"], nombre=f["nombre"],
+            contrato=json.loads(f["contrato_json"]), estado=f["estado"],
+            detenido=bool(f["detenido"]), creado=f["creado"],
+            actualizado=f["actualizado"],
+            presupuesto_usd=f["presupuesto_usd"]) for f in filas]
 
     def actualizar_encargo(self, encargo_id: int, *, estado: str | None = None,
                            detenido: bool | None = None) -> Encargo:
@@ -748,6 +771,285 @@ class Estado:
             origen_id=f["origen_id"], destino_id=f["destino_id"],
             relacion=f["relacion"],
             datos=json.loads(f["datos_json"])) for f in filas]
+
+    # -- agregados web (W2.1: sin N+1 ni cargar tablas enteras) ----------
+
+    def huella_web(self) -> tuple:
+        """Huella barata para invalidar cachés del panel.
+
+        Solo conteos/máximos/actualizaciones indexados; cualquier alta,
+        cambio de estado o sincronización de grafo la mueve. No incluye
+        texto de hallazgos/eventos.
+        """
+        fila = self._db.execute(
+            "SELECT"
+            " (SELECT COUNT(*) FROM encargos),"
+            " (SELECT COALESCE(MAX(id),0) FROM encargos),"
+            " (SELECT COALESCE(MAX(actualizado),'') FROM encargos),"
+            " (SELECT COUNT(*) FROM hallazgos),"
+            " (SELECT COALESCE(MAX(id),0) FROM hallazgos),"
+            " (SELECT COUNT(*) FROM eventos),"
+            " (SELECT COALESCE(MAX(id),0) FROM eventos),"
+            " (SELECT COUNT(*) FROM uso_llm),"
+            " (SELECT COALESCE(MAX(id),0) FROM uso_llm),"
+            " (SELECT COUNT(*) FROM grafo_nodos),"
+            " (SELECT COALESCE(MAX(id),0) FROM grafo_nodos),"
+            " (SELECT COUNT(*) FROM grafo_aristas),"
+            " (SELECT COALESCE(MAX(id),0) FROM grafo_aristas),"
+            " (SELECT COUNT(*) FROM aprobaciones),"
+            " (SELECT COALESCE(MAX(id),0) FROM aprobaciones),"
+            " (SELECT COUNT(*) FROM aprobaciones"
+            "  WHERE estado='pendiente'),"
+            " (SELECT COUNT(*) FROM tareas),"
+            " (SELECT COALESCE(MAX(actualizado),'') FROM tareas),"
+            " (SELECT COUNT(*) FROM objetivos)").fetchone()
+        return tuple(fila)
+
+    def conteos_hallazgos(self, encargo_id: int | None = None) -> dict:
+        """Total y conteo por severidad en una consulta."""
+        if encargo_id is None:
+            filas = self._db.execute(
+                "SELECT severidad, COUNT(*) AS n FROM hallazgos"
+                " GROUP BY severidad").fetchall()
+        else:
+            filas = self._db.execute(
+                "SELECT severidad, COUNT(*) AS n FROM hallazgos"
+                " WHERE encargo_id = ? GROUP BY severidad",
+                (encargo_id,)).fetchall()
+        por = {s: 0 for s in SEVERIDADES}
+        for f in filas:
+            if f["severidad"] in por:
+                por[f["severidad"]] = f["n"]
+        return {"total": sum(por.values()), "por_severidad": por}
+
+    def hallazgos_con_encargo(self, *, limite: int | None = None,
+                              encargo_id: int | None = None,
+                              severidad: str | None = None,
+                              texto: str = "",
+                              clase: str | None = None,
+                              host_contiene: str = "",
+                              orden: str = "severidad",
+                              desplazamiento: int = 0) -> list[dict]:
+        """Hallazgos + nombre de encargo en un JOIN acotado.
+
+        ``clase`` se resuelve en la capa web (depende del título), por
+        eso aquí solo se filtra por columnas reales. El orden por
+        severidad se hace en SQL, no cargando todo en Python.
+        """
+        condiciones, valores = [], []
+        if encargo_id is not None:
+            condiciones.append("h.encargo_id = ?")
+            valores.append(encargo_id)
+        if severidad:
+            condiciones.append("h.severidad = ?")
+            valores.append(severidad)
+        if texto:
+            condiciones.append(
+                "(LOWER(h.titulo) LIKE ? OR LOWER(COALESCE(h.cwe,''))"
+                " LIKE ? OR LOWER(COALESCE(h.host,'')) LIKE ?)")
+            patron = f"%{texto.lower()}%"
+            valores.extend([patron, patron, patron])
+        if host_contiene:
+            condiciones.append("LOWER(COALESCE(h.host,'')) LIKE ?")
+            valores.append(f"%{host_contiene.lower()}%")
+        orden_sql = {
+            "severidad": (
+                "CASE h.severidad WHEN 'critica' THEN 0 WHEN 'alta' THEN 1"
+                " WHEN 'media' THEN 2 WHEN 'baja' THEN 3 ELSE 4 END, h.id"),
+            "recientes": "h.id DESC",
+            "titulo": "LOWER(h.titulo), h.id",
+            "encargo": "h.encargo_id DESC, h.id",
+        }.get(orden, "h.id")
+        consulta = (
+            "SELECT h.*, e.nombre AS encargo_nombre FROM hallazgos h"
+            " JOIN encargos e ON e.id = h.encargo_id")
+        if condiciones:
+            consulta += " WHERE " + " AND ".join(condiciones)
+        consulta += f" ORDER BY {orden_sql}"
+        if limite is not None:
+            consulta += " LIMIT ? OFFSET ?"
+            valores.extend([max(1, int(limite)),
+                            max(0, int(desplazamiento))])
+        filas = self._db.execute(consulta, valores).fetchall()
+        return [{"hallazgo": self._hallazgo(f),
+                 "encargo_id": f["encargo_id"],
+                 "encargo_nombre": f["encargo_nombre"]} for f in filas]
+
+    def conteos_hallazgos_filtrados(
+            self, *, encargo_id: int | None = None,
+            severidad: str | None = None, texto: str = "") -> dict:
+        condiciones, valores = [], []
+        if encargo_id is not None:
+            condiciones.append("encargo_id = ?")
+            valores.append(encargo_id)
+        if severidad:
+            condiciones.append("severidad = ?")
+            valores.append(severidad)
+        if texto:
+            condiciones.append(
+                "(LOWER(titulo) LIKE ? OR LOWER(COALESCE(cwe,'')) LIKE ?"
+                " OR LOWER(COALESCE(host,'')) LIKE ?)")
+            patron = f"%{texto.lower()}%"
+            valores.extend([patron, patron, patron])
+        consulta = ("SELECT severidad, COUNT(*) AS n FROM hallazgos")
+        if condiciones:
+            consulta += " WHERE " + " AND ".join(condiciones)
+        consulta += " GROUP BY severidad"
+        por = {sev: 0 for sev in SEVERIDADES}
+        for f in self._db.execute(consulta, valores):
+            if f["severidad"] in por:
+                por[f["severidad"]] = f["n"]
+        return {"total": sum(por.values()), "por_severidad": por}
+
+    def eventos_recientes(self, limite: int = 60,
+                          encargo_id: int | None = None,
+                          tipo: str | None = None,
+                          tipos: tuple[str, ...] | None = None) -> list[dict]:
+        """Eventos recientes con LIMIT en SQL (antes: todos + recorte)."""
+        condiciones, valores = [], []
+        if encargo_id is not None:
+            condiciones.append("ev.encargo_id = ?")
+            valores.append(encargo_id)
+        if tipo:
+            condiciones.append("ev.tipo = ?")
+            valores.append(tipo)
+        if tipos:
+            condiciones.append(
+                "ev.tipo IN (%s)" % ",".join("?" * len(tipos)))
+            valores.extend(tipos)
+        consulta = (
+            "SELECT ev.*, e.nombre AS encargo_nombre FROM eventos ev"
+            " JOIN encargos e ON e.id = ev.encargo_id")
+        if condiciones:
+            consulta += " WHERE " + " AND ".join(condiciones)
+        consulta += " ORDER BY ev.id DESC LIMIT ?"
+        valores.append(max(1, int(limite)))
+        filas = self._db.execute(consulta, valores).fetchall()
+        return [{"evento": Evento(
+                    id=f["id"], encargo_id=f["encargo_id"],
+                    tipo=f["tipo"], detalle=f["detalle"],
+                    datos=json.loads(f["datos_json"]),
+                    hash_evidencia=f["hash_evidencia"],
+                    creado=f["creado"]),
+                 "encargo_id": f["encargo_id"],
+                 "encargo_nombre": f["encargo_nombre"]} for f in filas]
+
+    def eventos_desde_id(self, desde: int,
+                         encargo_id: int | None = None,
+                         limite: int = 200) -> list[Evento]:
+        """Cursor SSE: solo eventos nuevos, nunca la tabla entera."""
+        if encargo_id is None:
+            filas = self._db.execute(
+                "SELECT * FROM eventos WHERE id > ? ORDER BY id LIMIT ?",
+                (desde, max(1, int(limite)))).fetchall()
+        else:
+            filas = self._db.execute(
+                "SELECT * FROM eventos WHERE encargo_id = ? AND id > ?"
+                " ORDER BY id LIMIT ?",
+                (encargo_id, desde, max(1, int(limite)))).fetchall()
+        return [Evento(id=f["id"], encargo_id=f["encargo_id"],
+                       tipo=f["tipo"], detalle=f["detalle"],
+                       datos=json.loads(f["datos_json"]),
+                       hash_evidencia=f["hash_evidencia"],
+                       creado=f["creado"]) for f in filas]
+
+    def actividad_por_dia(self, dias: int = 14) -> list[tuple[str, int]]:
+        """Eventos por día UTC agregados en SQL, ventana acotada."""
+        filas = self._db.execute(
+            "SELECT substr(creado,1,10) AS dia, COUNT(*) AS n"
+            " FROM eventos GROUP BY dia ORDER BY dia DESC LIMIT ?",
+            (max(1, int(dias)),)).fetchall()
+        return [(f["dia"], f["n"]) for f in reversed(filas)]
+
+    def uso_llm_por_encargo(self) -> dict[int, dict]:
+        filas = self._db.execute(
+            "SELECT encargo_id, COUNT(*) AS llamadas,"
+            " COALESCE(SUM(tokens_entrada),0) AS entrada,"
+            " COALESCE(SUM(tokens_cache),0) AS cache,"
+            " COALESCE(SUM(tokens_salida),0) AS salida,"
+            " COALESCE(SUM(costo_usd),0) AS costo"
+            " FROM uso_llm GROUP BY encargo_id").fetchall()
+        return {f["encargo_id"]: {
+            "llamadas": f["llamadas"], "tokens_entrada": f["entrada"],
+            "tokens_cache": f["cache"], "tokens_salida": f["salida"],
+            "gastado_usd": round(f["costo"], 6)} for f in filas}
+
+    def conteos_por_encargo(self) -> dict[int, dict]:
+        """Hallazgos/eventos/denegaciones/nodos por encargo, 4 consultas."""
+        salida: dict[int, dict] = {}
+        consultas = (
+            ("hallazgos", "SELECT encargo_id, COUNT(*) n FROM hallazgos"
+                          " GROUP BY encargo_id"),
+            ("eventos", "SELECT encargo_id, COUNT(*) n FROM eventos"
+                        " GROUP BY encargo_id"),
+            ("denegaciones",
+             "SELECT encargo_id, COUNT(*) n FROM eventos"
+             " WHERE tipo='denegacion' GROUP BY encargo_id"),
+            ("nodos", "SELECT encargo_id, COUNT(*) n FROM grafo_nodos"
+                      " GROUP BY encargo_id"),
+            ("aristas", "SELECT encargo_id, COUNT(*) n FROM grafo_aristas"
+                        " GROUP BY encargo_id"),
+            ("objetivos", "SELECT encargo_id, COUNT(*) n FROM objetivos"
+                          " GROUP BY encargo_id"),
+        )
+        for clave, consulta in consultas:
+            for f in self._db.execute(consulta):
+                salida.setdefault(f["encargo_id"], {})[clave] = f["n"]
+        return salida
+
+    def severidades_por_encargo(self) -> dict[int, dict]:
+        salida: dict[int, dict] = {}
+        for f in self._db.execute(
+                "SELECT encargo_id, severidad, COUNT(*) AS n"
+                " FROM hallazgos GROUP BY encargo_id, severidad"):
+            por = salida.setdefault(
+                f["encargo_id"], {s: 0 for s in SEVERIDADES})
+            if f["severidad"] in por:
+                por[f["severidad"]] = f["n"]
+        return salida
+
+    def nodos_por_tipo(self, encargo_id: int | None = None) -> dict:
+        if encargo_id is None:
+            filas = self._db.execute(
+                "SELECT tipo, COUNT(*) AS n FROM grafo_nodos"
+                " GROUP BY tipo").fetchall()
+        else:
+            filas = self._db.execute(
+                "SELECT tipo, COUNT(*) AS n FROM grafo_nodos"
+                " WHERE encargo_id = ? GROUP BY tipo",
+                (encargo_id,)).fetchall()
+        return {f["tipo"]: f["n"] for f in filas}
+
+    def totales_grafo(self) -> dict:
+        fila = self._db.execute(
+            "SELECT (SELECT COUNT(*) FROM grafo_nodos),"
+            " (SELECT COUNT(*) FROM grafo_aristas)").fetchone()
+        return {"nodos": fila[0], "aristas": fila[1]}
+
+    def objetivos_wifi(self) -> list[dict]:
+        filas = self._db.execute(
+            "SELECT o.*, e.nombre AS encargo_nombre FROM objetivos o"
+            " JOIN encargos e ON e.id = o.encargo_id"
+            " WHERE o.tipo = 'wifi' ORDER BY o.encargo_id, o.id").fetchall()
+        return [{"encargo_id": f["encargo_id"],
+                 "encargo_nombre": f["encargo_nombre"],
+                 "valor": f["valor"], "estado": f["estado"],
+                 "servicios": json.loads(f["servicios_json"] or "{}")}
+                for f in filas]
+
+    def buscar_hallazgos(self, texto: str, limite: int = 12) -> list[dict]:
+        return self.hallazgos_con_encargo(
+            texto=texto, limite=limite, orden="recientes")
+
+    def buscar_endpoints(self, texto: str,
+                         limite: int = 12) -> list[dict]:
+        filas = self._db.execute(
+            "SELECT encargo_id, etiqueta FROM grafo_nodos"
+            " WHERE tipo='endpoint' AND LOWER(etiqueta) LIKE ?"
+            " ORDER BY encargo_id DESC, id LIMIT ?",
+            (f"%{texto.lower()}%", max(1, int(limite)))).fetchall()
+        return [{"encargo_id": f["encargo_id"],
+                 "etiqueta": f["etiqueta"]} for f in filas]
 
     # -- resumen ----------------------------------------------------------
 

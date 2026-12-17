@@ -16,6 +16,8 @@ pasa por la misma puerta y topes del CLI/MCP.
 
 from __future__ import annotations
 
+import copy
+import gzip
 import hashlib
 import hmac
 import html
@@ -1055,6 +1057,30 @@ th a.orden:hover{text-decoration:underline}
 .acciones-aprobacion{display:flex;gap:.5rem;flex-wrap:wrap}
 .acciones-aprobacion form{margin:0}
 .perfil-form .fila-form{align-items:end}
+/* ---- W2.1: lateral fijo pegado, sin flotar; contenido estable ---- */
+.disposicion{display:grid;grid-template-columns:16rem minmax(0,1fr);
+min-height:100dvh;align-items:start}
+.lateral{position:sticky;top:0;left:0;height:100dvh;max-height:100dvh;
+margin:0;border:0;border-right:1px solid var(--borde);border-radius:0;
+box-shadow:none;overflow-y:auto;overflow-x:hidden;z-index:40}
+html.mini .disposicion{grid-template-columns:4.25rem minmax(0,1fr)}
+.contenido{min-width:0;width:100%}
+main{min-width:0}
+.tarjeta,.kpi,.encargo-card{min-width:0}
+.tabla-envoltura{overflow-x:auto;max-width:100%}
+table{max-width:100%}
+td,th{overflow-wrap:anywhere}
+.filtros{display:flex;flex-wrap:wrap;gap:.6rem;align-items:end}
+.filtros label{min-width:0}
+.filtros select,.filtros input{max-width:100%}
+.grafico text{overflow:visible}
+.leyenda li{min-width:0}.leyenda li span:first-of-type{overflow-wrap:anywhere}
+@media(max-width:1024px){.disposicion,html.mini .disposicion{
+grid-template-columns:minmax(0,1fr)}
+.lateral{position:fixed;left:0;top:0;bottom:0;height:100dvh;width:17rem;
+max-width:88vw;margin:0;border-radius:0;transform:translateX(-102%);
+transition:transform .25s ease;box-shadow:0 20px 40px rgba(0,0,0,.25)}
+#menu-movil:checked~.disposicion .lateral{transform:none}}
 """
 
 
@@ -1078,6 +1104,8 @@ _JS_TEMA = r"""
   var d = document.documentElement;
   function guardar(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   function aplicar(tema) {
+    if (['claro','oscuro','medianoche','esmeralda','contraste']
+        .indexOf(tema) < 0) tema = 'claro';
     d.dataset.tema = tema;
     d.classList.toggle('oscuro', tema !== 'claro');
     guardar('op-tema', tema);
@@ -1088,13 +1116,29 @@ _JS_TEMA = r"""
     document.querySelectorAll('[data-tema-selector]').forEach(function (s) {
       s.value = tema;
     });
+    document.querySelectorAll('[data-tema-alternar]').forEach(function (b) {
+      var oscuro = tema !== 'claro';
+      b.setAttribute('aria-pressed', oscuro ? 'true' : 'false');
+      b.dataset.temaActual = tema;
+      var sol = b.querySelector('[data-icono-tema="sol"]');
+      var luna = b.querySelector('[data-icono-tema="luna"]');
+      if (sol) sol.hidden = oscuro;
+      if (luna) luna.hidden = !oscuro;
+    });
   }
   aplicar(d.dataset.tema || 'claro');
-  document.querySelectorAll('[data-tema]').forEach(function (b) {
-    b.addEventListener('click', function () {
-      aplicar(d.dataset.tema === 'claro' ? 'oscuro' : 'claro');
+  // W2.1: solo el botón alterna. Antes el selector era [data-tema] y
+  // también cazaba <html data-tema="...">, así que cualquier clic
+  // (incluido navegar por pestañas) burbujeaba hasta <html> y
+  // alternaba Claro/Oscuro.
+  document.querySelectorAll('button[data-tema-alternar]')
+    .forEach(function (b) {
+      b.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        aplicar(d.dataset.tema === 'claro' ? 'oscuro' : 'claro');
+      });
     });
-  });
   document.querySelectorAll('[data-tema-opcion]').forEach(function (b) {
     b.addEventListener('click', function () {
       aplicar(b.dataset.temaOpcion);
@@ -1179,6 +1223,13 @@ class AplicacionWeb:
         self._manifiesto_intentado = False
         self.sse_latido_s = 15.0  # heartbeat SSE; tests lo acortan
         self.sse_sondeo_s = 0.5
+        # W2.1: cachés de agregados invalidadas por huella barata de
+        # SQLite + stat de evidencia. Nada de verificar la cadena
+        # SHA-256 ni sincronizar grafos en cada pestaña.
+        self._cache_lock = threading.Lock()
+        self._cache: dict[str, tuple[object, object]] = {}
+        self._grafo_sincronizado: dict[int, tuple] = {}
+        self._clase_cache: dict[tuple, str] = {}
 
     # -- autenticación ----------------------------------------------------
 
@@ -1206,116 +1257,250 @@ class AplicacionWeb:
         return self._manifiesto
 
     def clase_hallazgo(self, hallazgo) -> str:
+        clave = (hallazgo.titulo, hallazgo.cwe)
+        if clave in self._clase_cache:
+            return self._clase_cache[clave]
         manifiesto = self.manifiesto()
+        clase = None
         if manifiesto is not None:
             clase = clasificar(hallazgo.titulo, manifiesto)
-            if clase:
-                return clase
-        return clase_defensa(hallazgo.titulo, hallazgo.cwe)
+        if not clase:
+            clase = clase_defensa(hallazgo.titulo, hallazgo.cwe)
+        if len(self._clase_cache) < 5000:
+            self._clase_cache[clave] = clase
+        return clase
+
+    def _huella(self) -> tuple:
+        try:
+            huella = self.estado.huella_web()
+        except Exception:
+            huella = ()
+        ruta = self.orquestador.ruta_evidencia
+        stat = None
+        if ruta:
+            try:
+                info = Path(ruta).stat()
+                stat = (info.st_size, info.st_mtime_ns)
+            except OSError:
+                stat = None
+        corridas = tuple(sorted(
+            (k, (v or {}).get("estado"))
+            for k, v in self._corridas.items()))
+        return (huella, stat, corridas)
+
+    def _cacheado(self, clave: str, fabrica):
+        huella = self._huella()
+        with self._cache_lock:
+            guardado = self._cache.get(clave)
+            if guardado is not None and guardado[0] == huella:
+                return copy.deepcopy(guardado[1])
+        valor = fabrica()
+        with self._cache_lock:
+            self._cache[clave] = (huella, copy.deepcopy(valor))
+        return valor
+
+    def _enriquecer(self, filas: list[dict], *,
+                    con_defensa: bool = True) -> list[dict]:
+        """Clase (+defensa solo si se va a mostrar) para filas acotadas."""
+        for d in filas:
+            h = d["hallazgo"]
+            d["clase"] = self.clase_hallazgo(h)
+            if con_defensa:
+                d["defensa"] = paquete_defensa({
+                    "titulo": h.titulo, "severidad": h.severidad,
+                    "cwe": h.cwe})
+        return filas
 
     def resumen_encargo(self, encargo_id: int) -> dict:
         encargo = self.estado.obtener_encargo(encargo_id)
-        uso = self.estado.uso_llm(encargo_id)
+        uso = self.estado.uso_llm_por_encargo().get(encargo_id, {
+            "llamadas": 0, "gastado_usd": 0.0})
         tareas = self.estado.listar_tareas(encargo_id)
         completadas = sum(1 for x in tareas if x.estado == "completada")
+        conteos = self.estado.conteos_por_encargo().get(encargo_id, {})
+        severidades = self.estado.severidades_por_encargo().get(
+            encargo_id, {sev: 0 for sev in SEVERIDADES})
+        resumen = {
+            "encargo": encargo.nombre, "estado": encargo.estado,
+            "detenido": encargo.detenido,
+            "objetivos": conteos.get("objetivos", 0),
+            "tareas": {e: sum(1 for x in tareas if x.estado == e)
+                       for e in ("pendiente", "en_curso", "completada",
+                                 "denegada", "fallida")},
+            "hallazgos": severidades,
+            "eventos": conteos.get("eventos", 0),
+            "denegaciones": conteos.get("denegaciones", 0),
+        }
         return {
             "id": encargo.id, "nombre": encargo.nombre,
             "estado": encargo.estado, "detenido": encargo.detenido,
             "presupuesto_usd": encargo.presupuesto_usd,
             "gastado_usd": uso["gastado_usd"],
             "llamadas": uso["llamadas"],
-            "resumen": self.estado.resumen(encargo_id),
+            "resumen": resumen,
             "corrida": self._corridas.get(encargo_id),
             "tareas_total": len(tareas),
             "tareas_completadas": completadas,
             "progreso": (completadas / len(tareas)) if tareas else 0.0,
         }
 
-    def hallazgos_todos(self) -> list[dict]:
+    def resumenes_encargos(self) -> list[dict]:
+        """Todos los resúmenes con agregados SQL (sin N+1 por encargo)."""
+        encargos = self.estado.listar_encargos()
+        usos = self.estado.uso_llm_por_encargo()
+        conteos = self.estado.conteos_por_encargo()
+        severidades = self.estado.severidades_por_encargo()
         salida = []
-        for encargo in self.estado.listar_encargos():
-            for h in self.estado.listar_hallazgos(encargo.id):
-                salida.append({
-                    "hallazgo": h, "encargo_id": encargo.id,
-                    "encargo_nombre": encargo.nombre,
-                    "clase": self.clase_hallazgo(h),
-                    "defensa": paquete_defensa({
-                        "titulo": h.titulo, "severidad": h.severidad,
-                        "cwe": h.cwe}),
-                })
-        salida.sort(key=lambda d: (
-            ORDEN_SEVERIDAD[d["hallazgo"].severidad],
-            -d["hallazgo"].id))
+        for encargo in encargos:
+            uso = usos.get(encargo.id, {"llamadas": 0, "gastado_usd": 0.0})
+            c = conteos.get(encargo.id, {})
+            tareas = self.estado.listar_tareas(encargo.id)
+            completadas = sum(1 for x in tareas
+                              if x.estado == "completada")
+            salida.append({
+                "id": encargo.id, "nombre": encargo.nombre,
+                "estado": encargo.estado, "detenido": encargo.detenido,
+                "presupuesto_usd": encargo.presupuesto_usd,
+                "gastado_usd": uso["gastado_usd"],
+                "llamadas": uso["llamadas"],
+                "resumen": {
+                    "encargo": encargo.nombre, "estado": encargo.estado,
+                    "detenido": encargo.detenido,
+                    "objetivos": c.get("objetivos", 0),
+                    "tareas": {e: sum(1 for x in tareas if x.estado == e)
+                               for e in ("pendiente", "en_curso",
+                                         "completada", "denegada",
+                                         "fallida")},
+                    "hallazgos": severidades.get(
+                        encargo.id, {sev: 0 for sev in SEVERIDADES}),
+                    "eventos": c.get("eventos", 0),
+                    "denegaciones": c.get("denegaciones", 0)},
+                "corrida": self._corridas.get(encargo.id),
+                "tareas_total": len(tareas),
+                "tareas_completadas": completadas,
+                "progreso": (completadas / len(tareas)) if tareas else 0.0,
+            })
         return salida
 
-    def eventos_todos(self, limite: int = 30) -> list[dict]:
-        salida = []
-        for encargo in self.estado.listar_encargos():
-            for evento in self.estado.listar_eventos(encargo.id):
-                salida.append({"evento": evento,
-                               "encargo_id": encargo.id,
-                               "encargo_nombre": encargo.nombre})
-        salida.sort(key=lambda d: d["evento"].id, reverse=True)
-        return salida[:limite]
+    def hallazgos_todos(self, limite: int | None = None) -> list[dict]:
+        """Hallazgos con JOIN; defensa solo para lo que se devuelve."""
+        filas = self.estado.hallazgos_con_encargo(limite=limite)
+        return self._enriquecer(filas)
 
+    def hallazgos_pagina(self, *, limite: int, desplazamiento: int = 0,
+                         encargo_id: int | None = None,
+                         severidad: str | None = None, texto: str = "",
+                         clase: str | None = None,
+                         orden: str = "severidad") -> dict:
+        """Página filtrada en servidor; defensa solo para la página."""
+        if not clase:
+            conteo = self.estado.conteos_hallazgos_filtrados(
+                encargo_id=encargo_id, severidad=severidad, texto=texto)
+            pagina = self.estado.hallazgos_con_encargo(
+                limite=limite, desplazamiento=desplazamiento,
+                encargo_id=encargo_id, severidad=severidad, texto=texto,
+                orden=orden)
+            self._enriquecer(pagina)
+            return {"filas": pagina, "total": conteo["total"],
+                    "por_severidad": conteo["por_severidad"],
+                    "por_clase": {}}
+        filas = self.estado.hallazgos_con_encargo(
+            encargo_id=encargo_id, severidad=severidad, texto=texto,
+            orden=orden)
+        self._enriquecer(filas, con_defensa=False)
+        filas = [d for d in filas if d["clase"] == clase]
+        total = len(filas)
+        pagina = filas[desplazamiento:desplazamiento + limite]
+        for d in pagina:
+            h = d["hallazgo"]
+            d["defensa"] = paquete_defensa({
+                "titulo": h.titulo, "severidad": h.severidad,
+                "cwe": h.cwe})
+        conteo = Counter(d["hallazgo"].severidad for d in filas)
+        return {"filas": pagina, "total": total,
+                "por_severidad": {sev: conteo.get(sev, 0)
+                                  for sev in SEVERIDADES},
+                "por_clase": dict(Counter(
+                    d["clase"] for d in filas).most_common())}
+
+    def eventos_todos(self, limite: int = 30,
+                      encargo_id: int | None = None,
+                      tipo: str | None = None) -> list[dict]:
+        return self.estado.eventos_recientes(
+            limite, encargo_id=encargo_id, tipo=tipo)
 
     def eventos_desde(self, encargo_id: int | None, desde: int,
                       limite: int = 100) -> list[dict]:
-        """Eventos con id > cursor, en orden, redactados (SSE W1)."""
-        salida = []
-        encargos = ([self.estado.obtener_encargo(encargo_id)]
-                    if encargo_id else self.estado.listar_encargos())
-        for encargo in encargos:
-            for evento in self.estado.listar_eventos(encargo.id):
-                if evento.id > desde:
-                    salida.append(_evento_publico(evento, encargo.nombre))
-        salida.sort(key=lambda d: d["id"])
-        return salida[:max(1, min(limite, 500))]
+        """Eventos con id > cursor, en orden, redactados (SSE W1).
+
+        W2.1: consulta por cursor con LIMIT; antes cargaba todos los
+        eventos de todos los encargos cada 0,5 s por cliente.
+        """
+        limite = max(1, min(limite, 500))
+        eventos = self.estado.eventos_desde_id(
+            desde, encargo_id=encargo_id, limite=limite)
+        nombres = {e.id: e.nombre
+                   for e in self.estado.listar_encargos()}
+        return [_evento_publico(ev, nombres.get(ev.encargo_id, ""))
+                for ev in eventos]
 
     def buscar_global(self, consulta: str, limite: int = 30) -> list[dict]:
-        """Índice Ctrl+K: secciones, encargos, hallazgos y endpoints."""
+        """Índice Ctrl+K acotado en SQL; no sincroniza grafos."""
         q = _redactar(consulta, 120).strip().lower()
+        limite = max(1, min(limite, 100))
         resultados = []
         for ruta, clave in _NAV:
-            resultados.append({"tipo": "seccion",
-                               "titulo": _TEXTOS["es"][clave],
-                               "detalle": ruta, "href": ruta})
+            if not q or q in _TEXTOS["es"][clave].lower() or q in ruta:
+                resultados.append({"tipo": "seccion",
+                                   "titulo": _TEXTOS["es"][clave],
+                                   "detalle": ruta, "href": ruta})
         for encargo in self.estado.listar_encargos():
-            resultados.append({
-                "tipo": "encargo", "titulo": f"#{encargo.id} {encargo.nombre}",
-                "detalle": encargo.estado, "href": f"/encargo/{encargo.id}"})
-            for nodo in self.grafo_encargo(encargo.id)["nodos"]:
-                if nodo.get("tipo") == "endpoint":
-                    resultados.append({
-                        "tipo": "endpoint",
-                        "titulo": _redactar(nodo.get("etiqueta"), 160),
-                        "detalle": f"#{encargo.id} {encargo.nombre}",
-                        "href": f"/activos?encargo={encargo.id}"})
-        for d in self.hallazgos_todos():
-            h = d["hallazgo"]
-            resultados.append({
-                "tipo": "hallazgo",
-                "titulo": _redactar(h.titulo, 200),
-                "detalle": " · ".join(x for x in (
-                    h.severidad, h.cwe or "", d["clase"],
-                    f"#{d['encargo_id']}") if x),
-                "href": f"/encargo/{d['encargo_id']}#h-{h.id}"})
+            titulo = f"#{encargo.id} {encargo.nombre}"
+            if not q or q in (titulo + " " + encargo.estado).lower():
+                resultados.append({
+                    "tipo": "encargo", "titulo": titulo,
+                    "detalle": encargo.estado,
+                    "href": f"/encargo/{encargo.id}"})
         if q:
-            resultados = [r for r in resultados
-                          if q in (r["titulo"] + " " + r["detalle"]).lower()]
-        return resultados[:max(1, min(limite, 100))]
+            for nodo in self.estado.buscar_endpoints(q, limite=12):
+                resultados.append({
+                    "tipo": "endpoint",
+                    "titulo": _redactar(nodo["etiqueta"], 160),
+                    "detalle": f"#{nodo['encargo_id']}",
+                    "href": f"/activos?encargo={nodo['encargo_id']}"})
+            filas = self.estado.buscar_hallazgos(q, limite=20)
+            # La clase también es buscable sin cargar todos los títulos.
+            if len(filas) < 20:
+                vistos = {d["hallazgo"].id for d in filas}
+                for d in self.estado.hallazgos_con_encargo(limite=300):
+                    if d["hallazgo"].id in vistos:
+                        continue
+                    if q in self.clase_hallazgo(d["hallazgo"]):
+                        filas.append(d)
+                    if len(filas) >= 20:
+                        break
+            for d in self._enriquecer(filas, con_defensa=False):
+                h = d["hallazgo"]
+                resultados.append({
+                    "tipo": "hallazgo",
+                    "titulo": _redactar(h.titulo, 200),
+                    "detalle": " · ".join(x for x in (
+                        h.severidad, h.cwe or "", d["clase"],
+                        f"#{d['encargo_id']}") if x),
+                    "href": f"/encargo/{d['encargo_id']}#h-{h.id}"})
+        return resultados[:limite]
 
-    def trafico_evidencia(self, encargo_id: int) -> list[dict]:
-        """Tráfico/evidencia del encargo enlazado a hallazgos (W1).
-
-        No hay tabla de intercambios HTTP: se enlaza lo registrado
-        (eventos de acción/corrida/denegación/detectores con hash de
-        evidencia y la evidencia de cada hallazgo por tarea/título).
-        """
-        hallazgos = self.estado.listar_hallazgos(encargo_id)
-        por_tarea = {h.tarea_id: h for h in hallazgos if h.tarea_id}
+    def trafico_evidencia(self, encargo_id: int,
+                          limite: int = 100) -> list[dict]:
+        """Tráfico/evidencia acotado y enlazado a hallazgos (W1/W2.1)."""
+        hallazgos = self.estado.hallazgos_con_encargo(
+            encargo_id=encargo_id, limite=limite)
+        por_tarea = {}
         items = []
-        for h in hallazgos:
+        for d in hallazgos:
+            h = d["hallazgo"]
+            if h.tarea_id:
+                por_tarea.setdefault(h.tarea_id, h.id)
             if h.evidencia:
                 items.append({
                     "tipo": "evidencia", "creado": h.creado,
@@ -1323,17 +1508,15 @@ class AplicacionWeb:
                     "detalle": _redactar(h.evidencia, 800),
                     "hash_evidencia": None, "hallazgo_id": h.id,
                     "severidad": h.severidad})
-        for evento in self.estado.listar_eventos(encargo_id):
-            if evento.tipo not in ("accion", "corrida", "denegacion",
-                                   "detectores", "hallazgo",
-                                   "encargo_completado", "parada_global"):
-                continue
-            enlazado = None
-            tarea_id = (evento.datos or {}).get("tarea_id")
-            if isinstance(tarea_id, int) and tarea_id in por_tarea:
-                enlazado = por_tarea[tarea_id].id
-            else:
-                for h in hallazgos:
+        tipos = ("accion", "corrida", "denegacion", "detectores",
+                 "hallazgo", "encargo_completado", "parada_global")
+        for d in self.estado.eventos_recientes(
+                limite, encargo_id=encargo_id, tipos=tipos):
+            evento = d["evento"]
+            enlazado = por_tarea.get((evento.datos or {}).get("tarea_id"))
+            if enlazado is None:
+                for fila in hallazgos:
+                    h = fila["hallazgo"]
                     if h.titulo and h.titulo in evento.detalle:
                         enlazado = h.id
                         break
@@ -1344,52 +1527,90 @@ class AplicacionWeb:
                 "hash_evidencia": evento.hash_evidencia,
                 "hallazgo_id": enlazado, "severidad": None})
         items.sort(key=lambda d: d["creado"], reverse=True)
-        return items[:200]
+        return items[:limite]
 
-    def grafo_encargo(self, encargo_id: int) -> dict:
+    def grafo_encargo(self, encargo_id: int,
+                      sincronizar: bool = True) -> dict:
+        """Grafo del encargo; sincroniza solo si cambió su huella.
+
+        Antes cada visita (y cada KPI/búsqueda) reescribía nodos y
+        aristas idempotentes de todos los encargos.
+        """
         try:
-            return sincronizar_grafo(self.estado, encargo_id)
+            if sincronizar:
+                huella = self.estado.huella_web()
+                if self._grafo_sincronizado.get(encargo_id) != huella:
+                    resultado = sincronizar_grafo(self.estado, encargo_id)
+                    self._grafo_sincronizado[encargo_id] = \
+                        self.estado.huella_web()
+                    return resultado
+            nodos = self.estado.listar_nodos_grafo(encargo_id)
+            aristas = self.estado.listar_aristas_grafo(encargo_id)
+            etiquetas = {n.id: n.etiqueta for n in nodos}
+            return {
+                "encargo_id": encargo_id,
+                "total_nodos": len(nodos), "total_aristas": len(aristas),
+                "nodos": [{"id": n.id, "tipo": n.tipo, "clave": n.clave,
+                           "etiqueta": n.etiqueta, "datos": n.datos}
+                          for n in nodos],
+                "aristas": [{"id": a.id, "origen_id": a.origen_id,
+                             "destino_id": a.destino_id,
+                             "origen": etiquetas.get(a.origen_id,
+                                                     str(a.origen_id)),
+                             "destino": etiquetas.get(a.destino_id,
+                                                      str(a.destino_id)),
+                             "relacion": a.relacion, "datos": a.datos}
+                            for a in aristas],
+                "resumen": self.estado.nodos_por_tipo(encargo_id)}
         except Exception:
             return {"encargo_id": encargo_id, "total_nodos": 0,
                     "total_aristas": 0, "nodos": [], "aristas": [],
                     "resumen": {}}
 
     def grafos(self) -> list[dict]:
-        return [self.grafo_encargo(e.id)
+        """Resumen de grafos por encargo sin renderizar ni sincronizar."""
+        conteos = self.estado.conteos_por_encargo()
+        return [{"encargo_id": e.id,
+                 "total_nodos": conteos.get(e.id, {}).get("nodos", 0),
+                 "total_aristas": conteos.get(e.id, {}).get("aristas", 0),
+                 "nodos": [], "aristas": [], "resumen": {}}
                 for e in self.estado.listar_encargos()]
 
     def kpis(self) -> dict:
+        return self._cacheado("kpis", self._kpis_sin_cache)
+
+    def _kpis_sin_cache(self) -> dict:
         encargos = self.estado.listar_encargos()
-        hallazgos = self.hallazgos_todos()
-        por_sev = Counter(d["hallazgo"].severidad for d in hallazgos)
-        por_clase = Counter(d["clase"] for d in hallazgos)
-        gasto = 0.0
-        tope = 0.0
-        sin_tope = 0
-        for encargo in encargos:
-            gasto += self.estado.uso_llm(encargo.id)["gastado_usd"]
-            if encargo.presupuesto_usd is None:
-                sin_tope += 1
-            else:
-                tope += encargo.presupuesto_usd
-        nodos = sum(g["total_nodos"] for g in self.grafos())
+        conteo = self.estado.conteos_hallazgos()
+        filas = self.estado.hallazgos_con_encargo()
+        por_clase = Counter(self.clase_hallazgo(d["hallazgo"])
+                            for d in filas)
+        usos = self.estado.uso_llm_por_encargo()
+        gasto = sum(u["gastado_usd"] for u in usos.values())
+        tope = sum(e.presupuesto_usd or 0 for e in encargos)
+        sin_tope = sum(1 for e in encargos
+                       if e.presupuesto_usd is None)
         activos = sum(
             1 for e in encargos
             if e.estado in ("creado", "en_curso")
             or (self._corridas.get(e.id) or {}).get("estado")
             == "en_curso")
+        total = conteo["total"]
         return {
             "encargos_total": len(encargos), "encargos_activos": activos,
-            "hallazgos_total": len(hallazgos),
-            "por_severidad": {s: por_sev.get(s, 0) for s in SEVERIDADES},
+            "hallazgos_total": total,
+            "por_severidad": conteo["por_severidad"],
             "por_clase": dict(por_clase.most_common()),
-            "nodos": nodos, "gasto_usd": round(gasto, 6),
+            "nodos": self.estado.totales_grafo()["nodos"],
+            "gasto_usd": round(gasto, 6),
             "tope_usd": round(tope, 6), "sin_tope": sin_tope,
-            "costo_por_hallazgo": (gasto / len(hallazgos)
-                                   if hallazgos else None),
+            "costo_por_hallazgo": (gasto / total if total else None),
         }
 
     def benchmark(self) -> dict:
+        return self._cacheado("benchmark", self._benchmark_sin_cache)
+
+    def _benchmark_sin_cache(self) -> dict:
         """Línea base ARTEX y última corrida Optimus medible."""
         ultima = None
         manifiesto = self.manifiesto()
@@ -1423,10 +1644,15 @@ class AplicacionWeb:
         return {"linea_base": LINEA_BASE_ARTEX, "ultima": ultima}
 
     def benchmark_por_encargo(self) -> list[dict]:
+        return self._cacheado("benchmark_por_encargo",
+                              self._benchmark_por_encargo_sin_cache)
+
+    def _benchmark_por_encargo_sin_cache(self) -> list[dict]:
         manifiesto = self.manifiesto()
         if manifiesto is None:
             return []
         salida = []
+        usos = self.estado.uso_llm_por_encargo()
         for encargo in self.estado.listar_encargos():
             hallazgos = self.estado.listar_hallazgos(encargo.id)
             if not hallazgos:
@@ -1439,7 +1665,7 @@ class AplicacionWeb:
                                else h.severidad),
                     con_evidencia=bool(h.evidencia.strip()))
                     for h in hallazgos],
-                costo_usd=self.estado.uso_llm(encargo.id)["gastado_usd"],
+                costo_usd=usos.get(encargo.id, {}).get("gastado_usd", 0.0),
                 fuente="estado del encargo")
             puntos = puntuar(resultado, manifiesto)
             puntos["encargo_id"] = encargo.id
@@ -1447,6 +1673,10 @@ class AplicacionWeb:
         return salida
 
     def evidencia(self) -> dict:
+        """Verificación SHA-256 cacheada por stat del archivo."""
+        return self._cacheado("evidencia", self._evidencia_sin_cache)
+
+    def _evidencia_sin_cache(self) -> dict:
         ruta = self.orquestador.ruta_evidencia
         if ruta is None or not Path(ruta).exists():
             return {"existe": False, "ok": None, "errores": [],
@@ -1454,10 +1684,8 @@ class AplicacionWeb:
                     "ruta": str(ruta) if ruta else ""}
         ok, errores = verificar_evidencia(ruta)
         try:
-            registros = sum(
-                1 for linea in Path(ruta).read_text(
-                    encoding="utf-8", errors="replace").splitlines()
-                if linea.strip())
+            with Path(ruta).open("rb") as fh:
+                registros = sum(1 for linea in fh if linea.strip())
         except OSError:
             registros = 0
         return {"existe": True, "ok": ok, "errores": errores,
@@ -1567,8 +1795,7 @@ class AplicacionWeb:
         return self.orquestador.listar_aprobaciones(encargo_id)
 
     def aprobaciones_pendientes(self) -> int:
-        return sum(1 for a in self.aprobaciones()
-                   if a.estado == "pendiente")
+        return len(self.estado.listar_aprobaciones(estado="pendiente"))
 
     def estado_sistema(self) -> dict:
         evidencia = self.evidencia()
@@ -1645,20 +1872,15 @@ class AplicacionWeb:
         return corrida.get("estado") == "en_curso"
 
     def trabajando_ahora(self, encargo_id: int) -> bool:
-        """¿Hay trabajo en este encargo ahora mismo?
-
-        Cuenta la corrida lanzada desde el panel y también la actividad
-        registrada por otro proceso (CLI) en el mismo estado: un evento
-        reciente, o una tarea en curso con actividad en los últimos
-        minutos (herramientas largas registran poco).
-        """
+        """Actividad reciente sin cargar todos los eventos."""
         if self.corrida_en_curso(encargo_id):
             return True
-        eventos = self.estado.listar_eventos(encargo_id)
-        if not eventos:
+        recientes = self.estado.eventos_recientes(
+            1, encargo_id=encargo_id)
+        if not recientes:
             return False
         try:
-            ultimo = datetime.fromisoformat(eventos[-1].creado)
+            ultimo = datetime.fromisoformat(recientes[0]["evento"].creado)
         except (TypeError, ValueError):
             return False
         if ultimo.tzinfo is None:
@@ -1785,8 +2007,7 @@ def _pagina(app: AplicacionWeb, lang: str, titulo: str, cuerpo: str,
             scripts: str = "") -> bytes:
     t = _TEXTOS[lang]
     encargos = app.estado.listar_encargos()
-    total_hallazgos = sum(
-        len(app.estado.listar_hallazgos(e.id)) for e in encargos)
+    total_hallazgos = app.estado.conteos_hallazgos()["total"]
     conteos = {"/encargos": len(encargos), "/hallazgos": total_hallazgos,
                "/aprobaciones": app.aprobaciones_pendientes()}
     nav = []
@@ -1845,8 +2066,9 @@ def _pagina(app: AplicacionWeb, lang: str, titulo: str, cuerpo: str,
 <span class="texto">{_esc(t['estado_sistema'])}</span></a>
 <nav class="idiomas" aria-label="{_esc(t['idioma'])}">{idiomas}</nav>
 {_selector_tema(lang)}
-<button type="button" class="icono-btn" data-tema title="{_esc(t['tema'])}"
- aria-label="{_esc(t['tema'])}"><span class="luna">{_icono('luna')}</span><span class="sol">{_icono('sol')}</span></button>
+<button type="button" class="icono-btn" data-tema-alternar
+ aria-pressed="false" title="{_esc(t['tema'])}"
+ aria-label="{_esc(t['tema'])}"><span class="luna" data-icono-tema="luna">{_icono('luna')}</span><span class="sol" data-icono-tema="sol">{_icono('sol')}</span></button>
 <span class="avatar" aria-hidden="true">OP</span>
 </header>
 <main>{cuerpo}</main>
@@ -1947,7 +2169,8 @@ def _grafico_barras(datos: list[tuple[str, float, str]]) -> str:
         ancho = 190 * (valor / maximo)
         filas.append(
             f'<g><title>{_esc(etiqueta)}: {valor:g}</title>'
-            f'<text x="0" y="{y + 16}">{_esc(etiqueta[:20])}</text>'
+            f'<text x="0" y="{y + 16}"><title>{_esc(etiqueta)}</title>'
+            f'{_esc(etiqueta[:20] + ("…" if len(etiqueta) > 20 else ""))}</text>'
             f'<rect x="135" y="{y + 6}" width="190" height="11" rx="5.5" '
             f'fill="rgba(148,163,184,.08)"/>'
             f'<rect class="col" x="135" y="{y + 6}" width="{max(ancho, 3):.1f}" '
@@ -1963,7 +2186,10 @@ def _grafico_columnas(datos: list[tuple[str, float]],
     if not datos:
         return '<p class="suave">—</p>'
     ancho, alto, base, arriba, izquierda = 560, 190, 160, 12, 30
-    maximo = max(v for _, v in datos) or 1
+    bruto = max(v for _, v in datos) or 1
+    potencia = 10 ** math.floor(math.log10(bruto)) if bruto >= 10 else 1
+    maximo = next(n * potencia for n in (1, 2, 2.5, 5, 10)
+                  if n * potencia >= bruto)
     paso = (ancho - izquierda) / len(datos)
     ancho_col = paso * 0.58
     id_grad = "gc" + "".join(c for c in color if c.isalnum())
@@ -1977,7 +2203,7 @@ def _grafico_columnas(datos: list[tuple[str, float]],
         piezas.append(
             f'<line class="eje" x1="{izquierda}" y1="{y:.1f}" x2="{ancho}" '
             f'y2="{y:.1f}"/><text x="{izquierda - 6}" y="{y + 4:.1f}" '
-            f'text-anchor="end">{maximo * fraccion:g}</text>')
+            f'text-anchor="end">{maximo * fraccion:,.0f}</text>')
     salto = max(1, round(len(datos) / 7))
     for i, (etiqueta, valor) in enumerate(datos):
         x = izquierda + i * paso + (paso - ancho_col) / 2
@@ -2136,9 +2362,9 @@ def _indicador_vivo(lang: str) -> str:
 
 
 def _actividad_por_dia(app: AplicacionWeb, dias: int = 14) -> list:
+    """Últimos días UTC agregados en SQL; etiqueta dd/mm, título ISO."""
     hoy = datetime.now(timezone.utc).date()
-    conteo = Counter(d["evento"].creado[:10]
-                     for d in app.eventos_todos(100000))
+    conteo = dict(app.estado.actividad_por_dia(dias))
     salida = []
     for i in range(dias - 1, -1, -1):
         dia = hoy - timedelta(days=i)
@@ -2221,7 +2447,7 @@ def _resumen(app: AplicacionWeb, lang: str, mensaje: str = "",
     t = _TEXTOS[lang]
     kpis = app.kpis()
     encargos = app.estado.listar_encargos()
-    hallazgos = app.hallazgos_todos()
+    hallazgos = app.hallazgos_todos(limite=8)
     eventos = app.eventos_todos(14)
     costo = kpis["costo_por_hallazgo"]
     gasto_pct = (100 * kpis["gasto_usd"] / kpis["tope_usd"]
@@ -2229,12 +2455,12 @@ def _resumen(app: AplicacionWeb, lang: str, mensaje: str = "",
     sev_html = _chips_severidad(kpis["por_severidad"]) or _esc(t["sin_datos"])
     # Series para las sparklines (solo datos reales del estado).
     actividad = _actividad_por_dia(app, 14)
-    por_encargo = []
-    for encargo in encargos:
-        uso = app.estado.uso_llm(encargo.id)
-        n_h = len(app.estado.listar_hallazgos(encargo.id))
-        por_encargo.append((uso["gastado_usd"], n_h))
-    acumulado_h = list(range(1, len(hallazgos) + 1))
+    usos = app.estado.uso_llm_por_encargo()
+    conteos = app.estado.conteos_por_encargo()
+    por_encargo = [
+        (usos.get(e.id, {}).get("gastado_usd", 0.0),
+         conteos.get(e.id, {}).get("hallazgos", 0)) for e in encargos]
+    acumulado_h = list(range(1, kpis["hallazgos_total"] + 1))
     gasto_acum, suma = [], 0.0
     for gasto, _ in por_encargo:
         suma += gasto
@@ -2259,8 +2485,9 @@ def _resumen(app: AplicacionWeb, lang: str, mensaje: str = "",
         for d in hallazgos[:8]) or (
         f'<tr><td class="suave" colspan="4">{_esc(t["sin_hallazgos"])}</td></tr>')
     recientes = []
+    resumenes = {d["id"]: d for d in app.resumenes_encargos()}
     for encargo in encargos[-6:][::-1]:
-        datos = app.resumen_encargo(encargo.id)
+        datos = resumenes[encargo.id]
         total_h = sum(datos["resumen"]["hallazgos"].values())
         recientes.append(
             f'<tr><td><a href="/encargo/{encargo.id}">#{encargo.id} '
@@ -2377,8 +2604,9 @@ def _encargos(app: AplicacionWeb, lang: str, mensaje: str = "",
     consulta = consulta or {}
     tarjetas = []
     filas_datos = []
+    resumenes = {d["id"]: d for d in app.resumenes_encargos()}
     for encargo in app.estado.listar_encargos():
-        datos = app.resumen_encargo(encargo.id)
+        datos = resumenes[encargo.id]
         hallazgos = sum(datos["resumen"]["hallazgos"].values())
         conteo = datos["resumen"]["hallazgos"]
         tope = datos["presupuesto_usd"]
@@ -2426,6 +2654,10 @@ def _encargos(app: AplicacionWeb, lang: str, mensaje: str = "",
         filas_datos, consulta, claves, "nombre")
     filas_datos, pagina, paginas, por_pagina = _paginar(
         filas_datos, consulta)
+    ids_pagina = {d["id"] for d in filas_datos}
+    tarjetas = [tarjeta for tarjeta, encargo in zip(
+        tarjetas, app.estado.listar_encargos())
+        if encargo.id in ids_pagina]
     cab = lambda campo, etiqueta: _enlace_orden(  # noqa: E731
         "/encargos", consulta, campo, etiqueta, orden, direccion, lang)
     filas = [
@@ -2658,23 +2890,32 @@ def _hallazgos(app: AplicacionWeb, lang: str, consulta: dict) -> bytes:
     clase = (consulta.get("clase") or [""])[0]
     encargo_sel = (consulta.get("encargo") or [""])[0]
     q = (consulta.get("q") or [""])[0].strip().lower()
-    todos = app.hallazgos_todos()
-    clases = sorted({d["clase"] for d in todos})
     encargos = app.estado.listar_encargos()
-    filtrados = []
-    for dato in todos:
-        h = dato["hallazgo"]
-        if severidad and h.severidad != severidad:
-            continue
-        if clase and dato["clase"] != clase:
-            continue
-        if encargo_sel and str(dato["encargo_id"]) != encargo_sel:
-            continue
-        if q and q not in " ".join([
-                h.titulo, h.cwe or "", h.host or "", dato["clase"],
-                dato["encargo_nombre"]]).lower():
-            continue
-        filtrados.append(dato)
+    total_todos = app.estado.conteos_hallazgos()["total"]
+    clases = sorted(app.kpis()["por_clase"])
+    orden_pedido = (consulta.get("orden") or ["severidad"])[0]
+    orden_sql = {"severidad": "severidad", "titulo": "titulo",
+                 "encargo": "encargo"}.get(orden_pedido, "severidad")
+    por_pagina = _entero_consulta(consulta, "por_pagina", 25, 5, 200)
+    pagina_pedida = _entero_consulta(consulta, "pagina", 1, 1, 100000)
+    resultado = app.hallazgos_pagina(
+        limite=por_pagina,
+        desplazamiento=(pagina_pedida - 1) * por_pagina,
+        encargo_id=int(encargo_sel) if encargo_sel.isdigit() else None,
+        severidad=severidad or None, texto=q, clase=clase or None,
+        orden=orden_sql)
+    filtrados = resultado["filas"]
+    total_filtrados = resultado["total"]
+    paginas = max(1, math.ceil(total_filtrados / por_pagina))
+    pagina = min(pagina_pedida, paginas)
+    if pagina != pagina_pedida:
+        resultado = app.hallazgos_pagina(
+            limite=por_pagina,
+            desplazamiento=(pagina - 1) * por_pagina,
+            encargo_id=int(encargo_sel) if encargo_sel.isdigit() else None,
+            severidad=severidad or None, texto=q, clase=clase or None,
+            orden=orden_sql)
+        filtrados = resultado["filas"]
     opciones_sev = "".join(
         f'<option value="{s}"{" selected" if s == severidad else ""}>'
         f'{s}</option>' for s in SEVERIDADES)
@@ -2685,8 +2926,7 @@ def _hallazgos(app: AplicacionWeb, lang: str, consulta: dict) -> bytes:
         f'<option value="{e.id}"'
         f'{" selected" if str(e.id) == encargo_sel else ""}>'
         f'#{e.id} {_esc(e.nombre)}</option>' for e in encargos)
-    conteo = Counter(d["hallazgo"].severidad for d in filtrados)
-    total_filtrados = len(filtrados)
+    conteo = resultado["por_severidad"]
     claves = {
         "severidad": lambda d: (
             ORDEN_SEVERIDAD[d["hallazgo"].severidad], d["hallazgo"].id),
@@ -2696,10 +2936,11 @@ def _hallazgos(app: AplicacionWeb, lang: str, consulta: dict) -> bytes:
         "encargo": lambda d: d["encargo_id"],
         "prioridad": lambda d: d["defensa"]["prioridad"]["nivel"],
     }
-    filtrados, orden, direccion = _ordenar(
-        filtrados, consulta, claves, "severidad")
-    filtrados, pagina, paginas, por_pagina = _paginar(
-        filtrados, consulta)
+    orden = orden_pedido if orden_pedido in claves else "severidad"
+    direccion = (consulta.get("direccion") or ["asc"])[0]
+    if direccion == "desc" and orden in ("titulo", "encargo", "clase",
+                                         "cwe", "prioridad"):
+        filtrados = list(reversed(filtrados))
     cab = lambda campo, etiqueta: _enlace_orden(  # noqa: E731
         "/hallazgos", consulta, campo, etiqueta, orden, direccion, lang)
     detalle = "".join(
@@ -2718,7 +2959,7 @@ def _hallazgos(app: AplicacionWeb, lang: str, consulta: dict) -> bytes:
         f'<tr><td class="suave" colspan="6">{_esc(t["sin_hallazgos"])}</td></tr>')
     donut = _grafico_donut(
         [(s, conteo.get(s, 0), _COLORES_SEV[s]) for s in SEVERIDADES],
-        str(len(filtrados)), t["hallazgos"].lower())
+        str(total_filtrados), t["hallazgos"].lower())
     cuerpo = f"""
 <div class="rejilla dos-uno">
 <section class="tarjeta"><h3>{_esc(t['filtrar'])}</h3>
@@ -2734,8 +2975,8 @@ def _hallazgos(app: AplicacionWeb, lang: str, consulta: dict) -> bytes:
 <option value="">{_esc(t['todos'])}</option>{opciones_encargo}</select></div>
 <div style="flex:0"><button type="submit">{_esc(t['filtrar'])}</button></div>
 </div></form>
-<p class="suave"><strong style="color:var(--texto)">{total_filtrados} / {len(todos)}</strong>
-{_esc(t['hallazgos'].lower())} · {_chips_severidad(dict(conteo))}</p></section>
+<p class="suave"><strong style="color:var(--texto)">{total_filtrados} / {total_todos}</strong>
+{_esc(t['hallazgos'].lower())} · {_chips_severidad(conteo)}</p></section>
 <section class="tarjeta"><h3>{_esc(t['por_severidad'])}</h3>{donut}</section>
 </div>
 <section class="tarjeta"><div class="tabla-envoltura"><table>
@@ -4718,13 +4959,17 @@ def _activos(app: AplicacionWeb, lang: str, consulta: dict) -> bytes:
     t = _TEXTOS[lang]
     encargos = app.estado.listar_encargos()
     seleccionado = (consulta.get("encargo") or [""])[0]
+    if not seleccionado and encargos:
+        # W2.1: un solo grafo por vista (el más reciente); antes se
+        # renderizaban los 16 grafos SVG completos (1,7 MiB).
+        seleccionado = str(encargos[-1].id)
     if seleccionado:
         try:
             grafos = [app.grafo_encargo(int(seleccionado))]
         except (ValueError, KeyError):
             grafos = []
     else:
-        grafos = app.grafos()
+        grafos = []
     opciones = "".join(
         f'<option value="{e.id}"'
         f'{" selected" if str(e.id) == seleccionado else ""}>'
@@ -4795,8 +5040,7 @@ def _activos(app: AplicacionWeb, lang: str, consulta: dict) -> bytes:
     cuerpo = f"""
 <section class="tarjeta"><form method="get" action="/activos">
 <div class="fila-form"><div><label>{_esc(t['encargo'])}</label>
-<select name="encargo"><option value="">{_esc(t['todos'])}</option>
-{opciones}</select></div>
+<select name="encargo">{opciones}</select></div>
 <div><label>{_esc(t['buscar_btn'])}</label>
 <input name="q" type="search" value="{_esc((consulta.get('q') or [''])[0])}"></div>
 <div style="flex:0"><button type="submit">{_esc(t['filtrar'])}</button></div>
@@ -4854,8 +5098,8 @@ def _benchmark(app: AplicacionWeb, lang: str) -> bytes:
 <div class="aviso" style="color:var(--suave);background:rgba(59,130,246,.06);border-color:rgba(59,130,246,.2)">ℹ️ {_esc(t['metodologia'])}</div>
 {detalle}
 <div class="rejilla uno-dos">
-<section class="tarjeta"><h3>{_esc(t['historial'])}</h3>{barras_hist}</section>
-<section class="tarjeta"><h3>{_esc(t['historial'])}</h3>
+<section class="tarjeta"><h3>{_esc(t['historial'])} · {_esc(t['indice']) if 'indice' in t else 'Índice'}</h3>{barras_hist}</section>
+<section class="tarjeta"><h3>{_esc(t['historial'])} · {_esc(t['encargos'])}</h3>
 <div class="tabla-envoltura"><table>
 <tr><th>{_esc(t['encargo'])}</th><th>{_esc(t['hallazgos'])}</th>
 <th>Índice</th><th></th><th>{_esc(t['gastado'])}</th></tr>
@@ -4998,15 +5242,16 @@ def _modelos(app: AplicacionWeb, lang: str, mensaje: str = "",
 def _evidencia(app: AplicacionWeb, lang: str) -> bytes:
     t = _TEXTOS[lang]
     eventos = app.eventos_todos(60)
-    denegaciones = sum(
-        1 for d in app.eventos_todos(10000)
-        if d["evento"].tipo == "denegacion")
+    conteos = app.estado.conteos_por_encargo()
+    denegaciones = sum(c.get("denegaciones", 0)
+                       for c in conteos.values())
+    total_eventos = sum(c.get("eventos", 0) for c in conteos.values())
     actividad = _actividad_por_dia(app, 14)
     kpis_html = "".join((
         _kpi(t["registros"], str(app.evidencia()["registros"]), "SHA-256",
              "evidencia", "verde"),
         _kpi(t["denegaciones"], str(denegaciones), "", "hallazgos", "rojo"),
-        _kpi(t["eventos"], str(len(eventos)), "", "rayo", "",
+        _kpi(t["eventos"], str(total_eventos), "", "rayo", "",
              _sparkline([v for _, v in actividad])),
     ))
     cuerpo = f"""
@@ -5025,21 +5270,19 @@ def _evidencia(app: AplicacionWeb, lang: str) -> bytes:
 
 def _wifi(app: AplicacionWeb, lang: str) -> bytes:
     t = _TEXTOS[lang]
-    objetivos = []
-    for encargo in app.estado.listar_encargos():
-        for objetivo in app.estado.listar_objetivos(encargo.id):
-            if objetivo.tipo == "wifi":
-                objetivos.append((encargo, objetivo))
+    objetivos = app.estado.objetivos_wifi()
     filas = "".join(
-        f'<tr><td><a href="/encargo/{e.id}">#{e.id} {_esc(e.nombre)}</a></td>'
-        f'<td><strong>{_esc(o.valor)}</strong></td><td>{_insignia_estado(o.estado)}</td>'
-        f'<td><code>{_esc(json.dumps(o.servicios, ensure_ascii=False))}</code></td></tr>'
-        for e, o in objetivos)
-    hallazgos_wifi = [
-        d for d in app.hallazgos_todos()
-        if d["clase"] == "wifi"
-        or "wifi" in d["hallazgo"].titulo.lower()
-        or "wps" in d["hallazgo"].titulo.lower()]
+        f'<tr><td><a href="/encargo/{o["encargo_id"]}">#{o["encargo_id"]} '
+        f'{_esc(o["encargo_nombre"])}</a></td>'
+        f'<td><strong>{_esc(o["valor"])}</strong></td>'
+        f'<td>{_insignia_estado(o["estado"])}</td>'
+        f'<td><code>{_esc(json.dumps(o["servicios"], ensure_ascii=False))}</code></td></tr>'
+        for o in objetivos)
+    candidatos = app.estado.hallazgos_con_encargo(texto="wifi", limite=100)
+    candidatos += [d for d in app.estado.hallazgos_con_encargo(
+        texto="wps", limite=100)
+        if d["hallazgo"].id not in {x["hallazgo"].id for x in candidatos}]
+    hallazgos_wifi = app._enriquecer(candidatos[:50])
     detalle = "".join(
         _detalle_hallazgo(app, lang, d) for d in hallazgos_wifi) or (
         f'<p class="suave">{_esc(t["sin_hallazgos"])}</p>')
@@ -5066,10 +5309,10 @@ def _wifi(app: AplicacionWeb, lang: str) -> bytes:
 
 def _host(app: AplicacionWeb, lang: str) -> bytes:
     t = _TEXTOS[lang]
-    hallazgos_host = [
-        d for d in app.hallazgos_todos()
-        if d["clase"] == "host"
-        or d["hallazgo"].titulo.lower().startswith("host:")]
+    candidatos = app.estado.hallazgos_con_encargo(texto="host", limite=200)
+    hallazgos_host = [d for d in app._enriquecer(candidatos)
+                      if d["clase"] == "host"
+                      or d["hallazgo"].titulo.lower().startswith("host:")][:50]
     detalle = "".join(
         _detalle_hallazgo(app, lang, d) for d in hallazgos_host) or (
         f'<p class="suave">{_esc(t["sin_hallazgos"])}</p>')
@@ -5159,10 +5402,14 @@ def _detalle(app: AplicacionWeb, lang: str, encargo_id: int,
     encargo = app.estado.obtener_encargo(encargo_id)
     objetivos = app.estado.listar_objetivos(encargo_id)
     tareas = app.estado.listar_tareas(encargo_id)
-    hallazgos = [d for d in app.hallazgos_todos()
-                 if d["encargo_id"] == encargo_id]
-    denegaciones = app.estado.listar_eventos(encargo_id, "denegacion")
-    eventos = app.estado.listar_eventos(encargo_id)[-20:][::-1]
+    pagina_h = app.hallazgos_pagina(limite=50, encargo_id=encargo_id)
+    hallazgos = pagina_h["filas"]
+    total_hallazgos = pagina_h["total"]
+    denegaciones = [d["evento"] for d in app.estado.eventos_recientes(
+        50, encargo_id=encargo_id, tipo="denegacion")]
+    total_denegaciones = datos["resumen"]["denegaciones"]
+    eventos = [d["evento"] for d in app.estado.eventos_recientes(
+        20, encargo_id=encargo_id)]
     corrida = datos["corrida"] or {}
     tope = datos["presupuesto_usd"]
     restante = (None if tope is None
@@ -5203,7 +5450,7 @@ def _detalle(app: AplicacionWeb, lang: str, encargo_id: int,
                f'US${corrida["resumen"]["costo_usd"]:.4f}'
                if corrida.get("resumen") else "")
             + "</p>")
-    trafico = app.trafico_evidencia(encargo_id)
+    trafico = app.trafico_evidencia(encargo_id, limite=50)
     trafico_html = "".join(
         f'<article class="trafico-item"><span class="chip">'
         f'{_esc(item["tipo"])}</span> '
@@ -5217,8 +5464,7 @@ def _detalle(app: AplicacionWeb, lang: str, encargo_id: int,
            f'<code>{_esc(item["hash_evidencia"][:32])}…</code></p>'
            if item["hash_evidencia"] else "")
         + "</article>" for item in trafico)
-    ultimo_evento = max(
-        (e.id for e in app.estado.listar_eventos(encargo_id)), default=0)
+    ultimo_evento = eventos[0].id if eventos else 0
     grafo = app.grafo_encargo(encargo_id)
     grafo_html = f"""
 <section class="tarjeta"><div class="cab"><h3>{_esc(t['grafo'])}</h3>
@@ -5236,7 +5482,7 @@ def _detalle(app: AplicacionWeb, lang: str, encargo_id: int,
     kpis_html = "".join((
         _kpi(t["estado"], _insignia_estado(encargo.estado),
              '⛔ detenido' if encargo.detenido else '', "encargos"),
-        _kpi(t["hallazgos"], str(len(hallazgos)), resumen_sev,
+        _kpi(t["hallazgos"], str(total_hallazgos), resumen_sev,
              "hallazgos", "rojo"),
         _kpi(t["progreso"],
              f"{datos['tareas_completadas']}/{datos['tareas_total']}",
@@ -5254,7 +5500,7 @@ def _detalle(app: AplicacionWeb, lang: str, encargo_id: int,
 <button type="button" role="tab" data-pestana="operacion"
  aria-selected="true">{_esc(t['tab_operacion'])}</button>
 <button type="button" role="tab" data-pestana="hallazgos"
- aria-selected="false">{_esc(t['hallazgos'])} ({len(hallazgos)})</button>
+ aria-selected="false">{_esc(t['hallazgos'])} ({total_hallazgos})</button>
 <button type="button" role="tab" data-pestana="trafico"
  aria-selected="false">{_esc(t['tab_trafico'])}</button>
 <button type="button" role="tab" data-pestana="activos"
@@ -5313,7 +5559,7 @@ def _detalle(app: AplicacionWeb, lang: str, encargo_id: int,
 {tareas_html}</table></div></section>
 </div>
 <section class="tarjeta"><h3>{_esc(t['denegaciones'])}
-({len(denegaciones)})</h3><ul class="feed">{denegaciones_html}</ul></section>
+({total_denegaciones})</h3><ul class="feed">{denegaciones_html}</ul></section>
 <section class="tarjeta"><div class="cab"><h3>{_esc(t['aprobaciones'])}</h3>
 <a href="/aprobaciones?encargo={encargo.id}">{_esc(t['ver_todo'])}</a></div>
 <div class="tabla-envoltura"><table>
@@ -5326,8 +5572,9 @@ def _detalle(app: AplicacionWeb, lang: str, encargo_id: int,
 {_formulario_solicitar_aprobacion(app, lang, encargo.id)}
 </div>
 <div data-panel="hallazgos" role="tabpanel" hidden>
-<section class="tarjeta"><h3>{_esc(t['hallazgos'])} ({len(hallazgos)})</h3>
+<section class="tarjeta"><h3>{_esc(t['hallazgos'])} ({total_hallazgos})</h3>
 {hallazgos_html or f'<p class="suave">{_esc(t["sin_datos"])}</p>'}
+{f'<p><a href="/hallazgos?encargo={encargo_id}">{_esc(t["ver_todo"])} ({total_hallazgos})</a></p>' if total_hallazgos > len(hallazgos) else ''}
 </section></div>
 <div data-panel="trafico" role="tabpanel" hidden>
 <section class="tarjeta"><h3>{_esc(t['tab_trafico'])}</h3>
@@ -5408,7 +5655,13 @@ _JS_FEED = r"""
       })
       .catch(function () { estado(false); });
   }
-  setInterval(consultar, 5000);
+  var visible = true;
+  if (window.IntersectionObserver) {
+    new IntersectionObserver(function (entradas) {
+      visible = entradas[0].isIntersecting;
+    }).observe(lista);
+  }
+  setInterval(function () { if (visible) consultar(); }, 8000);
   document.addEventListener('visibilitychange', consultar);
 })();
 """
@@ -5616,6 +5869,15 @@ class _Manejador(BaseHTTPRequestHandler):
     def _responder(self, codigo: int, cuerpo: bytes,
                    tipo: str = "text/html; charset=utf-8",
                    cabeceras: dict | None = None) -> None:
+        cabeceras = dict(cabeceras or {})
+        if (len(cuerpo) > 1024 and "gzip" in
+                (self.headers.get("Accept-Encoding") or "")
+                and tipo.split(";")[0] in (
+                    "text/html", "application/json", "text/markdown",
+                    "image/svg+xml")):
+            cuerpo = gzip.compress(cuerpo, compresslevel=3)
+            cabeceras["Content-Encoding"] = "gzip"
+            cabeceras["Vary"] = "Accept-Encoding"
         self.send_response(codigo)
         self.send_header("Content-Type", tipo)
         self.send_header("Content-Length", str(len(cuerpo)))
@@ -5629,7 +5891,7 @@ class _Manejador(BaseHTTPRequestHandler):
             "default-src 'self'; style-src 'unsafe-inline'; "
             "script-src 'unsafe-inline'; img-src 'self' data:; "
             "frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
-        for clave, valor in (cabeceras or {}).items():
+        for clave, valor in cabeceras.items():
             self.send_header(clave, valor)
         self.end_headers()
         if self.command != "HEAD":
@@ -5773,8 +6035,7 @@ class _Manejador(BaseHTTPRequestHandler):
                 datos = {
                     "version": __version__,
                     "kpis": self.app.kpis(),
-                    "encargos": [self.app.resumen_encargo(e.id)
-                                 for e in self.app.estado.listar_encargos()],
+                    "encargos": self.app.resumenes_encargos(),
                     "hallazgos": [{
                         "id": d["hallazgo"].id,
                         "encargo_id": d["encargo_id"],
@@ -5783,7 +6044,7 @@ class _Manejador(BaseHTTPRequestHandler):
                         "clase": d["clase"],
                         "cwe": d["hallazgo"].cwe,
                         "prioridad": d["defensa"]["prioridad"]["nivel"],
-                    } for d in self.app.hallazgos_todos()],
+                    } for d in self.app.hallazgos_todos(limite=100)],
                     "benchmark": self.app.benchmark(),
                     "evidencia": self.app.evidencia(),
                     "modelos": self.app.modelos(),
@@ -5811,12 +6072,10 @@ class _Manejador(BaseHTTPRequestHandler):
             elif ruta == "/api/actividad":
                 # Feed en vivo: solo lectura, misma autenticación.
                 desde = int((consulta.get("desde") or ["0"])[0] or 0)
-                eventos = [d for d in self.app.eventos_todos(200)
-                           if d["evento"].id > desde][::-1]
+                eventos = self.app.eventos_desde(None, desde, limite=100)
                 datos = {"eventos": [{
-                    "id": d["evento"].id, "tipo": d["evento"].tipo,
-                    "detalle": d["evento"].detalle,
-                    "creado": d["evento"].creado,
+                    "id": d["id"], "tipo": d["tipo"],
+                    "detalle": d["detalle"], "creado": d["creado"],
                     "encargo_id": d["encargo_id"],
                     "encargo_nombre": d["encargo_nombre"],
                 } for d in eventos]}

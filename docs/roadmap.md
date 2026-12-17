@@ -162,7 +162,7 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
 - 303 pruebas automatizadas en verde. Detalle en
   [`fase-w1-web-tiempo-real.md`](fase-w1-web-tiempo-real.md).
 
-## Fase W2 — Aprobaciones, perfiles y temas ✅ (actual)
+## Fase W2 — Aprobaciones, perfiles y temas ✅
 
 - Sobre `b90cf7e` (Fase W1; cinco grafos, SSE y Ctrl+K intactos).
 - Aprobaciones accionables: bandeja `/aprobaciones` y detalle de encargo,
@@ -176,5 +176,21 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   entorno; nunca persistidas en SQLite/logs/HTML ni mostradas.
 - Cinco temas visuales persistentes, tablas profesionales con
   orden/filtro/paginación e i18n ES/EN por diccionarios con paridad.
-- 312 pruebas automatizadas en verde. Detalle en
+- Detalle en
   [`fase-w2-aprobaciones-perfiles-temas.md`](fase-w2-aprobaciones-perfiles-temas.md).
+
+## Fase W2.1 — Correcciones del panel ✅ (actual)
+
+- Tema estable: solo el botón alterna (el selector `[data-tema]`
+  cazaba `<html>` y cualquier clic alternaba Claro/Oscuro).
+- Lateral fijo pegado a la izquierda, altura completa, sin flotar;
+  cajón móvil sin solape.
+- Donut de Hallazgos con total filtrado, actividad agregada en SQL
+  con escala entera, benchmark sin títulos duplicados, tarjetas y
+  tablas sin textos cortados.
+- Rendimiento: agregados SQL e índices, caché invalidada por huella,
+  defensa perezosa, un solo grafo en Activos, detalle acotado,
+  búsqueda SQL, SSE por cursor, gzip. Resumen 305→11 ms, Activos
+  124→11 ms y 1.690→39 KiB (16/269/1.763/781).
+- 322 pruebas automatizadas en verde. Detalle en
+  `docs/fase-w2-1-correcciones.md`.
