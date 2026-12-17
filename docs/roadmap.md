@@ -118,12 +118,19 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
 - Diagnóstico de sondas en informe y JSON: HTTP, conteos redactados y dónde se corta la cadena. Web SaaS intacta.
 - 257 pruebas automatizadas en verde. Detalle en [`fase-10-2-diagnostico-nosql-ssrf.md`](fase-10-2-diagnostico-nosql-ssrf.md). Corrida 13 medida: índice 83.3, 29 hallazgos, cobertura 83.3 %; faltaban NoSQL y SSRF.
 
-## Fase 10.3 — Cierre real NoSQL/SSRF ✅ (actual)
+## Fase 10.3 — Cierre real NoSQL/SSRF ✅
 
 - Causa corrida 13: en contenedor Juice Shop sanea el id de track-order/reseñas y rellena placeholder `{orderId: id}` (1 y 1); la ruta SSRF lee `imageUrl` como formulario, no JSON (302 sin descargar).
 - NoSQL: operador `$regex` anclado a la reseña propia de laboratorio frente a control escalar; nunca operador sin anclar. Conteo de pedidos reales sin placeholder.
 - SSRF: `imageUrl` por formulario (`--data-urlencode`) validado solo a loopback/objetivo; diagnóstico con `Location` redactado, conteos por sonda y motivo de no disparo. Web SaaS intacta.
-- 267 pruebas automatizadas en verde. Detalle en [`fase-10-3-cierre-real.md`](fase-10-3-cierre-real.md). La cobertura real la dirá la corrida 10.3 contra el 91.2.
+- 267 pruebas automatizadas en verde. Detalle en [`fase-10-3-cierre-real.md`](fase-10-3-cierre-real.md). Corrida 14 medida: índice 83.2, 31 hallazgos, cobertura 83.3 %; faltaban NoSQL y SSRF.
+
+## Fase 10.4 — Cierre de sesión de laboratorio ✅ (actual)
+
+- Causa corrida 14: `imageUrl` urlencoded no llega a la ruta multipart de multer (302 a `/profile` sin descargar), las lecturas repetidas de la imagen guardada se deduplicaban por argv idéntico y la reseña propia se buscaba sin marcador único.
+- SSRF multipart (`curl -F`) validado solo a loopback/objetivo; lecturas con intento distinto; reseña propia por marcador único de corrida, también en JSON truncado, nunca un `_id` ajeno.
+- Reintentos acotados de login/captcha/listado y diagnóstico por paso (registro/login/captcha/whoami/reseña) sin cuerpos ni tokens. Web SaaS intacta.
+- 273 pruebas automatizadas en verde. Detalle en [`fase-10-4-cierre-sesion.md`](fase-10-4-cierre-sesion.md). La cobertura real la dirá la corrida 10.4 contra el 91.2.
 
 ## Futuro documentado (fuera del cierre web/API)
 
