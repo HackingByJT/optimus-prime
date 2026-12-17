@@ -32,7 +32,8 @@ class TestADLab(unittest.TestCase):
         self.assertNotIn("ports:", compose)
         self.assertNotIn("0.0.0.0", compose)
         self.assertIn("mem_limit: 1536m", compose)
-        self.assertIn("/run/secrets/optimus-ldap-password", compose)
+        # AD-Lab.10: secreto de Compose; target = /run/secrets/<target>.
+        self.assertIn("target: optimus-ldap-password", compose)
         self.assertIn("privileged: true", compose)
 
     def test_subnet_contiene_dc_sandbox_y_gateway(self):
@@ -300,7 +301,7 @@ class TestADLab(unittest.TestCase):
             validar_argv(argv)
 
     def test_version_y_readme_w5_ad_lab(self):
-        self.assertEqual(__version__, "0.17.10")
+        self.assertEqual(__version__, "0.17.11")
         self.assertIn("Fase AD-Lab", leer("README.md"))
         self.assertIn("AD-Lab", leer("README.en.md"))
         self.assertIn("ocho", leer("README.md").lower())
@@ -603,3 +604,22 @@ class TestADLab6Diagnostico(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestADLab10SecretoSandbox(unittest.TestCase):
+    def test_secreto_ldap_llega_como_operador_0400(self):
+        compose = leer("lab/ad/docker-compose.ad-lab.yml")
+        # Sin bind mount crudo: el 600 del host dejaba fuera a operador.
+        self.assertNotIn(":/run/secrets/optimus-ldap-password:ro", compose)
+        self.assertNotIn(":/run/secrets/optimus-smb-credentials:ro", compose)
+        for nombre in ("optimus-ldap-password", "optimus-smb-credentials"):
+            self.assertIn(f"source: {nombre}", compose)
+            self.assertIn(f"target: {nombre}", compose)
+            self.assertIn(
+                f"file: ${{OPTIMUS_AD_LAB_DIR:-lab/ad}}/.lab-secrets/{nombre}",
+                compose)
+        self.assertEqual(compose.count('uid: "1000"'), 2)
+        self.assertEqual(compose.count('gid: "1000"'), 2)
+        self.assertEqual(compose.count("mode: 0o400"), 2)
+        # El uid del secreto es el de operador, fijado en la imagen.
+        self.assertIn("useradd --uid 1000", leer("sandbox/Dockerfile.kali"))

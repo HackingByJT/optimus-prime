@@ -36,7 +36,9 @@ COPY sandbox/usuarios.txt /usr/share/optimus/usuarios.txt
 COPY sandbox/claves.txt /usr/share/optimus/claves.txt
 
 # Usuario sin privilegios: el sandbox nunca corre como root.
-RUN useradd --create-home --shell /bin/bash operador \
+# uid/gid fijos: los secretos del laboratorio AD se montan 0400
+# para este usuario (ver lab/ad/docker-compose.ad-lab.yml).
+RUN useradd --uid 1000 --create-home --shell /bin/bash operador \
  && mkdir -p /trabajo \
  && chown operador:operador /trabajo
 

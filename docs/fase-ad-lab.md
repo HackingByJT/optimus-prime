@@ -250,3 +250,19 @@ consistente ni enlazable.
   diagnóstico en el log (`ntacl sysvolcheck` + listado de
   `Policies`), se descarta solo esa GPO de laboratorio incompleta
   (objeto AD y carpeta SYSVOL huérfana de ese GUID) y se recrea.
+
+## AD-Lab.10 — Secreto LDAP legible por el sandbox
+
+Con el DC sano, la semilla completa y la GPO enlazada, la corrida
+fallaba en `ldapsearch`: `/run/secrets/optimus-ldap-password:
+Permission denied`. El secreto se montaba como bind mount tal cual:
+en el host es 600 del usuario que lo generó (root en el VPS) y el
+sandbox corre como `operador`, así que no podía leerlo. El de SMB
+tenía el mismo problema, tapado por el `|| true`.
+
+- Ambos secretos van ahora como secretos de Compose con
+  `uid/gid 1000` y `mode 0o400`: llegan a `/run/secrets/...` como
+  solo lectura de `operador`, sin abrirlos a otros usuarios, sin
+  tocar el 600 del host y sin viajar en argv.
+- `operador` tiene uid fijo 1000 en `sandbox/Dockerfile.kali`, para
+  que el dueño del secreto no dependa del orden de creación.

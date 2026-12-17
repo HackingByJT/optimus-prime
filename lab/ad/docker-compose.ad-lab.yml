@@ -50,9 +50,23 @@ services:
     networks:
       optimus-ad-lab-net:
         ipv4_address: 10.77.10.11
-    volumes:
-      - ${OPTIMUS_AD_LAB_DIR:-lab/ad}/.lab-secrets/optimus-ldap-password:/run/secrets/optimus-ldap-password:ro
-      - ${OPTIMUS_AD_LAB_DIR:-lab/ad}/.lab-secrets/optimus-smb-credentials:/run/secrets/optimus-smb-credentials:ro
+    # AD-Lab.10: secretos de Compose (no bind mounts). El archivo del
+    # host es 600 del usuario que lo generó (root en el VPS) y el
+    # sandbox corre como operador (uid 1000): montado tal cual,
+    # ldapsearch recibía «Permission denied». Con uid/gid/mode el
+    # secreto llega a /run/secrets como 0400 de operador, sin
+    # abrirlo a otros usuarios ni exponerlo en argv.
+    secrets:
+      - source: optimus-ldap-password
+        target: optimus-ldap-password
+        uid: "1000"
+        gid: "1000"
+        mode: 0o400
+      - source: optimus-smb-credentials
+        target: optimus-smb-credentials
+        uid: "1000"
+        gid: "1000"
+        mode: 0o400
 
 networks:
   optimus-ad-lab-net:
@@ -65,6 +79,12 @@ networks:
         # Un /29 terminaría en .7 y Docker rechazaría el DC .10.
         - subnet: 10.77.10.0/28
           gateway: 10.77.10.1
+
+secrets:
+  optimus-ldap-password:
+    file: ${OPTIMUS_AD_LAB_DIR:-lab/ad}/.lab-secrets/optimus-ldap-password
+  optimus-smb-credentials:
+    file: ${OPTIMUS_AD_LAB_DIR:-lab/ad}/.lab-secrets/optimus-smb-credentials
 
 volumes:
   ad-data:

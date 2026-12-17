@@ -426,3 +426,8 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   —requisitos de Python/Docker, clonación, clave API propia, sandbox,
   panel localhost, laboratorio y solución de problemas—, enlazada
   desde el README en español e inglés.
+
+- **AD-Lab.10** ✅: secreto LDAP/SMB del sandbox como secreto de
+  Compose 0400 de `operador` (uid 1000 fijo); antes el bind mount
+  600 de root dejaba a `ldapsearch` con «Permission denied».
+  Versión 0.17.11, 416 pruebas.
