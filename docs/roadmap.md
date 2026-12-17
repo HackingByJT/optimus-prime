@@ -74,7 +74,7 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
 - Estudio aplicado de Decepticon (fork HackingByJT/Decepticon, Apache-2.0): patrones tomados como diseño propio sin copiar código — salida acotada cabeza/cola, parseo JSON defensivo, estado fuera de la memoria del agente, registro serializado con merge por deduplicación, control positivo/negativo por detector y clasificación de errores reintentable/fatal. Detalle y atribución en [`fase-6-2-detectores.md`](fase-6-2-detectores.md).
 - 170 pruebas automatizadas en verde. Corrida medida: índice 67.2 (26 hallazgos, US$0.0375) frente al 91.2 de ARTEX.
 
-## Fase 7 — Interfaz web en localhost ✅ (actual)
+## Fase 7 — Interfaz web en localhost ✅
 
 - Panel web local tipo ARTEX servido solo en 127.0.0.1 (puerto 8790; túnel SSH en el VPS), biblioteca estándar sin dependencias ni recursos externos, diseño oscuro propio responsive y selector básico es/en.
 - Token generado mostrado en consola al arrancar, como ARTEX: sin token solo login; cookie HttpOnly SameSite=Strict, CSRF en formularios, CSP y cabeceras de seguridad.
@@ -82,8 +82,16 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
 - Acciones desde la web: crear encargo pegando o subiendo el contrato (inválido no crea), fijar presupuesto, lanzar corrida simulada o real en hilo, parada global, reanudar y generar/descargar informe. Misma puerta y topes del CLI/MCP; la web no amplía el alcance.
 - 185 pruebas automatizadas en verde. Detalle en [`fase-7-web-localhost.md`](fase-7-web-localhost.md).
 
-## Fase 8 — Grafo, defensa verificable y calidad medible (siguiente)
+## Fase 8 — Cobertura de clases, grafo de activos y paquete de defensa ✅ (actual)
 
-- Grafo de activos, identidades, hallazgos y cadenas de ataque.
-- Por cada hallazgo, regla o comprobación de detección y endurecimiento asociada; ciclo atacar → defender → verificar en el laboratorio propio.
+- Cobertura de las clases sin detectar en la corrida 6.2 (índice 67.2, cobertura 50 %): XSS almacenado de laboratorio con marcador inocuo, NoSQL en búsqueda/API, SSRF diferencial solo a destinos del contrato, open redirect por Location/meta/JS, límite de ritmo con ráfaga acotada al contrato (máx. 5) y evasión X-Forwarded-For, criptografía débil (JWT HS256 de diccionario pequeño propio, sin expiración, MD5 sin salt redactado, TLS) y cabeceras restantes. Sin exfiltración ni DoS.
+- Grafo de activos propio en SQLite sin Neo4j: nodos objetivo/servicio/endpoint/hallazgo/credencial-de-laboratorio (redactada) y aristas expone/sirve/tiene_hallazgo/afectado_por/usa_credencial; sincronización idempotente, CLI `grafo ver/exportar`, vista en la web Fase 7, sección en el informe y grafo en el JSON de la corrida.
+- Paquete de defensa por hallazgo: prioridad de corrección P1–P4 y regla de detección sugerida estilo Sigma/WAF en texto propio, con verificación atacar → defender → verificar en el laboratorio.
+- 202 pruebas automatizadas en verde. Detalle en [`fase-8-cobertura-grafo-defensa.md`](fase-8-cobertura-grafo-defensa.md). La cobertura real de la Fase 8 aún no está medida: lo dirá el benchmark de su corrida contra el 91.2 de ARTEX.
+
+## Futuro documentado (fuera del cierre web/API)
+
+- Móvil (APK/IPA) con emulador/dispositivo y escritorio/AD con especialistas dedicados.
+- Post-explotación, movimiento lateral y C2 solo en laboratorio.
+- Navegador headless para DOM XSS cuando la imagen lo permita sin disparar el VPS.
 - Comparación entre corridas (qué cambió, qué se cerró, qué sigue abierto) sobre el benchmark de la Fase 4.
