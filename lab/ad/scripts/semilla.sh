@@ -1,6 +1,13 @@
 #!/bin/sh
 set -eu
 
+# AD-Lab.8: idempotencia real al reintentar sobre un dominio ya
+# sembrado a medias. Miembro ya presente y equipo ya existente son
+# exito verificado, no error: en el VPS addmembers respondia
+# "Attribute member already exists" y computer create WS01
+# "already exists" era fatal porque la verificacion buscaba "WS01"
+# exacto y computer list devuelve "WS01$".
+#
 # AD-Lab.7: cada paso lleva etiqueta en stderr. En el VPS la semilla
 # abortaba con "Aborted (core dumped)" en los 5 intentos sin decir en
 # que comando. Nunca se usa set -x ni se imprimen claves: las etiquetas
@@ -99,26 +106,59 @@ crear_grupo() {
   fi
 }
 
+# listmembers/computer list pueden devolver el nombre pelado, con $
+# final (WS01$) o como DN (CN=WS01,CN=Computers,...). Se normaliza
+# cada linea antes de comparar, sin distinguir mayusculas.
+nombre_en_lista() {
+  buscado=$1
+  awk -v m="$buscado" '
+    BEGIN { m = tolower(m); sub(/\$$/, "", m) }
+    {
+      linea = $0
+      sub(/\r$/, "", linea)
+      if (linea ~ /^CN=/) { sub(/^CN=/, "", linea); sub(/,.*/, "", linea) }
+      sub(/\$$/, "", linea)
+      if (tolower(linea) == m) encontrado = 1
+    }
+    END { exit !encontrado }'
+}
+
+es_miembro() {
+  samba-tool group listmembers "$1" 2>/dev/null | nombre_en_lista "$2"
+}
+
 anadir_miembro() {
   grupo=$1; miembro=$2
   paso "grupo-miembro $grupo += $miembro"
+  if es_miembro "$grupo" "$miembro"; then
+    paso "grupo-miembro $grupo += $miembro (ya es miembro)"
+    return 0
+  fi
   samba-tool group addmembers "$grupo" "$miembro" >/dev/null || true
-  if ! samba-tool group listmembers "$grupo" 2>/dev/null \
-      | grep -qix "$miembro"; then
+  if ! es_miembro "$grupo" "$miembro"; then
     echo "[semilla] ERROR paso=grupo-miembro objeto=$grupo/$miembro" >&2
     return 1
   fi
 }
 
+existe_equipo() {
+  equipo=$1
+  if ldap_buscar -b "$BASE_DN" "(sAMAccountName=$equipo\$)" dn \
+      2>/dev/null | grep -q '^dn:'; then
+    return 0
+  fi
+  samba-tool computer list 2>/dev/null | nombre_en_lista "$equipo"
+}
+
 crear_equipo() {
   equipo=$1
   paso "equipo-crear $equipo"
-  if samba-tool computer list 2>/dev/null | grep -qix "$equipo"; then
+  if existe_equipo "$equipo"; then
     paso "equipo-crear $equipo (ya existe)"
     return 0
   fi
   samba-tool computer create "$equipo" || true
-  if ! samba-tool computer list 2>/dev/null | grep -qix "$equipo"; then
+  if ! existe_equipo "$equipo"; then
     echo "[semilla] ERROR paso=equipo-crear objeto=$equipo" >&2
     return 1
   fi
@@ -175,43 +215,71 @@ anadir_miembro 'Domain Admins' admin_lab
 crear_equipo WS01
 crear_equipo SRV01
 
+existe_spn() {
+  samba-tool spn list svc_sql 2>/dev/null \
+    | grep -qiF "MSSQLSvc/srv01.$REALM:1433"
+}
+
 paso "spn-add svc_sql"
-samba-tool spn add "MSSQLSvc/srv01.$REALM:1433" svc_sql || true
-if ! samba-tool spn list svc_sql 2>/dev/null \
-    | grep -qi "MSSQLSvc/srv01.$REALM:1433"; then
-  echo "[semilla] ERROR paso=spn-add objeto=svc_sql" >&2
-  exit 1
+if existe_spn; then
+  paso "spn-add svc_sql (ya existe)"
+else
+  samba-tool spn add "MSSQLSvc/srv01.$REALM:1433" svc_sql || true
+  if ! existe_spn; then
+    echo "[semilla] ERROR paso=spn-add objeto=svc_sql" >&2
+    exit 1
+  fi
 fi
 
 # Delegaciones: se ejecutan con etiqueta y se verifica el estado por
 # LDAP (bits de userAccountControl / msDS-AllowedToDelegateTo), en vez
 # de tragar el error con || true sin comprobar nada.
-paso "delegacion-servicio delega_svc"
-samba-tool delegation add-service delega_svc \
-  "MSSQLSvc/srv01.$REALM" || true
-if ! ldap_buscar -s base -b "CN=delega_svc,OU=Laboratorio,$BASE_DN" \
+tiene_delegacion_servicio() {
+  ldap_buscar -s base -b "CN=delega_svc,OU=Laboratorio,$BASE_DN" \
     msDS-AllowedToDelegateTo 2>/dev/null \
-    | grep -qi "MSSQLSvc/srv01.$REALM"; then
-  echo "[semilla] ERROR paso=delegacion-servicio objeto=delega_svc" >&2
-  exit 1
+    | grep -qiF "MSSQLSvc/srv01.$REALM"
+}
+
+# Bit UAC ya activo = delegacion ya aplicada en un intento anterior.
+bit_uac_activo() {
+  usuario=$1; bit=$2
+  uac=$(atributo_entero "CN=$usuario,OU=Laboratorio,$BASE_DN" \
+    userAccountControl)
+  [ -n "$uac" ] && [ $((uac & bit)) -ne 0 ]
+}
+
+paso "delegacion-servicio delega_svc"
+if tiene_delegacion_servicio; then
+  paso "delegacion-servicio delega_svc (ya existe)"
+else
+  samba-tool delegation add-service delega_svc \
+    "MSSQLSvc/srv01.$REALM" || true
+  if ! tiene_delegacion_servicio; then
+    echo "[semilla] ERROR paso=delegacion-servicio objeto=delega_svc" >&2
+    exit 1
+  fi
 fi
 
 paso "delegacion-protocolo delega_svc"
-samba-tool delegation for-any-protocol delega_svc on || true
-uac=$(atributo_entero "CN=delega_svc,OU=Laboratorio,$BASE_DN" \
-  userAccountControl)
-if [ -z "$uac" ] || [ $((uac & 16777216)) -eq 0 ]; then
-  echo "[semilla] ERROR paso=delegacion-protocolo objeto=delega_svc" >&2
-  exit 1
+if bit_uac_activo delega_svc 16777216; then
+  paso "delegacion-protocolo delega_svc (ya activa)"
+else
+  samba-tool delegation for-any-protocol delega_svc on || true
+  if ! bit_uac_activo delega_svc 16777216; then
+    echo "[semilla] ERROR paso=delegacion-protocolo objeto=delega_svc" >&2
+    exit 1
+  fi
 fi
 
 paso "delegacion-total delega_total"
-samba-tool delegation for-any-service delega_total on || true
-uac=$(atributo_entero "CN=delega_total,OU=Laboratorio,$BASE_DN" \
-  userAccountControl)
-if [ -z "$uac" ] || [ $((uac & 524288)) -eq 0 ]; then
-  echo "[semilla] ERROR paso=delegacion-total objeto=delega_total" >&2
-  exit 1
+if bit_uac_activo delega_total 524288; then
+  paso "delegacion-total delega_total (ya activa)"
+else
+  samba-tool delegation for-any-service delega_total on || true
+  if ! bit_uac_activo delega_total 524288; then
+    echo "[semilla] ERROR paso=delegacion-total objeto=delega_total" >&2
+    exit 1
+  fi
 fi
 
 # UAC por LDAP autenticado, NO modificando sam.ldb en directo con
@@ -274,12 +342,26 @@ until samba-tool gpo listall >/dev/null; do
   intento=$((intento + 1)); sleep 3
 done
 
-guid=$(samba-tool gpo listall 2>/dev/null \
-  | awk '/Laboratorio inseguro/{print; exit}' \
-  | sed -n 's/.*\({[0-9A-Fa-f-]*}\).*/\1/p')
+# listall imprime bloques: "GPO : {guid}" y luego
+# "display name : Laboratorio inseguro" en otra linea. Se recuerda
+# el ultimo GUID visto y se devuelve al llegar al nombre buscado;
+# asi una GPO ya creada en un intento anterior se reutiliza en vez
+# de crear otra.
+guid_gpo() {
+  samba-tool gpo listall 2>/dev/null | awk '
+    /\{[0-9A-Fa-f-]+\}/ {
+      guid = $0
+      sub(/.*\{/, "{", guid)
+      sub(/\}.*/, "}", guid)
+    }
+    /Laboratorio inseguro/ { print guid; exit }'
+}
+
+guid=$(guid_gpo)
+if [ -n "$guid" ]; then
+  paso "gpo-crear (ya existe) $guid"
+fi
 if [ -z "$guid" ]; then
-  # listall puede no traer el GUID en la misma linea del nombre; se
-  # crea y se captura el GUID de la salida, con reintentos acotados.
   intento=1
   while [ -z "$guid" ]; do
     paso "gpo-crear intento=$intento"
@@ -294,27 +376,33 @@ if [ -z "$guid" ]; then
       fi
       intento=$((intento + 1)); sleep 3
       # Puede haberse creado pese al error: releer antes de repetir.
-      if samba-tool gpo listall 2>/dev/null \
-          | grep -q 'Laboratorio inseguro'; then
-        salida=$(samba-tool gpo listall 2>/dev/null)
-        guid=$(printf '%s\n' "$salida" \
-          | sed -n 's/.*\({[0-9A-Fa-f-]*}\).*/\1/p' | head -1)
-      fi
+      guid=$(guid_gpo)
     fi
   done
 fi
 
+gpo_enlazada() {
+  samba-tool gpo getlink "OU=Laboratorio,$BASE_DN" 2>/dev/null \
+    | grep -qiF "$guid"
+}
+
 paso "gpo-enlazar $guid"
-intento=1
-until samba-tool gpo setlink "OU=Laboratorio,$BASE_DN" "$guid"; do
-  if [ "$intento" -ge 5 ]; then
-    echo "[semilla] ERROR paso=gpo-enlazar objeto=$guid" >&2
-    exit 1
-  fi
-  intento=$((intento + 1)); sleep 3
-done
-if ! samba-tool gpo getlink "OU=Laboratorio,$BASE_DN" 2>/dev/null \
-    | grep -qi "$guid"; then
+if gpo_enlazada; then
+  paso "gpo-enlazar $guid (ya enlazada)"
+else
+  intento=1
+  until samba-tool gpo setlink "OU=Laboratorio,$BASE_DN" "$guid"; do
+    if gpo_enlazada; then
+      break
+    fi
+    if [ "$intento" -ge 5 ]; then
+      echo "[semilla] ERROR paso=gpo-enlazar objeto=$guid" >&2
+      exit 1
+    fi
+    intento=$((intento + 1)); sleep 3
+  done
+fi
+if ! gpo_enlazada; then
   echo "[semilla] ERROR paso=gpo-verificar-enlace objeto=$guid" >&2
   exit 1
 fi

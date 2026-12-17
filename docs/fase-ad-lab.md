@@ -206,3 +206,27 @@ intentos sin decir en qué comando: varios pasos tragaban stderr con
 - La GPO espera a que SYSVOL responda (`gpo listall`, reintentos
   acotados), crea con reintentos y verifica el enlace con
   `gpo getlink`.
+
+## AD-Lab.8 — semilla idempotente al reintentar
+
+Con el dominio ya sembrado a medias por los intentos anteriores, la
+semilla de AD-Lab.7 avanzó (OU, usuarios y grupos «ya existe») pero
+`group addmembers` respondía `Attribute member already exists` y
+`computer create WS01` fallaba con `already exists` como error fatal
+(`paso=equipo-crear`): la verificación buscaba `WS01` exacto y
+`samba-tool computer list` devuelve `WS01$`.
+
+- Miembro ya presente = éxito verificado: `es_miembro` comprueba
+  `group listmembers` antes de `addmembers`, normalizando cada línea
+  (nombre pelado, `$` final o DN `CN=...`, sin distinguir
+  mayúsculas).
+- Equipo ya existente = éxito verificado: `existe_equipo` busca por
+  LDAP `(sAMAccountName=WS01$)` y por `computer list` normalizado,
+  antes y después de `computer create` (WS01 y SRV01).
+- SPN y delegaciones comprueban el estado antes de crear
+  (`spn list`, `msDS-AllowedToDelegateTo`, bits UAC); si ya están,
+  se anuncian como «ya existe»/«ya activa» y no se repiten.
+- La GPO existente se reutiliza: `guid_gpo` recuerda el último GUID
+  de `gpo listall` y lo devuelve al llegar a «Laboratorio inseguro»
+  (GUID y nombre van en líneas distintas), y el enlace ya hecho se
+  detecta con `gpo getlink` antes de `gpo setlink`.

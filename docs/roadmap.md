@@ -363,7 +363,12 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   probable del "Aborted (core dumped)" en los 5 intentos), GPO con
   espera de SYSVOL, reintentos acotados y enlace verificado, y
   verificación de estado tras cada paso.
-- 404 pruebas automatizadas en verde. Detalle en
+- AD-Lab.8: semilla idempotente al reintentar sobre el dominio ya
+  sembrado a medias: miembro ya presente y equipo ya existente
+  (`WS01$` en `computer list`, búsqueda LDAP por `sAMAccountName`)
+  son éxito verificado, y SPN/delegaciones/GPO comprueban el estado
+  antes de crear (GUID de GPO reutilizado, enlace no repetido).
+- 413 pruebas automatizadas en verde. Detalle en
   [`fase-ad-lab.md`](fase-ad-lab.md).
 
 ## Fase W6 — Diseño S+ del panel ✅

@@ -114,6 +114,45 @@ class TestADLab(unittest.TestCase):
                       "gpo getlink", "ERROR paso="):
             self.assertIn(texto, semilla)
 
+    def test_semilla_idempotente_miembros_y_equipos(self):
+        # Regresión AD-Lab.8: al reintentar sobre el dominio ya
+        # sembrado a medias, addmembers respondía "Attribute member
+        # already exists" y computer create WS01 "already exists"
+        # era fatal (paso=equipo-crear) porque la verificación
+        # buscaba "WS01" exacto y computer list devuelve "WS01$".
+        # Miembro presente y equipo existente = éxito verificado.
+        semilla = leer("lab/ad/scripts/semilla.sh")
+        for texto in ("nombre_en_lista", "es_miembro", "existe_equipo",
+                      "sAMAccountName=", "ya es miembro", "ya existe"):
+            self.assertIn(texto, semilla)
+        # La comprobación va antes del alta, no solo después.
+        self.assertLess(semilla.index('if es_miembro "$grupo"'),
+                        semilla.index("samba-tool group addmembers"))
+        self.assertLess(semilla.index('if existe_equipo "$equipo"'),
+                        semilla.index("samba-tool computer create"))
+        # Ya no se busca el equipo exacto sin normalizar el $ final.
+        self.assertNotIn('grep -qix "$equipo"', semilla)
+        self.assertNotIn('grep -qix "$miembro"', semilla)
+
+    def test_semilla_idempotente_spn_delegaciones_gpo(self):
+        # AD-Lab.8: SPN, delegaciones y GPO también comprueban el
+        # estado antes de crear; la GPO existente se reutiliza por
+        # GUID (listall trae GUID y nombre en líneas distintas) y el
+        # enlace ya hecho no se repite.
+        semilla = leer("lab/ad/scripts/semilla.sh")
+        for texto in ("existe_spn", "tiene_delegacion_servicio",
+                      "bit_uac_activo", "guid_gpo", "gpo_enlazada",
+                      "ya enlazada", "ya activa"):
+            self.assertIn(texto, semilla)
+        self.assertLess(semilla.index("if existe_spn; then"),
+                        semilla.index("samba-tool spn add"))
+        self.assertLess(semilla.index("if tiene_delegacion_servicio; then"),
+                        semilla.index("samba-tool delegation add-service"))
+        self.assertLess(semilla.index("guid=$(guid_gpo)"),
+                        semilla.index("samba-tool gpo create"))
+        self.assertLess(semilla.index("if gpo_enlazada; then"),
+                        semilla.index("samba-tool gpo setlink"))
+
     def test_dockerfile_paquetes_provision_gpo_sysvol(self):
         # Regresión AD-Lab.4: con --no-install-recommends faltaba
         # samba-ad-provision (esquema AD_DS_*.ldf) y el provision del
@@ -233,7 +272,7 @@ class TestADLab(unittest.TestCase):
             validar_argv(argv)
 
     def test_version_y_readme_w5_ad_lab(self):
-        self.assertEqual(__version__, "0.17.6")
+        self.assertEqual(__version__, "0.17.8")
         self.assertIn("Fase AD-Lab", leer("README.md"))
         self.assertIn("AD-Lab", leer("README.en.md"))
         self.assertIn("ocho", leer("README.md").lower())
