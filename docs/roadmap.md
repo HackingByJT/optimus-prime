@@ -278,7 +278,7 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   Detalle y checklist en
   [`fase-s1-estabilidad.md`](fase-s1-estabilidad.md).
 
-## Fase W4 — Empresas y reset seguro ✅ (actual)
+## Fase W4 — Empresas y reset seguro ✅
 
 - Sobre `22fda18` (docs S1). Tabla `empresas` +
   `encargos.empresa_id`; migración automática de encargos existentes
@@ -302,3 +302,23 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   localhost intactos.
 - 359 pruebas automatizadas en verde. Detalle en
   [`fase-w4-empresas-reset.md`](fase-w4-empresas-reset.md).
+
+
+## Fase W4.1 — CSRF de empresas ✅ (actual)
+
+- Causa raíz del 403 al crear empresa: los seis formularios W4
+  (selector, crear, renombrar, archivar, reset y reset global)
+  insertaban `{app.csrf}` —la representación del método— en vez de
+  `{app.csrf()}`. Con cookie de sesión la validación rechazaba el
+  envío; las pruebas anteriores inyectaban el CSRF correcto y no
+  extraían el formulario servido.
+- Auditoría de todos los POST renderizados (empresas, encargos,
+  aprobaciones, modelos y detalle de encargo): cada formulario lleva
+  ahora el valor CSRF válido. Login queda fuera por diseño (es el
+  formulario que crea la sesión).
+- Un CSRF inválido o caducado sigue recibiendo **403** y no muta
+  nada, pero con página amable bilingüe para volver/recargar en vez
+  de texto pelado. Tras reiniciar el panel, cookie/formulario viejos
+  no pasan; al entrar de nuevo el formulario servido funciona.
+- 364 pruebas automatizadas en verde. Detalle en
+  [`fase-w4-1-csrf-empresas.md`](fase-w4-1-csrf-empresas.md).

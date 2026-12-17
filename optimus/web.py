@@ -353,6 +353,10 @@ _TEXTOS = {
         "reset_global_ayuda": "Borra todas las empresas y encargos tras el respaldo verificado y deja Laboratorio vacía. Escribe RESET para confirmar.",
         "confirmacion": "Confirmación", "respaldo_en": "Respaldo en",
         "panel_cero": "Panel en cero para esta empresa.",
+        "csrf_titulo": "La sesión del formulario caducó",
+        "csrf_ayuda": "No se guardó ningún cambio. Esto puede pasar si el panel se reinició mientras tenías la página abierta. Vuelve a la página anterior, recárgala e inténtalo de nuevo.",
+        "csrf_volver": "Volver y recargar",
+        "csrf_inicio": "Ir al resumen",
         "tabla_pagina": "Página", "tabla_de": "de",
         "tabla_anterior": "Anterior", "tabla_siguiente": "Siguiente",
         "tabla_por_pagina": "Por página",
@@ -627,6 +631,10 @@ _TEXTOS = {
         "reset_global_ayuda": "Deletes every company and engagement after the verified backup and leaves an empty Laboratorio. Type RESET to confirm.",
         "confirmacion": "Confirmation", "respaldo_en": "Backup at",
         "panel_cero": "Panel zeroed for this company.",
+        "csrf_titulo": "The form session expired",
+        "csrf_ayuda": "No change was saved. This can happen if the panel restarted while the page was open. Go back, reload the page, and try again.",
+        "csrf_volver": "Go back and reload",
+        "csrf_inicio": "Go to overview",
         "tabla_pagina": "Page", "tabla_de": "of",
         "tabla_anterior": "Previous", "tabla_siguiente": "Next",
         "tabla_por_pagina": "Per page",
@@ -2369,7 +2377,7 @@ def _selector_empresa(app: AplicacionWeb, lang: str) -> str:
         for e in app.estado.listar_empresas(incluir_archivadas=False))
     return f"""<form class="selector-empresa" method="post"
  action="/empresas/activar" title="{_esc(t['cambiar_empresa'])}">
-<input type="hidden" name="csrf" value="{app.csrf}">
+<input type="hidden" name="csrf" value="{app.csrf()}">
 {_icono('empresa')}
 <select name="empresa_id" aria-label="{_esc(t['empresa_activa'])}"
  title="{_esc(t['empresa_activa'])}: {_esc(activa.nombre)}"
@@ -2502,6 +2510,30 @@ def _login(app: AplicacionWeb, lang: str, error: str = "") -> bytes:
  autocomplete="current-password" required autofocus>
 <button type="submit">{_esc(t['entrar'])}</button>
 </form>
+<p class="tenue" style="font-size:.78rem">{_esc(t['advertencia'])}</p>
+</section></div></body></html>"""
+    return documento.encode("utf-8")
+
+
+def _error_csrf(lang: str, volver: str = "/ajustes") -> bytes:
+    """403 amable: el CSRF sigue exigido, pero sin texto pelado."""
+    t = _TEXTOS[lang]
+    documento = f"""<!DOCTYPE html>
+<html lang="{lang}"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<script>{_JS_TEMA_INICIO}</script>
+<title>{_esc(t['csrf_titulo'])} · Optimus Prime</title>
+<link rel="icon" href="/assets/logo.svg">
+<style>{_CSS}</style></head><body>
+<div class="acceso-envoltura"><section class="acceso">
+<img src="/assets/logo.svg" alt="Optimus Prime">
+<h1>OPTIMUS PRIME</h1>
+<h2>{_esc(t['csrf_titulo'])}</h2>
+<div class="error">CSRF</div>
+<p class="suave">{_esc(t['csrf_ayuda'])}</p>
+<p><a class="boton" href="{_esc(volver)}">{_esc(t['csrf_volver'])}</a></p>
+<p><a class="boton secundario" href="/">{_esc(t['csrf_inicio'])}</a></p>
 <p class="tenue" style="font-size:.78rem">{_esc(t['advertencia'])}</p>
 </section></div></body></html>"""
     return documento.encode("utf-8")
@@ -5822,16 +5854,16 @@ def _ajustes(app: AplicacionWeb, lang: str, mensaje: str = "",
 {' <span class="insignia">' + _esc(t['archivada']) + '</span>' if empresa.archivada else ''}
 <br><span class="suave">{n} {_esc(t['encargos'].lower())}</span></td>
 <td><form method="post" action="/empresas/{empresa.id}/renombrar" class="en-linea">
-<input type="hidden" name="csrf" value="{app.csrf}">
+<input type="hidden" name="csrf" value="{app.csrf()}">
 <input name="nombre" value="{_esc(empresa.nombre)}" maxlength="120"
  aria-label="{_esc(t['nombre_empresa'])}">
 <button type="submit" class="secundario">{_esc(t['renombrar'])}</button></form></td>
 <td><form method="post" action="/empresas/{empresa.id}/archivar" class="en-linea">
-<input type="hidden" name="csrf" value="{app.csrf}">
+<input type="hidden" name="csrf" value="{app.csrf()}">
 <input type="hidden" name="archivada" value="{'0' if empresa.archivada else '1'}">
 <button type="submit" class="secundario">{_esc(t['desarchivar'] if empresa.archivada else t['archivar'])}</button></form>
 <form method="post" action="/empresas/{empresa.id}/reset" class="en-linea">
-<input type="hidden" name="csrf" value="{app.csrf}">
+<input type="hidden" name="csrf" value="{app.csrf()}">
 <input name="confirmacion" placeholder="{_esc(empresa.nombre)}"
  aria-label="{_esc(t['confirmacion'])}" autocomplete="off">
 <button type="submit" class="peligro">{_esc(t['reset_empresa'])}</button></form></td></tr>"""
@@ -5844,13 +5876,13 @@ def _ajustes(app: AplicacionWeb, lang: str, mensaje: str = "",
 <tr><th>{_esc(t['empresa'])}</th><th>{_esc(t['renombrar'])}</th>
 <th>{_esc(t['archivar'])} / Reset</th></tr>{filas_empresas}</table></div>
 <form method="post" action="/empresas/crear" class="en-linea">
-<input type="hidden" name="csrf" value="{app.csrf}">
+<input type="hidden" name="csrf" value="{app.csrf()}">
 <label>{_esc(t['nombre_empresa'])}
 <input name="nombre" maxlength="120" required></label>
 <button type="submit">{_esc(t['crear_empresa'])}</button></form>
 <p class="suave">{_esc(t['reset_ayuda'])}</p>
 <form method="post" action="/empresas/reset-global" class="en-linea">
-<input type="hidden" name="csrf" value="{app.csrf}">
+<input type="hidden" name="csrf" value="{app.csrf()}">
 <label>{_esc(t['reset_global_ayuda'])}
 <input name="confirmacion" placeholder="RESET"
  aria-label="{_esc(t['confirmacion'])}" autocomplete="off"></label>
@@ -6658,8 +6690,16 @@ class _Manejador(BaseHTTPRequestHandler):
                             _login(self.app, lang))
             return
         if not self._exigir_csrf(formulario):
-            self._responder(HTTPStatus.FORBIDDEN, b"CSRF",
-                            "text/plain; charset=utf-8")
+            referencia = urlparse(self.headers.get("Referer") or "")
+            volver = referencia.path or "/ajustes"
+            if (not volver.startswith("/") or volver.startswith("//")
+                    or "\\" in volver
+                    or any(ord(c) < 32 for c in volver)):
+                volver = "/ajustes"
+            elif referencia.query:
+                volver = f"{volver}?{referencia.query}"
+            self._responder(HTTPStatus.FORBIDDEN,
+                            _error_csrf(lang, volver))
             return
         self._empresa_desde_cookie()
         try:
