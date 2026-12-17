@@ -578,13 +578,14 @@ def _detectar_http(argv, salida, host, puerto) -> list[dict]:
     # prueba la descarga servidor->loopback (full-read), no un
     # simple «success».
     if ok and "/assets/public/images/uploads/" in ruta_min \
-            and re.search(r"(user-agent\s*:|disallow\s*:)",
+            and re.search(r"(user-agent\s*:|disallow\s*:|"
+                          r'"version"\s*:\s*"\d)',
                           cuerpo, re.IGNORECASE):
         hallazgos.append(_hallazgo(
             "SSRF autenticado: descarga interna guardada como imagen",
             "alta", "CWE-918", "ssrf",
             "Con sesión de laboratorio, /profile/image/url descargó "
-            "el robots.txt del loopback del propio blanco y lo guardó "
+            "contenido interno del loopback del propio blanco (robots.txt o versión de la API) y lo guardó "
             "como imagen pública del usuario: el servidor hace "
             "peticiones a la URL indicada sin validar destino "
             "interno. Solo se pidió el loopback del objetivo, nunca "
@@ -959,15 +960,29 @@ def _detectar_ritmo_lote(resultados: list[dict], host: str,
 
 
 def _conteo_datos(cuerpo: str) -> int | None:
-    """Nº de elementos en ``data`` de una respuesta JSON, o None."""
+    """Nº de elementos en ``data`` de una respuesta JSON, o None.
+
+    Fase 10.1: la salida del ejecutor se trunca a 8 000 caracteres;
+    la inyección track-order devuelve TODOS los pedidos y el JSON
+    truncado no parsea, así que el conteo era None y el diferencial
+    nunca disparaba en la corrida real (índice 83.5 sin NoSQL).
+    Con JSON truncado se cuentan marcadores de elemento presentes
+    (``orderId``/``_id``); basta el diferencial frente al control.
+    """
     try:
         datos = json.loads(cuerpo)
     except (json.JSONDecodeError, TypeError):
-        return None
+        datos = None
     if isinstance(datos, dict) and isinstance(datos.get("data"), list):
         return len(datos["data"])
     if isinstance(datos, list):
         return len(datos)
+    texto = cuerpo or ""
+    if re.search(r'"data"\s*:\s*\[\s*\]', texto):
+        return 0
+    if re.search(r'"data"\s*:\s*\[\s*\{', texto):
+        conteo = len(re.findall(r'"(?:orderId|_id)"\s*:', texto))
+        return max(conteo, 1)
     return None
 
 
@@ -985,6 +1000,7 @@ def _detectar_diferenciales_lote(resultados, host, puerto):
     inyeccion_pedidos = None
     ssrf_robots = None
     ssrf_control = None
+    subidas: list[str] = []
     for resultado in resultados:
         if resultado.get("estado") != "ejecutado":
             continue
@@ -1004,10 +1020,12 @@ def _detectar_diferenciales_lote(resultados, host, puerto):
                 inyeccion_pedidos = conteo
         if ruta.rstrip("/").lower() == "/profile/image/url":
             peticion = _cuerpo_peticion(argv)
-            if "robots.txt" in peticion:
+            if "robots.txt" in peticion or "application-version" in peticion:
                 ssrf_robots = http
             elif "optimus-inexistente" in peticion:
                 ssrf_control = http
+        if "/assets/public/images/uploads/" in ruta.lower():
+            subidas.append(http["cuerpo"])
     if inyeccion_pedidos is not None and control_pedidos is not None \
             and inyeccion_pedidos > control_pedidos \
             and control_pedidos == 0:
@@ -1022,7 +1040,29 @@ def _detectar_diferenciales_lote(resultados, host, puerto):
             f"control inexistente: {control_pedidos} pedidos; "
             f"inyección booleana: {inyeccion_pedidos} pedidos",
             host, puerto))
-    if ssrf_robots is not None and ssrf_control is not None:
+    # Fase 10.1: diferencial de la imagen guardada. El control
+    # inexistente en una SPA devuelve index.html (200, sin error), así
+    # que el diferencial por estado de la Fase 10 no disparó en real.
+    # La prueba robusta: la imagen leída tras el control NO trae el
+    # marcador interno y la leída tras la descarga interna SÍ.
+    _marcador = re.compile(
+        r'(user-agent\s*:|disallow\s*:|"version"\s*:\s*"\d)',
+        re.IGNORECASE)
+    if len(subidas) >= 2 and not _marcador.search(subidas[0]) and \
+            any(_marcador.search(c) for c in subidas[1:]):
+        hallazgos.append(_hallazgo(
+            "SSRF autenticado: diferencial de descarga interna",
+            "alta", "CWE-918", "ssrf",
+            "Con sesión de laboratorio, la imagen guardada tras el "
+            "control inexistente no traía contenido interno y tras "
+            "pedir una URL del loopback del blanco sí: el servidor "
+            "descarga la URL indicada sin validar destino interno. "
+            "Solo loopback del objetivo, nunca terceros ni metadata "
+            "cloud.",
+            "imagen tras control: sin marcador interno; imagen tras "
+            "descarga interna: con marcador interno",
+            host, puerto))
+    elif ssrf_robots is not None and ssrf_control is not None:
         robots_ok = 200 <= ssrf_robots["estado"] < 400
         control_falla = ssrf_control["estado"] >= 400 or bool(
             re.search(r"(error|invalid|failed|not found)",
@@ -1058,8 +1098,14 @@ def detectar_lote(resultados: list[dict], host: str,
             if clave not in vistos:
                 vistos.add(clave)
                 salida.append(hallazgo)
-    for hallazgo in _detectar_diferenciales_lote(
-            resultados, host, puerto) + _detectar_ritmo_lote(
+    diferenciales = _detectar_diferenciales_lote(
+        resultados, host, puerto)
+    if any(h["clase"] == "ssrf" for h in diferenciales):
+        # El diferencial subsume al detector simple de la imagen.
+        salida = [h for h in salida if h["clase"] != "ssrf"]
+        vistos = {(h["titulo"].strip().lower(), host, puerto)
+                  for h in salida}
+    for hallazgo in diferenciales + _detectar_ritmo_lote(
             resultados, host, puerto):
         clave = (hallazgo["titulo"].strip().lower(), host, puerto)
         if clave not in vistos:

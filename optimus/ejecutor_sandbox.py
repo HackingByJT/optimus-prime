@@ -58,6 +58,10 @@ SCRIPTS_NMAP_PERMITIDOS = frozenset({
     "banner", "http-title", "http-headers", "http-methods",
     "http-robots.txt", "http-security-headers", "ssl-cert",
     "http-server-header",
+    # Fase 10.1 host autorizado: descubrimiento seguro, sin vuln/
+    # exploit/brute ni --script-args.
+    "smb-protocols", "smb-security-mode", "ssh-hostkey",
+    "ssh-auth-methods", "rdp-enum-encryption",
 })
 # Wordlists permitidas para gobuster: la pequeña propia y la de dirb.
 WORDLISTS_PERMITIDAS = frozenset({

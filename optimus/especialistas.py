@@ -519,6 +519,7 @@ class Inyeccion(EspecialistaOWASP):
                   "optimus-inexistente-7f3a"),
             _curl(f"{base}/rest/track-order/"
                   "%27%20%7C%7C%20true%20%7C%7C%20%27"),
+            _curl(f"{base}/rest/track-order/%27%7C%7Ctrue%7C%7C%27"),
         ]
 
 

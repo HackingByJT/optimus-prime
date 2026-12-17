@@ -32,6 +32,9 @@ def _clase(titulo: str, cwe: str | None) -> str:
         ("cors", ("cors",)),
         ("wifi", ("wifi", "wps", "wep", "wpa", "ap gemelo", "rogue",
                   "ssid")),
+        ("host", ("host:", "smbv1", "firma smb", "firewall",
+                  "disco sin cifrar", "antivirus", "parches",
+                  "administración expuesto", "administracion expuesto")),
         ("exposicion", ("exposición", "exposicion", "ftp", "sensible",
                         "métricas", "metricas", "graphql",
                         "introspección", "introspeccion")),
@@ -321,6 +324,29 @@ def forma_de_ataque(hallazgo: dict) -> dict:
                 "RS256/ES256 o HS256 con secreto largo aleatorio "
                 "fuera del código; Argon2id/bcrypt con salt para "
                 "contraseñas; TLS 1.2+ con cifrados modernos.",
+            ],
+        },
+        "host": {
+            "pasos": [
+                "Inventariar la máquina del contrato con nmap -sV y "
+                "scripts seguros (smb-protocols, ssh-hostkey, "
+                "rdp-enum-encryption), sin credenciales ajenas.",
+                "Confirmar servicio/versión expuesta y contrastar con "
+                "el agente local de solo lectura si es máquina propia.",
+                "La explotación solo si el contrato la permite, por "
+                "la lista blanca del sandbox; sin movimiento lateral "
+                "no contratado.",
+            ],
+            "comando": f"nmap -sV -Pn -n --script banner,smb-protocols,"
+                       f"smb-security-mode,ssh-hostkey {host}",
+            "confirmacion": "El servicio/versión o la configuración "
+                            "débil aparece en el inventario o en el "
+                            "JSON del agente local.",
+            "correccion": [
+                "Parchear, desactivar protocolos obsoletos (SMBv1, "
+                "Telnet/FTP en claro) y exigir firma SMB.",
+                "Administración solo tras VPN/firewall con MFA; "
+                "firewall activo, disco cifrado y antivirus al día.",
             ],
         },
         "generico": {

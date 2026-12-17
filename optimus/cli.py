@@ -27,6 +27,7 @@ from .orquestador import Orquestador
 from .plantillas import listar_plantillas
 from .web import PUERTO_DEFECTO, servir_web
 from .wifi import EspecialistaWiFi
+from .host import analizar_nmap, importar_agente, recolectar_local
 
 
 def _language_from_argv(argv: list[str]) -> str | None:
@@ -501,6 +502,53 @@ def _cmd_wifi_analizar(args: argparse.Namespace) -> int:
     return 0
 
 
+def _imprimir_host(args, resultado) -> int:
+    print(t(args.lang, "host_summary", host=resultado["host"],
+            servicios=len(resultado["servicios"]),
+            hallazgos=len(resultado["hallazgos"])))
+    for hallazgo in resultado["hallazgos"]:
+        print(t(args.lang, "wifi_finding_line",
+                severidad=hallazgo["severidad"],
+                titulo=hallazgo["titulo"],
+                evidencia=hallazgo["evidencia"]))
+    return 0
+
+
+def _cmd_host_analizar(args: argparse.Namespace) -> int:
+    try:
+        texto = Path(args.archivo).read_text(
+            encoding="utf-8", errors="replace")
+    except FileNotFoundError:
+        print(t(args.lang, "file_not_found", archivo=args.archivo),
+              file=sys.stderr)
+        return 2
+    return _imprimir_host(args, analizar_nmap(texto, args.objetivo))
+
+
+def _cmd_host_importar(args: argparse.Namespace) -> int:
+    try:
+        datos = json.loads(Path(args.archivo).read_text(
+            encoding="utf-8"))
+        resultado = importar_agente(datos)
+    except FileNotFoundError:
+        print(t(args.lang, "file_not_found", archivo=args.archivo),
+              file=sys.stderr)
+        return 2
+    except (json.JSONDecodeError, ValueError) as exc:
+        print(t(args.lang, "host_error", error=exc), file=sys.stderr)
+        return 1
+    return _imprimir_host(args, resultado)
+
+
+def _cmd_host_agente(args: argparse.Namespace) -> int:
+    datos = recolectar_local()
+    Path(args.salida).write_text(
+        json.dumps(datos, ensure_ascii=False, indent=2),
+        encoding="utf-8")
+    print(t(args.lang, "host_written", ruta=args.salida))
+    return _imprimir_host(args, importar_agente(datos))
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     lang = resolve_language(_language_from_argv(argv))
@@ -819,6 +867,32 @@ def main(argv: list[str] | None = None) -> int:
                                  help=t(lang, "wifi_ssid_help"))
     p_wifi_analizar.add_argument("--bssid", help=t(lang, "wifi_bssid_help"))
     p_wifi_analizar.set_defaults(func=_cmd_wifi_analizar)
+
+    p_host = sub.add_parser(
+        "host", parents=[language_parent], help=t(lang, "host_help"))
+    sub_host = p_host.add_subparsers(dest="subcomando", required=True)
+    p_host_analizar = sub_host.add_parser(
+        "analizar", aliases=["analyze"], parents=[language_parent],
+        help=t(lang, "host_analyze_help"))
+    p_host_analizar.add_argument("archivo",
+                                 help=t(lang, "host_file_help"))
+    p_host_analizar.add_argument("--objetivo", "--target",
+                                 dest="objetivo", required=True,
+                                 help=t(lang, "host_target_help"))
+    p_host_analizar.set_defaults(func=_cmd_host_analizar)
+    p_host_importar = sub_host.add_parser(
+        "importar", aliases=["import"], parents=[language_parent],
+        help=t(lang, "host_import_help"))
+    p_host_importar.add_argument("archivo",
+                                 help=t(lang, "host_file_help"))
+    p_host_importar.set_defaults(func=_cmd_host_importar)
+    p_host_agente = sub_host.add_parser(
+        "agente-local", aliases=["local-agent"],
+        parents=[language_parent], help=t(lang, "host_agent_help"))
+    p_host_agente.add_argument(
+        "--salida", "--output", dest="salida",
+        default="optimus-host.json", help=t(lang, "host_output_help"))
+    p_host_agente.set_defaults(func=_cmd_host_agente)
 
     args = parser.parse_args(argv)
     # --lang may appear before or after the subcommand; environment and the
