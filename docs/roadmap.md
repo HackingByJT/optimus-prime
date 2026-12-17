@@ -152,7 +152,7 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
 - Navegador headless para DOM XSS cuando la imagen lo permita sin disparar el VPS.
 - Comparación entre corridas (qué cambió, qué se cerró, qué sigue abierto) sobre el benchmark de la Fase 4.
 
-## Fase W1 — Web en tiempo real ✅ (actual)
+## Fase W1 — Web en tiempo real ✅
 
 - Sobre `aee9b5b` (cinco diseños animados del grafo de Claude Code, intactos).
 - SSE `/api/eventos` con cursor `Last-Event-ID`, heartbeat y reconexión;
@@ -161,3 +161,20 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   esqueletos; tráfico/evidencia enlazado a hallazgos con secretos redactados.
 - 303 pruebas automatizadas en verde. Detalle en
   [`fase-w1-web-tiempo-real.md`](fase-w1-web-tiempo-real.md).
+
+## Fase W2 — Aprobaciones, perfiles y temas ✅ (actual)
+
+- Sobre `b90cf7e` (Fase W1; cinco grafos, SSE y Ctrl+K intactos).
+- Aprobaciones accionables: bandeja `/aprobaciones` y detalle de encargo,
+  aprobar/denegar solo acciones dentro del contrato, expiración, un solo
+  uso al consumir, auditoría en eventos/evidencia SHA-256 y puerta
+  revalidada al solicitar, resolver y consumir. Lo prohibido o fuera de
+  alcance nace denegado.
+- Perfiles LLM administrables: eco/pro/local editables y personalizado
+  OpenAI-compatible (modelo, URL base, precios, cadena de respaldo,
+  probar conexión). Claves solo en memoria del proceso o variable de
+  entorno; nunca persistidas en SQLite/logs/HTML ni mostradas.
+- Cinco temas visuales persistentes, tablas profesionales con
+  orden/filtro/paginación e i18n ES/EN por diccionarios con paridad.
+- 312 pruebas automatizadas en verde. Detalle en
+  [`fase-w2-aprobaciones-perfiles-temas.md`](fase-w2-aprobaciones-perfiles-temas.md).

@@ -20,6 +20,8 @@ from pathlib import Path
 ESTADOS_ENCARGO = ("creado", "en_curso", "detenido", "completado")
 ESTADOS_TAREA = ("pendiente", "en_curso", "completada", "denegada", "fallida")
 ESTADOS_HALLAZGO = ("abierto", "confirmado", "descartado", "corregido")
+ESTADOS_APROBACION = ("pendiente", "aprobada", "denegada", "expirada",
+                      "consumida")
 SEVERIDADES = ("critica", "alta", "media", "baja", "informativa")
 # Orden de severidad para ordenar informes: menor número, más grave.
 ORDEN_SEVERIDAD = {nombre: i for i, nombre in enumerate(SEVERIDADES)}
@@ -93,6 +95,19 @@ CREATE TABLE IF NOT EXISTS eventos (
     datos_json TEXT NOT NULL DEFAULT '{}',
     hash_evidencia TEXT,
     creado TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS aprobaciones (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    encargo_id INTEGER NOT NULL REFERENCES encargos(id),
+    host TEXT NOT NULL,
+    accion TEXT NOT NULL,
+    puerto INTEGER,
+    descripcion TEXT NOT NULL DEFAULT '',
+    estado TEXT NOT NULL DEFAULT 'pendiente',
+    motivo TEXT NOT NULL DEFAULT '',
+    creado TEXT NOT NULL,
+    expira TEXT NOT NULL,
+    resuelto TEXT
 );
 CREATE TABLE IF NOT EXISTS grafo_nodos (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -172,6 +187,27 @@ class Hallazgo:
     evidencia: str
     estado: str
     creado: str
+
+
+@dataclass
+class Aprobacion:
+    """Acción dentro del contrato que espera decisión del operador (W2).
+
+    Aprobar nunca amplía el alcance: la puerta se revalida al solicitar,
+    al resolver y al consumir. Una aprobación es de un solo uso y expira.
+    """
+
+    id: int
+    encargo_id: int
+    host: str
+    accion: str
+    puerto: int | None
+    descripcion: str
+    estado: str
+    motivo: str
+    creado: str
+    expira: str
+    resuelto: str | None
 
 
 @dataclass
@@ -480,6 +516,74 @@ class Estado:
             evidencia=fila["evidencia"], estado=fila["estado"],
             creado=fila["creado"],
         )
+
+    # -- aprobaciones del operador (Fase W2) ------------------------------
+
+    def crear_aprobacion(self, encargo_id: int, host: str, accion: str,
+                         puerto: int | None, descripcion: str,
+                         expira: str, estado: str = "pendiente",
+                         motivo: str = "") -> Aprobacion:
+        if estado not in ESTADOS_APROBACION:
+            raise ValueError(f"estado de aprobación no válido: {estado}")
+        self.obtener_encargo(encargo_id)
+        ahora = _ahora()
+        cur = self._db.execute(
+            "INSERT INTO aprobaciones (encargo_id, host, accion, puerto,"
+            " descripcion, estado, motivo, creado, expira, resuelto)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (encargo_id, host, accion, puerto, descripcion, estado,
+             motivo, ahora, expira,
+             ahora if estado != "pendiente" else None))
+        self._db.commit()
+        return self.obtener_aprobacion(cur.lastrowid)
+
+    def obtener_aprobacion(self, aprobacion_id: int) -> Aprobacion:
+        fila = self._db.execute(
+            "SELECT * FROM aprobaciones WHERE id = ?",
+            (aprobacion_id,)).fetchone()
+        if fila is None:
+            raise KeyError(f"aprobación no existe: {aprobacion_id}")
+        return self._aprobacion(fila)
+
+    def listar_aprobaciones(
+            self, encargo_id: int | None = None,
+            estado: str | None = None) -> list[Aprobacion]:
+        consulta = "SELECT * FROM aprobaciones"
+        condiciones, valores = [], []
+        if encargo_id is not None:
+            condiciones.append("encargo_id = ?")
+            valores.append(encargo_id)
+        if estado is not None:
+            condiciones.append("estado = ?")
+            valores.append(estado)
+        if condiciones:
+            consulta += " WHERE " + " AND ".join(condiciones)
+        consulta += " ORDER BY id DESC"
+        filas = self._db.execute(consulta, valores).fetchall()
+        return [self._aprobacion(f) for f in filas]
+
+    def actualizar_aprobacion(self, aprobacion_id: int, *,
+                              estado: str,
+                              motivo: str = "") -> Aprobacion:
+        if estado not in ESTADOS_APROBACION:
+            raise ValueError(f"estado de aprobación no válido: {estado}")
+        self.obtener_aprobacion(aprobacion_id)
+        self._db.execute(
+            "UPDATE aprobaciones SET estado = ?, motivo = ?,"
+            " resuelto = ? WHERE id = ?",
+            (estado, motivo, _ahora(), aprobacion_id))
+        self._db.commit()
+        return self.obtener_aprobacion(aprobacion_id)
+
+    @staticmethod
+    def _aprobacion(fila: sqlite3.Row) -> Aprobacion:
+        return Aprobacion(
+            id=fila["id"], encargo_id=fila["encargo_id"],
+            host=fila["host"], accion=fila["accion"],
+            puerto=fila["puerto"], descripcion=fila["descripcion"],
+            estado=fila["estado"], motivo=fila["motivo"],
+            creado=fila["creado"], expira=fila["expira"],
+            resuelto=fila["resuelto"])
 
     # -- eventos ----------------------------------------------------------
 

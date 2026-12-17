@@ -22,7 +22,6 @@ import html
 import itertools
 import json
 import math
-import os
 import re
 import secrets
 import threading
@@ -34,7 +33,7 @@ from http import HTTPStatus
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, urlencode, urlparse
 
 from . import __version__
 from .ataque import forma_de_ataque
@@ -49,7 +48,7 @@ from .especialistas import Reporte
 from .estado import ORDEN_SEVERIDAD, SEVERIDADES, Estado
 from .evidencia import verificar as verificar_evidencia
 from .grafo import sincronizar_grafo
-from .modelos import PERFILES
+from .modelos import ErrorModelo, PerfilModelo
 from .orquestador import Orquestador
 
 HOST_DEFECTO = "127.0.0.1"
@@ -271,6 +270,41 @@ _TEXTOS = {
         "hash_evidencia": "Hash de evidencia", "ver_hallazgo": "Ver hallazgo",
         "sin_trafico": "Sin tráfico ni evidencia registrados todavía.",
         "conexion_vivo": "Conectado en vivo", "conexion_pausa": "Reconectando…",
+        "aprobaciones": "Aprobaciones",
+        "aprobaciones_ayuda": "Acciones dentro del contrato que esperan tu decisión. Aprobar nunca amplía el alcance: la puerta se revalida al solicitar, al resolver y al consumir, y cada aprobación es de un solo uso y expira.",
+        "pendiente": "pendiente", "aprobada": "aprobada",
+        "denegada": "denegada", "expirada": "expirada",
+        "consumida": "consumida", "aprobar": "Aprobar",
+        "denegar": "Denegar", "solicitar_aprobacion": "Solicitar aprobación",
+        "accion": "Acción", "descripcion": "Descripción",
+        "expira": "Expira", "motivo": "Motivo",
+        "sin_aprobaciones": "Sin aprobaciones registradas.",
+        "ttl_minutos": "Vigencia (minutos)",
+        "perfiles_llm": "Perfiles LLM administrables",
+        "perfil_ayuda": "Edita eco/pro/local o crea un perfil personalizado OpenAI-compatible. La clave se guarda solo en memoria del proceso (se pierde al reiniciar) o viene de su variable de entorno: nunca se persiste ni se muestra.",
+        "nivel": "Nivel", "modelo": "Modelo", "url_base": "URL base",
+        "precio_entrada": "Precio entrada USD/M",
+        "precio_cache": "Precio caché USD/M",
+        "precio_salida": "Precio salida USD/M",
+        "variable_clave": "Variable de entorno de la clave",
+        "clave_memoria": "Clave (solo memoria, opcional)",
+        "requiere_clave": "Requiere clave",
+        "guardar_perfil": "Guardar perfil",
+        "cadena_respaldo": "Cadena de respaldo",
+        "cadena_ayuda": "Niveles separados por coma, en orden: si el nivel falla, se prueba el siguiente. Vacío = sin respaldo.",
+        "guardar_cadena": "Guardar cadena",
+        "probar_conexion": "Probar conexión",
+        "resultado_prueba": "Resultado de la prueba",
+        "temas": "Temas visuales",
+        "tema_ayuda": "El tema elegido se guarda en este navegador y se aplica en todo el panel, incluido el grafo.",
+        "tema_claro": "Claro", "tema_oscuro": "Oscuro",
+        "tema_medianoche": "Medianoche", "tema_esmeralda": "Esmeralda",
+        "tema_contraste": "Contraste alto",
+        "tabla_pagina": "Página", "tabla_de": "de",
+        "tabla_anterior": "Anterior", "tabla_siguiente": "Siguiente",
+        "tabla_por_pagina": "Por página",
+        "tabla_resultados": "resultados",
+        "ordenar_por": "Ordenar por",
     },
     "en": {
         "titulo": "Optimus Prime — local panel",
@@ -468,6 +502,41 @@ _TEXTOS = {
         "hash_evidencia": "Evidence hash", "ver_hallazgo": "View finding",
         "sin_trafico": "No traffic or evidence recorded yet.",
         "conexion_vivo": "Live connected", "conexion_pausa": "Reconnecting…",
+        "aprobaciones": "Approvals",
+        "aprobaciones_ayuda": "In-contract actions waiting for your decision. Approving never widens scope: the gate is revalidated when requesting, resolving and consuming, and each approval is single-use and expires.",
+        "pendiente": "pending", "aprobada": "approved",
+        "denegada": "denied", "expirada": "expired",
+        "consumida": "consumed", "aprobar": "Approve",
+        "denegar": "Deny", "solicitar_aprobacion": "Request approval",
+        "accion": "Action", "descripcion": "Description",
+        "expira": "Expires", "motivo": "Reason",
+        "sin_aprobaciones": "No approvals recorded.",
+        "ttl_minutos": "Validity (minutes)",
+        "perfiles_llm": "Manageable LLM profiles",
+        "perfil_ayuda": "Edit eco/pro/local or create a custom OpenAI-compatible profile. The key is kept only in process memory (lost on restart) or comes from its environment variable: never persisted, never shown.",
+        "nivel": "Tier", "modelo": "Model", "url_base": "Base URL",
+        "precio_entrada": "Input price USD/M",
+        "precio_cache": "Cache price USD/M",
+        "precio_salida": "Output price USD/M",
+        "variable_clave": "Key environment variable",
+        "clave_memoria": "Key (memory only, optional)",
+        "requiere_clave": "Requires key",
+        "guardar_perfil": "Save profile",
+        "cadena_respaldo": "Fallback chain",
+        "cadena_ayuda": "Comma-separated tiers, in order: if the tier fails, the next one is tried. Empty = no fallback.",
+        "guardar_cadena": "Save chain",
+        "probar_conexion": "Test connection",
+        "resultado_prueba": "Test result",
+        "temas": "Visual themes",
+        "tema_ayuda": "The chosen theme is stored in this browser and applies across the whole panel, graph included.",
+        "tema_claro": "Light", "tema_oscuro": "Dark",
+        "tema_medianoche": "Midnight", "tema_esmeralda": "Emerald",
+        "tema_contraste": "High contrast",
+        "tabla_pagina": "Page", "tabla_de": "of",
+        "tabla_anterior": "Previous", "tabla_siguiente": "Next",
+        "tabla_por_pagina": "Per page",
+        "tabla_resultados": "results",
+        "ordenar_por": "Sort by",
     },
 }
 
@@ -476,6 +545,7 @@ _ICONOS = {
     "resumen": '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
     "encargos": '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/>',
     "hallazgos": '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+    "aprobaciones": '<path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/>',
     "activos": '<circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M10.9 7.2 6.2 15.8M13.1 7.2l4.7 8.6M7.5 18h9"/>',
     "benchmark": '<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-7"/>',
     "modelos": '<rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
@@ -505,6 +575,7 @@ _ICONOS = {
 
 _NAV_SECCIONES = (
     ("seccion_operacion", (("/", "resumen"), ("/encargos", "encargos"),
+                           ("/aprobaciones", "aprobaciones"),
                            ("/hallazgos", "hallazgos"),
                            ("/activos", "activos"))),
     ("seccion_analisis", (("/benchmark", "benchmark"),
@@ -953,24 +1024,84 @@ main{padding:1rem 1rem 2rem}.rejilla.ancha{grid-template-columns:1fr}}
 @keyframes esqueleto{to{background-position:-200% 0}}
 kbd{font-family:var(--mono);font-size:.72rem;border:1px solid var(--borde3);border-bottom-width:2px;border-radius:5px;padding:.05rem .35rem;color:var(--suave)}
 .trafico-item{border-top:1px solid var(--borde);padding:.7rem 0}.trafico-item pre{white-space:pre-wrap;word-break:break-word}
+/* ---- Fase W2: temas, tablas profesionales, aprobaciones, perfiles ---- */
+html[data-tema="medianoche"]{--fondo:#070b1a;--lienzo:#070b1a;--panel:#0d1430;--panel2:#131c42;--panel3:#1b2760;
+--lateral:#0a1028;--borde:rgba(147,197,253,.16);--borde2:rgba(147,197,253,.22);--borde3:rgba(147,197,253,.38);
+--texto:#eef2ff;--suave:#a5b4fc;--tenue:#818cf8;--primario:#6366f1;--primario-texto:#ffffff;--anillo:#818cf8;
+--azul:#60a5fa;--azul2:#93c5fd;--verde:#34d399;--verde2:#6ee7b7;--cian:#22d3ee;--violeta:#a78bfa;
+--cristal:rgba(7,11,26,.85);--grafo-fondo:#0a1028;--grafo-punto:rgba(165,180,252,.16);color-scheme:dark}
+html[data-tema="esmeralda"]{--fondo:#06120d;--lienzo:#06120d;--panel:#0b1f16;--panel2:#10291d;--panel3:#173828;
+--lateral:#081a12;--borde:rgba(110,231,183,.15);--borde2:rgba(110,231,183,.22);--borde3:rgba(110,231,183,.38);
+--texto:#ecfdf5;--suave:#6ee7b7;--tenue:#34d399;--primario:#059669;--primario-texto:#ffffff;--anillo:#34d399;
+--azul:#38bdf8;--azul2:#7dd3fc;--verde:#10b981;--verde2:#34d399;--cian:#2dd4bf;--violeta:#c4b5fd;
+--cristal:rgba(6,18,13,.85);--grafo-fondo:#081a12;--grafo-punto:rgba(110,231,183,.15);color-scheme:dark}
+html[data-tema="contraste"]{--fondo:#000000;--lienzo:#000000;--panel:#0a0a0a;--panel2:#161616;--panel3:#262626;
+--lateral:#000000;--borde:#f5f5f5;--borde2:#f5f5f5;--borde3:#ffffff;
+--texto:#ffffff;--suave:#e5e5e5;--tenue:#d4d4d4;--primario:#ffff00;--primario-texto:#000000;--anillo:#ffff00;
+--azul:#66ccff;--azul2:#99ddff;--verde:#00ff88;--verde2:#66ffaa;--cian:#00ffff;--violeta:#ff99ff;
+--rojo:#ff5555;--ambar:#ffcc00;--critica:#ff5555;--alta:#ff9933;--media:#ffff00;--baja:#66ccff;--informativa:#ffffff;
+--cristal:rgba(0,0,0,.92);--grafo-fondo:#000000;--grafo-punto:rgba(255,255,255,.35);color-scheme:dark}
+.selector-tema{display:flex;gap:.4rem;flex-wrap:wrap;align-items:center}
+.selector-tema select{width:auto}
+.temas-rejilla{display:flex;gap:.6rem;flex-wrap:wrap}
+.tema-opcion{display:flex;flex-direction:column;gap:.35rem;align-items:flex-start;padding:.6rem .8rem;border:1px solid var(--borde);border-radius:10px;background:var(--panel);color:var(--texto);cursor:pointer;font:inherit}
+.tema-opcion[aria-pressed="true"]{border-color:var(--azul);box-shadow:0 0 0 2px color-mix(in srgb,var(--azul) 35%,transparent)}
+.tema-muestra{display:flex;gap:3px}.tema-muestra i{width:18px;height:18px;border-radius:5px;border:1px solid var(--borde3);display:block}
+th a.orden{color:inherit;text-decoration:none;white-space:nowrap}
+th a.orden:hover{text-decoration:underline}
+.paginacion{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-top:.7rem;color:var(--suave)}
+.paginacion .boton{padding:.3rem .7rem}
+.aprobacion-pendiente{border-left:4px solid var(--ambar)}
+.acciones-aprobacion{display:flex;gap:.5rem;flex-wrap:wrap}
+.acciones-aprobacion form{margin:0}
+.perfil-form .fila-form{align-items:end}
 """
 
 
 
-# Tema claro/oscuro y barra lateral contraída, guardados en localStorage.
+# Temas visuales (W2) y barra lateral contraída, en localStorage.
+# El tema se aplica antes de pintar para que no parpadee; los temas
+# oscuros conservan la clase .oscuro que ya usa el diseño SaaS.
+_TEMAS = ("claro", "oscuro", "medianoche", "esmeralda", "contraste")
+_TEMAS_OSCUROS = ("oscuro", "medianoche", "esmeralda", "contraste")
 _JS_TEMA_INICIO = (
     "(function(){try{var d=document.documentElement;"
-    "if(localStorage.getItem('op-tema')==='oscuro')d.classList.add('oscuro');"
+    "var t=localStorage.getItem('op-tema')||'claro';"
+    "if(['claro','oscuro','medianoche','esmeralda','contraste']"
+    ".indexOf(t)<0)t='claro';"
+    "d.dataset.tema=t;"
+    "if(t!=='claro')d.classList.add('oscuro');"
     "if(localStorage.getItem('op-lateral')==='mini')d.classList.add('mini');"
     "}catch(e){}})();")
 _JS_TEMA = r"""
 (function () {
   var d = document.documentElement;
   function guardar(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function aplicar(tema) {
+    d.dataset.tema = tema;
+    d.classList.toggle('oscuro', tema !== 'claro');
+    guardar('op-tema', tema);
+    document.querySelectorAll('[data-tema-opcion]').forEach(function (b) {
+      b.setAttribute('aria-pressed',
+        b.dataset.temaOpcion === tema ? 'true' : 'false');
+    });
+    document.querySelectorAll('[data-tema-selector]').forEach(function (s) {
+      s.value = tema;
+    });
+  }
+  aplicar(d.dataset.tema || 'claro');
   document.querySelectorAll('[data-tema]').forEach(function (b) {
     b.addEventListener('click', function () {
-      guardar('op-tema', d.classList.toggle('oscuro') ? 'oscuro' : 'claro');
+      aplicar(d.dataset.tema === 'claro' ? 'oscuro' : 'claro');
     });
+  });
+  document.querySelectorAll('[data-tema-opcion]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      aplicar(b.dataset.temaOpcion);
+    });
+  });
+  document.querySelectorAll('[data-tema-selector]').forEach(function (s) {
+    s.addEventListener('change', function () { aplicar(s.value); });
   });
   document.querySelectorAll('[data-lateral]').forEach(function (b) {
     b.addEventListener('click', function () {
@@ -1338,7 +1469,8 @@ class AplicacionWeb:
             for fila in self.estado.uso_llm_por_nivel():
                 uso.setdefault(fila["nivel"], []).append(fila)
         salida = []
-        for perfil in PERFILES.values():
+        cliente = self.orquestador.cliente_modelo
+        for perfil in cliente.perfiles.values():
             filas = uso.get(perfil.nivel, [])
             salida.append({
                 "nivel": perfil.nivel, "modelo": perfil.modelo,
@@ -1347,9 +1479,10 @@ class AplicacionWeb:
                 "precio_cache": perfil.precio_cache,
                 "precio_salida": perfil.precio_salida,
                 "requiere_clave": perfil.requiere_clave,
-                # Solo si la clave existe en el entorno; nunca su valor.
-                "clave_presente": bool(
-                    os.environ.get(perfil.variable_clave))
+                "variable_clave": perfil.variable_clave,
+                "cadena": cliente.cadena_de(perfil.nivel),
+                # Solo si hay clave (memoria o entorno); nunca su valor.
+                "clave_presente": cliente.clave_presente(perfil)
                 if perfil.requiere_clave else None,
                 "uso": {
                     "llamadas": sum(f["llamadas"] for f in filas),
@@ -1364,6 +1497,78 @@ class AplicacionWeb:
                 },
             })
         return salida
+
+    # -- perfiles LLM y aprobaciones (Fase W2) ----------------------------
+
+    def guardar_perfil(self, formulario: dict) -> str:
+        """Crea/edita un perfil en memoria; la clave nunca se persiste."""
+        nivel = (formulario.get("nivel") or "").strip().lower()
+        if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,31}", nivel):
+            raise ValueError(
+                "nivel no válido: letras minúsculas, dígitos, - o _")
+        modelo = (formulario.get("modelo") or "").strip()
+        if not modelo or len(modelo) > 120 or any(
+                c.isspace() for c in modelo):
+            raise ValueError("modelo obligatorio, sin espacios")
+        base_url = (formulario.get("base_url") or "").strip().rstrip("/")
+        url = urlparse(base_url)
+        if url.scheme not in ("http", "https") or not url.netloc \
+                or url.username or url.password:
+            raise ValueError(
+                "URL base no válida (sin credenciales en la URL)")
+        if url.scheme == "http" and url.hostname not in (
+                "127.0.0.1", "localhost", "::1"):
+            raise ValueError(
+                "URL base http solo en loopback; fuera usa https")
+        precios = {}
+        for campo in ("precio_entrada", "precio_cache", "precio_salida"):
+            try:
+                valor = float(formulario.get(campo) or 0)
+            except ValueError:
+                raise ValueError(f"{campo} debe ser un número") from None
+            if not math.isfinite(valor) or valor < 0 or valor > 10000:
+                raise ValueError(f"{campo} fuera de rango")
+            precios[campo] = valor
+        variable = (formulario.get("variable_clave")
+                    or "DEEPSEEK_API_KEY").strip().upper()
+        if not re.fullmatch(r"[A-Z][A-Z0-9_]{2,63}", variable):
+            raise ValueError("variable de entorno no válida")
+        requiere = formulario.get("requiere_clave") == "1"
+        perfil = PerfilModelo(
+            nivel=nivel, modelo=modelo, base_url=base_url,
+            precio_entrada=precios["precio_entrada"],
+            precio_cache=precios["precio_cache"],
+            precio_salida=precios["precio_salida"],
+            requiere_clave=requiere, variable_clave=variable)
+        clave = (formulario.get("clave") or "").strip()
+        # Solo memoria del proceso; no va a SQLite, eventos ni HTML.
+        self.orquestador.cliente_modelo.registrar_perfil(
+            perfil, clave=clave if requiere else None)
+        return nivel
+
+    def guardar_cadena(self, formulario: dict) -> str:
+        nivel = (formulario.get("nivel") or "").strip().lower()
+        respaldo = [x.strip().lower() for x in
+                    (formulario.get("cadena") or "").split(",")]
+        self.orquestador.cliente_modelo.fijar_cadena(nivel, respaldo)
+        return nivel
+
+    def probar_perfil(self, nivel: str) -> dict:
+        """Prueba mínima de conexión; respuesta redactada y acotada."""
+        respuesta = self.orquestador.cliente_modelo.completar(
+            nivel, [{"role": "user", "content": "Responde solo: ok"}])
+        return {"nivel": respuesta.nivel, "modelo": respuesta.modelo,
+                "texto": _redactar(respuesta.texto, 200),
+                "tokens_entrada": respuesta.tokens_entrada,
+                "tokens_salida": respuesta.tokens_salida,
+                "costo_usd": round(respuesta.costo_usd, 6)}
+
+    def aprobaciones(self, encargo_id: int | None = None) -> list:
+        return self.orquestador.listar_aprobaciones(encargo_id)
+
+    def aprobaciones_pendientes(self) -> int:
+        return sum(1 for a in self.aprobaciones()
+                   if a.estado == "pendiente")
 
     def estado_sistema(self) -> dict:
         evidencia = self.evidencia()
@@ -1487,6 +1692,94 @@ def _json_en_html(datos: object) -> str:
             .replace(">", "\\u003e"))
 
 
+def _entero_consulta(consulta: dict, clave: str, defecto: int,
+                     minimo: int, maximo: int) -> int:
+    try:
+        valor = int((consulta.get(clave) or [defecto])[0])
+    except (TypeError, ValueError):
+        return defecto
+    return max(minimo, min(maximo, valor))
+
+
+def _ordenar(filas: list, consulta: dict, claves: dict,
+             defecto: str) -> tuple[list, str, str]:
+    """Ordena por columna permitida (?orden=&direccion=asc|desc)."""
+    orden = (consulta.get("orden") or [defecto])[0]
+    if orden not in claves:
+        orden = defecto
+    direccion = (consulta.get("direccion") or ["asc"])[0]
+    if direccion not in ("asc", "desc"):
+        direccion = "asc"
+    return (sorted(filas, key=claves[orden],
+                   reverse=direccion == "desc"), orden, direccion)
+
+
+def _paginar(filas: list, consulta: dict) -> tuple[list, int, int, int]:
+    por_pagina = _entero_consulta(consulta, "por_pagina", 25, 5, 200)
+    paginas = max(1, math.ceil(len(filas) / por_pagina))
+    pagina = min(_entero_consulta(consulta, "pagina", 1, 1, 100000),
+                 paginas)
+    inicio = (pagina - 1) * por_pagina
+    return filas[inicio:inicio + por_pagina], pagina, paginas, por_pagina
+
+
+def _enlace_orden(ruta: str, consulta: dict, campo: str, etiqueta: str,
+                  orden: str, direccion: str, lang: str) -> str:
+    t = _TEXTOS[lang]
+    nueva = "desc" if orden == campo and direccion == "asc" else "asc"
+    flecha = ""
+    if orden == campo:
+        flecha = " ↑" if direccion == "asc" else " ↓"
+    params = {k: v[0] for k, v in consulta.items() if v}
+    params.update(orden=campo, direccion=nueva, pagina="1")
+    return (f'<a class="orden" href="{ruta}?{_esc(urlencode(params))}" '
+            f'title="{_esc(t["ordenar_por"])} {_esc(etiqueta)}">'
+            f'{_esc(etiqueta)}{flecha}</a>')
+
+
+def _paginacion_html(ruta: str, consulta: dict, pagina: int,
+                     paginas: int, total: int, por_pagina: int,
+                     lang: str) -> str:
+    t = _TEXTOS[lang]
+    params = {k: v[0] for k, v in consulta.items() if v}
+
+    def enlace(destino: int, etiqueta: str) -> str:
+        params["pagina"] = str(destino)
+        return (f'<a class="boton secundario" '
+                f'href="{ruta}?{_esc(urlencode(params))}">'
+                f'{_esc(etiqueta)}</a>')
+
+    anterior = (enlace(pagina - 1, t["tabla_anterior"])
+                if pagina > 1 else "")
+    siguiente = (enlace(pagina + 1, t["tabla_siguiente"])
+                 if pagina < paginas else "")
+    opciones = "".join(
+        f'<option value="{n}"{" selected" if n == por_pagina else ""}>'
+        f'{n}</option>' for n in (10, 25, 50, 100))
+    ocultos = "".join(
+        f'<input type="hidden" name="{_esc(k)}" value="{_esc(v)}">'
+        for k, v in params.items()
+        if k not in ("pagina", "por_pagina"))
+    return f"""
+<div class="paginacion"><span>{total} {_esc(t['tabla_resultados'])} ·
+{_esc(t['tabla_pagina'])} {pagina} {_esc(t['tabla_de'])} {paginas}</span>
+{anterior}{siguiente}
+<form method="get" action="{ruta}">{ocultos}
+<label>{_esc(t['tabla_por_pagina'])}
+<select name="por_pagina" onchange="this.form.submit()">{opciones}</select>
+</label></form></div>"""
+
+
+def _selector_tema(lang: str) -> str:
+    t = _TEXTOS[lang]
+    opciones = "".join(
+        f'<option value="{tema}">{_esc(t["tema_" + tema])}</option>'
+        for tema in _TEMAS)
+    return (f'<span class="selector-tema"><select data-tema-selector '
+            f'aria-label="{_esc(t["temas"])}" '
+            f'title="{_esc(t["temas"])}">{opciones}</select></span>')
+
+
 def _pagina(app: AplicacionWeb, lang: str, titulo: str, cuerpo: str,
             activa: str = "/", subtitulo: str = "",
             scripts: str = "") -> bytes:
@@ -1494,7 +1787,8 @@ def _pagina(app: AplicacionWeb, lang: str, titulo: str, cuerpo: str,
     encargos = app.estado.listar_encargos()
     total_hallazgos = sum(
         len(app.estado.listar_hallazgos(e.id)) for e in encargos)
-    conteos = {"/encargos": len(encargos), "/hallazgos": total_hallazgos}
+    conteos = {"/encargos": len(encargos), "/hallazgos": total_hallazgos,
+               "/aprobaciones": app.aprobaciones_pendientes()}
     nav = []
     for seccion, items in _NAV_SECCIONES:
         nav.append(f'<div class="seccion">{_esc(t[seccion])}</div>')
@@ -1550,6 +1844,7 @@ def _pagina(app: AplicacionWeb, lang: str, titulo: str, cuerpo: str,
 <a class="estado-pill" href="/evidencia"><span class="{punto}"></span>
 <span class="texto">{_esc(t['estado_sistema'])}</span></a>
 <nav class="idiomas" aria-label="{_esc(t['idioma'])}">{idiomas}</nav>
+{_selector_tema(lang)}
 <button type="button" class="icono-btn" data-tema title="{_esc(t['tema'])}"
  aria-label="{_esc(t['tema'])}"><span class="luna">{_icono('luna')}</span><span class="sol">{_icono('sol')}</span></button>
 <span class="avatar" aria-hidden="true">OP</span>
@@ -2077,10 +2372,11 @@ document.getElementById('archivo').addEventListener('change', function (e) {{
 
 
 def _encargos(app: AplicacionWeb, lang: str, mensaje: str = "",
-              error: str = "") -> bytes:
+              error: str = "", consulta: dict | None = None) -> bytes:
     t = _TEXTOS[lang]
+    consulta = consulta or {}
     tarjetas = []
-    filas = []
+    filas_datos = []
     for encargo in app.estado.listar_encargos():
         datos = app.resumen_encargo(encargo.id)
         hallazgos = sum(datos["resumen"]["hallazgos"].values())
@@ -2111,13 +2407,34 @@ def _encargos(app: AplicacionWeb, lang: str, mensaje: str = "",
 <strong>{datos['resumen']['denegaciones']}</strong></div>
 <div class="pie-card"><a class="boton secundario" href="/encargo/{encargo.id}">{_esc(t['ver_todo'])} →</a></div>
 </article>""")
-        filas.append(
-            f'<tr><td><a href="/encargo/{encargo.id}">#{encargo.id} '
-            f'{_esc(encargo.nombre)}</a></td>'
-            f'<td>{_insignia_estado(encargo.estado)}</td><td>{hallazgos}</td>'
-            f'<td>{tope_html}</td>'
-            f'<td>US${datos["gastado_usd"]:.4f}</td>'
-            f'<td>{datos["resumen"]["denegaciones"]}</td></tr>')
+        filas_datos.append({
+            "id": encargo.id, "nombre": encargo.nombre,
+            "estado": encargo.estado, "hallazgos": hallazgos,
+            "tope": tope if tope is not None else -1,
+            "tope_html": tope_html, "gastado": datos["gastado_usd"],
+            "denegaciones": datos["resumen"]["denegaciones"]})
+    claves = {
+        "nombre": lambda d: d["nombre"].lower(),
+        "estado": lambda d: d["estado"],
+        "hallazgos": lambda d: d["hallazgos"],
+        "tope": lambda d: d["tope"],
+        "gastado": lambda d: d["gastado"],
+        "denegaciones": lambda d: d["denegaciones"],
+    }
+    total_filas = len(filas_datos)
+    filas_datos, orden, direccion = _ordenar(
+        filas_datos, consulta, claves, "nombre")
+    filas_datos, pagina, paginas, por_pagina = _paginar(
+        filas_datos, consulta)
+    cab = lambda campo, etiqueta: _enlace_orden(  # noqa: E731
+        "/encargos", consulta, campo, etiqueta, orden, direccion, lang)
+    filas = [
+        f'<tr><td><a href="/encargo/{d["id"]}">#{d["id"]} '
+        f'{_esc(d["nombre"])}</a></td>'
+        f'<td>{_insignia_estado(d["estado"])}</td><td>{d["hallazgos"]}</td>'
+        f'<td>{d["tope_html"]}</td>'
+        f'<td>US${d["gastado"]:.4f}</td>'
+        f'<td>{d["denegaciones"]}</td></tr>' for d in filas_datos]
     cuerpo = f"""
 {_mensajes(mensaje, error)}
 <div class="aviso">⚠️ {_esc(t['advertencia'])}</div>
@@ -2126,12 +2443,176 @@ def _encargos(app: AplicacionWeb, lang: str, mensaje: str = "",
 <section class="tarjeta"><div class="cab"><h3>{_esc(t['encargos'])}</h3>
 <a href="#nuevo">{_esc(t['nuevo_encargo'])}</a></div>
 <div class="tabla-envoltura"><table>
-<tr><th>{_esc(t['encargos'])}</th><th>{_esc(t['estado'])}</th>
-<th>{_esc(t['hallazgos'])}</th><th>{_esc(t['tope'])}</th>
-<th>{_esc(t['gastado'])}</th><th>{_esc(t['denegaciones'])}</th></tr>
-{''.join(filas)}</table></div></section>
+<tr><th>{cab('nombre', t['encargos'])}</th>
+<th>{cab('estado', t['estado'])}</th>
+<th>{cab('hallazgos', t['hallazgos'])}</th>
+<th>{cab('tope', t['tope'])}</th>
+<th>{cab('gastado', t['gastado'])}</th>
+<th>{cab('denegaciones', t['denegaciones'])}</th></tr>
+{''.join(filas)}</table></div>
+{_paginacion_html('/encargos', consulta, pagina, paginas, total_filas, por_pagina, lang)}
+</section>
 {_formulario_nuevo_encargo(app, lang)}"""
     return _pagina(app, lang, t["encargos"], cuerpo, activa="/encargos")
+
+
+def _insignia_aprobacion(estado: str, lang: str) -> str:
+    t = _TEXTOS[lang]
+    clase = {"pendiente": "est-curso", "aprobada": "est-ok",
+             "denegada": "est-mal", "expirada": "est-neutro",
+             "consumida": "est-neutro"}.get(estado, "est-neutro")
+    return (f'<span class="insignia {clase}">'
+            f'{_esc(t.get(estado, estado))}</span>')
+
+
+def _fila_aprobacion(app: AplicacionWeb, lang: str, aprobacion,
+                     nombre_encargo: str = "") -> str:
+    t = _TEXTOS[lang]
+    destino = aprobacion.host
+    if aprobacion.puerto:
+        destino += f":{aprobacion.puerto}"
+    acciones = ""
+    if aprobacion.estado == "pendiente":
+        acciones = f"""
+<div class="acciones-aprobacion">
+<form method="post" action="/aprobaciones/{aprobacion.id}/aprobar">
+<input type="hidden" name="csrf" value="{app.csrf()}">
+<button class="exito" type="submit">{_esc(t['aprobar'])}</button></form>
+<form method="post" action="/aprobaciones/{aprobacion.id}/denegar">
+<input type="hidden" name="csrf" value="{app.csrf()}">
+<button class="peligro" type="submit">{_esc(t['denegar'])}</button></form>
+</div>"""
+    return f"""
+<tr class="{'aprobacion-pendiente' if aprobacion.estado == 'pendiente' else ''}">
+<td>#{aprobacion.id}</td>
+<td><a href="/encargo/{aprobacion.encargo_id}">#{aprobacion.encargo_id}
+{_esc(nombre_encargo)}</a></td>
+<td><code>{_esc(aprobacion.accion)}</code></td>
+<td>{_esc(destino)}</td>
+<td>{_esc(_redactar(aprobacion.descripcion, 240))}</td>
+<td>{_insignia_aprobacion(aprobacion.estado, lang)}</td>
+<td>{_esc(aprobacion.expira[:16].replace('T', ' '))}</td>
+<td>{_esc(_redactar(aprobacion.motivo, 240))}</td>
+<td>{acciones}</td></tr>"""
+
+
+def _aprobaciones(app: AplicacionWeb, lang: str, consulta: dict,
+                  mensaje: str = "", error: str = "") -> bytes:
+    t = _TEXTOS[lang]
+    estado_sel = (consulta.get("estado") or [""])[0]
+    encargo_sel = (consulta.get("encargo") or [""])[0]
+    q = (consulta.get("q") or [""])[0].strip().lower()
+    nombres = {e.id: e.nombre for e in app.estado.listar_encargos()}
+    todas = app.aprobaciones()
+    filtradas = []
+    for a in todas:
+        if estado_sel and a.estado != estado_sel:
+            continue
+        if encargo_sel and str(a.encargo_id) != encargo_sel:
+            continue
+        if q and q not in " ".join([
+                a.accion, a.host, a.descripcion, a.estado,
+                nombres.get(a.encargo_id, "")]).lower():
+            continue
+        filtradas.append(a)
+    claves = {
+        "id": lambda a: a.id,
+        "accion": lambda a: a.accion,
+        "destino": lambda a: a.host,
+        "estado": lambda a: a.estado,
+        "expira": lambda a: a.expira,
+    }
+    filtradas, orden, direccion = _ordenar(
+        filtradas, consulta, claves, "id")
+    if "orden" not in consulta:
+        filtradas.sort(key=lambda a: a.id, reverse=True)
+        orden, direccion = "id", "desc"
+    pagina_filas, pagina, paginas, por_pagina = _paginar(
+        filtradas, consulta)
+    filas = "".join(
+        _fila_aprobacion(app, lang, a, nombres.get(a.encargo_id, ""))
+        for a in pagina_filas) or (
+        f'<tr><td class="suave" colspan="9">'
+        f'{_esc(t["sin_aprobaciones"])}</td></tr>')
+    opciones_estado = "".join(
+        f'<option value="{e}"{" selected" if e == estado_sel else ""}>'
+        f'{_esc(t[e])}</option>'
+        for e in ("pendiente", "aprobada", "denegada", "expirada",
+                  "consumida"))
+    opciones_encargo = "".join(
+        f'<option value="{eid}"'
+        f'{" selected" if str(eid) == encargo_sel else ""}>'
+        f'#{eid} {_esc(nombre)}</option>'
+        for eid, nombre in nombres.items())
+    pendientes = sum(1 for a in todas if a.estado == "pendiente")
+    cab = lambda campo, etiqueta: _enlace_orden(  # noqa: E731
+        "/aprobaciones", consulta, campo, etiqueta, orden, direccion,
+        lang)
+    cuerpo = f"""
+{_mensajes(mensaje, error)}
+<div class="aviso">⚠️ {_esc(t['aprobaciones_ayuda'])}</div>
+<div class="kpis">{_kpi(t['pendiente'], str(pendientes), '', 'aprobaciones', 'ambar')}</div>
+<section class="tarjeta"><h3>{_esc(t['filtrar'])}</h3>
+<form method="get" action="/aprobaciones"><div class="fila-form">
+<div><label>{_esc(t['buscar_btn'])}</label>
+<input name="q" type="search" value="{_esc(q)}"></div>
+<div><label>{_esc(t['estado'])}</label><select name="estado">
+<option value="">{_esc(t['todos'])}</option>{opciones_estado}</select></div>
+<div><label>{_esc(t['encargo'])}</label><select name="encargo">
+<option value="">{_esc(t['todos'])}</option>{opciones_encargo}</select></div>
+<div style="flex:0"><button type="submit">{_esc(t['filtrar'])}</button></div>
+</div></form></section>
+<section class="tarjeta"><h3>{_esc(t['aprobaciones'])}
+({len(filtradas)} / {len(todas)})</h3>
+<div class="tabla-envoltura"><table>
+<tr><th>{cab('id', '#')}</th><th>{_esc(t['encargo'])}</th>
+<th>{cab('accion', t['accion'])}</th><th>{cab('destino', t['destino'])}</th>
+<th>{_esc(t['descripcion'])}</th><th>{cab('estado', t['estado'])}</th>
+<th>{cab('expira', t['expira'])}</th><th>{_esc(t['motivo'])}</th><th></th></tr>
+{filas}</table></div>
+{_paginacion_html('/aprobaciones', consulta, pagina, paginas, len(filtradas), por_pagina, lang)}
+</section>"""
+    return _pagina(app, lang, t["aprobaciones"], cuerpo,
+                   activa="/aprobaciones")
+
+
+def _formulario_solicitar_aprobacion(app: AplicacionWeb, lang: str,
+                                     encargo_id: int) -> str:
+    """Solicitud manual: solo objetivos/acciones del contrato."""
+    t = _TEXTOS[lang]
+    try:
+        contrato = app.orquestador.contrato_de(encargo_id)
+    except Exception:
+        return ""
+    objetivos = "".join(
+        f'<option value="{_esc(o.bssid or o.valor)}">'
+        f'{_esc(o.valor)}</option>' for o in contrato.objetivos)
+    acciones = "".join(
+        f'<option value="{_esc(a)}">{_esc(a)}</option>'
+        for a in sorted(contrato.acciones_permitidas))
+    puerto = (contrato.objetivos[0].puertos[0]
+              if contrato.objetivos and contrato.objetivos[0].puertos
+              else "")
+    return f"""
+<section class="tarjeta"><h3>{_esc(t['solicitar_aprobacion'])}</h3>
+<p class="suave">{_esc(t['aprobaciones_ayuda'])}</p>
+<form method="post" action="/encargo/{encargo_id}/aprobaciones">
+<input type="hidden" name="csrf" value="{app.csrf()}">
+<div class="fila-form">
+<div><label>{_esc(t['destino'])}</label>
+<select name="host">{objetivos}</select></div>
+<div><label>{_esc(t['accion'])}</label>
+<select name="accion">{acciones}</select></div>
+<div><label>Puerto</label>
+<input name="puerto" type="number" min="1" max="65535" value="{puerto}"></div>
+<div><label>{_esc(t['ttl_minutos'])}</label>
+<input name="ttl_minutos" type="number" min="1" max="1440" value="30"></div>
+</div>
+<label>{_esc(t['descripcion'])}</label>
+<input name="descripcion" maxlength="500">
+<div class="fila-acciones"><button type="submit">
+{_esc(t['solicitar_aprobacion'])}</button></div>
+</form></section>"""
 
 
 def _detalle_hallazgo(app: AplicacionWeb, lang: str, dato: dict) -> str:
@@ -2205,6 +2686,22 @@ def _hallazgos(app: AplicacionWeb, lang: str, consulta: dict) -> bytes:
         f'{" selected" if str(e.id) == encargo_sel else ""}>'
         f'#{e.id} {_esc(e.nombre)}</option>' for e in encargos)
     conteo = Counter(d["hallazgo"].severidad for d in filtrados)
+    total_filtrados = len(filtrados)
+    claves = {
+        "severidad": lambda d: (
+            ORDEN_SEVERIDAD[d["hallazgo"].severidad], d["hallazgo"].id),
+        "titulo": lambda d: d["hallazgo"].titulo.lower(),
+        "clase": lambda d: d["clase"],
+        "cwe": lambda d: d["hallazgo"].cwe or "",
+        "encargo": lambda d: d["encargo_id"],
+        "prioridad": lambda d: d["defensa"]["prioridad"]["nivel"],
+    }
+    filtrados, orden, direccion = _ordenar(
+        filtrados, consulta, claves, "severidad")
+    filtrados, pagina, paginas, por_pagina = _paginar(
+        filtrados, consulta)
+    cab = lambda campo, etiqueta: _enlace_orden(  # noqa: E731
+        "/hallazgos", consulta, campo, etiqueta, orden, direccion, lang)
     detalle = "".join(
         _detalle_hallazgo(app, lang, d) for d in filtrados) or (
         f'<p class="suave">{_esc(t["sin_hallazgos"])}</p>')
@@ -2237,14 +2734,18 @@ def _hallazgos(app: AplicacionWeb, lang: str, consulta: dict) -> bytes:
 <option value="">{_esc(t['todos'])}</option>{opciones_encargo}</select></div>
 <div style="flex:0"><button type="submit">{_esc(t['filtrar'])}</button></div>
 </div></form>
-<p class="suave"><strong style="color:var(--texto)">{len(filtrados)} / {len(todos)}</strong>
+<p class="suave"><strong style="color:var(--texto)">{total_filtrados} / {len(todos)}</strong>
 {_esc(t['hallazgos'].lower())} · {_chips_severidad(dict(conteo))}</p></section>
 <section class="tarjeta"><h3>{_esc(t['por_severidad'])}</h3>{donut}</section>
 </div>
 <section class="tarjeta"><div class="tabla-envoltura"><table>
-<tr><th>{_esc(t['severidad'])}</th><th>{_esc(t['hallazgos'])}</th>
-<th>{_esc(t['clase'])}</th><th>CWE</th><th>{_esc(t['encargo'])}</th>
-<th>{_esc(t['prioridad'])}</th></tr>{filas}</table></div></section>
+<tr><th>{cab('severidad', t['severidad'])}</th>
+<th>{cab('titulo', t['hallazgos'])}</th>
+<th>{cab('clase', t['clase'])}</th><th>{cab('cwe', 'CWE')}</th>
+<th>{cab('encargo', t['encargo'])}</th>
+<th>{cab('prioridad', t['prioridad'])}</th></tr>{filas}</table></div>
+{_paginacion_html('/hallazgos', consulta, pagina, paginas, total_filtrados, por_pagina, lang)}
+</section>
 <section class="tarjeta"><h3>{_esc(t['hallazgos'])}</h3>{detalle}</section>"""
     return _pagina(app, lang, t["hallazgos"], cuerpo, activa="/hallazgos")
 
@@ -4236,18 +4737,37 @@ def _activos(app: AplicacionWeb, lang: str, consulta: dict) -> bytes:
             [(tipo, cantidad, _COLORES_NODO.get(tipo, "#94a3b8"))
              for tipo, cantidad in tipos],
             str(grafo["total_nodos"]), t["nodos"].lower())
+        q_nodos = (consulta.get("q") or [""])[0].strip().lower()
+        nodos = [n for n in grafo["nodos"] if not q_nodos or q_nodos in
+                 (n["tipo"] + " " + n["etiqueta"] + " "
+                  + n["clave"]).lower()]
+        nodos, orden_n, direccion_n = _ordenar(
+            nodos, consulta,
+            {"tipo": lambda n: n["tipo"],
+             "etiqueta": lambda n: n["etiqueta"].lower(),
+             "clave": lambda n: n["clave"]}, "tipo")
+        total_nodos = len(nodos)
+        nodos, pagina_n, paginas_n, por_pagina_n = _paginar(
+            nodos, consulta)
+        cab_n = lambda campo, etiqueta: _enlace_orden(  # noqa: E731
+            "/activos", consulta, campo, etiqueta, orden_n,
+            direccion_n, lang)
         nodos_html = "".join(
             f'<tr><td><span class="insignia" style="--c:'
             f'{_COLORES_NODO.get(n["tipo"], "#94a3b8")}">'
             f'{_esc(n["tipo"])}</span></td>'
             f"<td>{_esc(n['etiqueta'])}</td>"
             f"<td><code>{_esc(n['clave'])}</code></td></tr>"
-            for n in grafo["nodos"])
+            for n in nodos)
+        aristas = grafo["aristas"]
+        total_aristas = len(aristas)
+        aristas, pagina_a, paginas_a, por_pagina_a = _paginar(
+            aristas, consulta)
         aristas_html = "".join(
             f"<tr><td>{_esc(a['origen'])}</td>"
             f"<td><code>{_esc(a['relacion'])}</code></td>"
             f"<td>{_esc(a['destino'])}</td></tr>"
-            for a in grafo["aristas"])
+            for a in aristas)
         secciones.append(f"""
 <section class="tarjeta"><div class="cab">
 <h3>{_esc(t['grafo'])} · {_esc(t['encargo'])} #{grafo['encargo_id']}</h3>
@@ -4259,18 +4779,26 @@ def _activos(app: AplicacionWeb, lang: str, consulta: dict) -> bytes:
 <section class="tarjeta"><h3>{_esc(t['distribucion'])}</h3>{distribucion}</section>
 <section class="tarjeta"><h3>{_esc(t['nodos'])}</h3>
 <div class="tabla-envoltura feed-scroll"><table>
-<tr><th>{_esc(t['tipo'])}</th><th>{_esc(t['nodos'])}</th><th>Clave</th></tr>
-{nodos_html}</table></div></section>
+<tr><th>{cab_n('tipo', t['tipo'])}</th>
+<th>{cab_n('etiqueta', t['nodos'])}</th>
+<th>{cab_n('clave', 'Clave')}</th></tr>
+{nodos_html}</table></div>
+{_paginacion_html('/activos', consulta, pagina_n, paginas_n, total_nodos, por_pagina_n, lang)}
+</section>
 </div>
 <section class="tarjeta"><h3>{_esc(t['aristas'])}</h3>
 <div class="tabla-envoltura feed-scroll"><table>
 <tr><th>Origen</th><th>{_esc(t['relacion'])}</th><th>Destino</th></tr>
-{aristas_html}</table></div></section>""")
+{aristas_html}</table></div>
+{_paginacion_html('/activos', consulta, pagina_a, paginas_a, total_aristas, por_pagina_a, lang)}
+</section>""")
     cuerpo = f"""
 <section class="tarjeta"><form method="get" action="/activos">
 <div class="fila-form"><div><label>{_esc(t['encargo'])}</label>
 <select name="encargo"><option value="">{_esc(t['todos'])}</option>
 {opciones}</select></div>
+<div><label>{_esc(t['buscar_btn'])}</label>
+<input name="q" type="search" value="{_esc((consulta.get('q') or [''])[0])}"></div>
 <div style="flex:0"><button type="submit">{_esc(t['filtrar'])}</button></div>
 </div></form></section>
 {''.join(secciones) or f'<section class="tarjeta"><p class="suave">{_esc(t["sin_datos"])}</p></section>'}"""
@@ -4339,10 +4867,75 @@ def _benchmark(app: AplicacionWeb, lang: str) -> bytes:
     return _pagina(app, lang, t["benchmark"], cuerpo, activa="/benchmark")
 
 
-def _modelos(app: AplicacionWeb, lang: str) -> bytes:
+def _formulario_perfil(app: AplicacionWeb, lang: str,
+                       m: dict | None = None) -> str:
+    t = _TEXTOS[lang]
+    m = m or {"nivel": "", "modelo": "", "base_url": "https://",
+              "precio_entrada": 0, "precio_cache": 0, "precio_salida": 0,
+              "requiere_clave": True, "variable_clave": "DEEPSEEK_API_KEY",
+              "cadena": []}
+    nivel = m["nivel"]
+    sufijo = nivel or "nuevo"
+    return f"""
+<form class="perfil-form" method="post" action="/modelos/perfil">
+<input type="hidden" name="csrf" value="{app.csrf()}">
+<div class="fila-form">
+<div><label for="nivel-{sufijo}">{_esc(t['nivel'])}</label>
+<input id="nivel-{sufijo}" name="nivel" value="{_esc(nivel)}"
+ pattern="[a-z0-9][a-z0-9_-]*" required
+ {'readonly' if nivel in ('eco', 'pro', 'local') else ''}></div>
+<div><label>{_esc(t['modelo'])}</label>
+<input name="modelo" value="{_esc(m['modelo'])}" required></div>
+<div><label>{_esc(t['url_base'])}</label>
+<input name="base_url" value="{_esc(m['base_url'])}" required></div>
+</div>
+<div class="fila-form">
+<div><label>{_esc(t['precio_entrada'])}</label>
+<input name="precio_entrada" type="number" step="0.001" min="0"
+ value="{m['precio_entrada']}"></div>
+<div><label>{_esc(t['precio_cache'])}</label>
+<input name="precio_cache" type="number" step="0.001" min="0"
+ value="{m['precio_cache']}"></div>
+<div><label>{_esc(t['precio_salida'])}</label>
+<input name="precio_salida" type="number" step="0.001" min="0"
+ value="{m['precio_salida']}"></div>
+<div><label>{_esc(t['variable_clave'])}</label>
+<input name="variable_clave" value="{_esc(m['variable_clave'])}"></div>
+</div>
+<div class="fila-form">
+<div><label>{_esc(t['clave_memoria'])}</label>
+<input name="clave" type="password" autocomplete="off"
+ placeholder="••••••••"></div>
+<div><label><input type="checkbox" name="requiere_clave" value="1"
+ {'checked' if m['requiere_clave'] else ''}
+ style="width:auto;margin:0 .4rem 0 0;vertical-align:middle">
+{_esc(t['requiere_clave'])}</label></div>
+<div style="flex:0"><button type="submit">
+{_esc(t['guardar_perfil'])}</button></div>
+</div></form>
+<form method="post" action="/modelos/cadena">
+<input type="hidden" name="csrf" value="{app.csrf()}">
+<input type="hidden" name="nivel" value="{_esc(nivel)}">
+<div class="fila-form">
+<div><label>{_esc(t['cadena_respaldo'])} ({_esc(nivel)})</label>
+<input name="cadena" value="{_esc(', '.join(m['cadena']))}"
+ placeholder="eco, local"></div>
+<div style="flex:0"><button class="secundario" type="submit">
+{_esc(t['guardar_cadena'])}</button></div>
+</div></form>
+<form method="post" action="/modelos/probar">
+<input type="hidden" name="csrf" value="{app.csrf()}">
+<input type="hidden" name="nivel" value="{_esc(nivel)}">
+<button class="secundario" type="submit">
+{_esc(t['probar_conexion'])} · {_esc(nivel)}</button></form>"""
+
+
+def _modelos(app: AplicacionWeb, lang: str, mensaje: str = "",
+             error: str = "") -> bytes:
     t = _TEXTOS[lang]
     tarjetas = []
     filas = []
+    formularios = []
     modelos = app.modelos()
     for m in modelos:
         uso = m["uso"]
@@ -4358,6 +4951,7 @@ def _modelos(app: AplicacionWeb, lang: str) -> bytes:
             clave = f'<span class="insignia est-neutro">{_esc(t["clave_ausente"])}</span>'
         tokens = (uso["tokens_entrada"], uso["tokens_cache"],
                   uso["tokens_salida"])
+        cadena = " → ".join([m["nivel"], *m["cadena"]])
         tarjetas.append(f"""
 <article class="encargo-card">
 <div style="display:flex;gap:.5rem;align-items:center">
@@ -4365,6 +4959,7 @@ def _modelos(app: AplicacionWeb, lang: str) -> bytes:
 <h3>{_esc(m['modelo'])}</h3>
 <p class="meta"><code>{_esc(m['base_url'])}</code></p>
 <p class="meta">{precio}</p>
+<p class="meta">{_esc(t['cadena_respaldo'])}: <code>{_esc(cadena)}</code></p>
 <div class="numero">US${uso['gastado_usd']:.4f}</div>
 <p class="meta">{uso['llamadas']} {_esc(t['llamadas'])}</p>
 {_grafico_donut([(t['entrada'], tokens[0], '#3b82f6'), (t['cache'], tokens[1], '#22d3ee'), (t['salida'], tokens[2], '#10b981')], f"{sum(tokens):,}", 'tokens')}
@@ -4374,15 +4969,28 @@ def _modelos(app: AplicacionWeb, lang: str) -> bytes:
             f"<td>{_esc(m['modelo'])}</td><td><code>{_esc(m['base_url'])}</code></td>"
             f"<td>{precio}</td><td>{uso['llamadas']}</td>"
             f"<td>US${uso['gastado_usd']:.4f}</td><td>{clave}</td></tr>")
+        formularios.append(
+            f"<details><summary><strong>{_esc(m['nivel'])}</strong> · "
+            f"{_esc(m['modelo'])}</summary>"
+            f"{_formulario_perfil(app, lang, m)}</details>")
     cuerpo = f"""
+{_mensajes(mensaje, error)}
 <div class="tarjetas-encargo">{''.join(tarjetas)}</div>
 <section class="tarjeta"><h3>{_esc(t['modelos_niveles'])} ·
 {_esc(t['uso_acumulado'])}</h3>
 <div class="tabla-envoltura"><table>
-<tr><th>Nivel</th><th>Modelo</th><th>URL</th><th>Precios</th>
+<tr><th>{_esc(t['nivel'])}</th><th>{_esc(t['modelo'])}</th><th>URL</th>
+<th>Precios</th>
 <th>{_esc(t['llamadas'])}</th><th>{_esc(t['gastado'])}</th><th></th></tr>
 {''.join(filas)}</table></div>
 <p class="suave">{_esc(t['clave_modelo'])}: {_esc(t['presente'])}.</p>
+</section>
+<section class="tarjeta"><h3>{_esc(t['perfiles_llm'])}</h3>
+<p class="suave">{_esc(t['perfil_ayuda'])}</p>
+<p class="suave">{_esc(t['cadena_ayuda'])}</p>
+{''.join(formularios)}
+<details><summary><strong>+ {_esc(t['perfiles_llm'])}</strong></summary>
+{_formulario_perfil(app, lang)}</details>
 </section>"""
     return _pagina(app, lang, t["modelos"], cuerpo, activa="/modelos")
 
@@ -4500,7 +5108,25 @@ def _host(app: AplicacionWeb, lang: str) -> bytes:
 def _ajustes(app: AplicacionWeb, lang: str) -> bytes:
     t = _TEXTOS[lang]
     sistema = app.estado_sistema()
+    muestras = {
+        "claro": ("#fafafa", "#ffffff", "#18181b", "#2563eb"),
+        "oscuro": ("#09090b", "#111113", "#fafafa", "#3b82f6"),
+        "medianoche": ("#070b1a", "#0d1430", "#eef2ff", "#6366f1"),
+        "esmeralda": ("#06120d", "#0b1f16", "#ecfdf5", "#059669"),
+        "contraste": ("#000000", "#0a0a0a", "#ffffff", "#ffff00"),
+    }
+    temas_html = "".join(
+        f'<button type="button" class="tema-opcion" '
+        f'data-tema-opcion="{tema}" aria-pressed="false">'
+        f'<span class="tema-muestra">'
+        + "".join(f'<i style="background:{color}"></i>'
+                  for color in muestras[tema])
+        + f'</span>{_esc(t["tema_" + tema])}</button>'
+        for tema in _TEMAS)
     cuerpo = f"""
+<section class="tarjeta"><h3>{_esc(t['temas'])}</h3>
+<p class="suave">{_esc(t['tema_ayuda'])}</p>
+<div class="temas-rejilla">{temas_html}</div></section>
 <div class="rejilla">
 <section class="tarjeta"><h3>{_esc(t['ajustes_titulo'])}</h3>
 <div class="tabla-envoltura"><table class="tabla-kv">
@@ -4688,6 +5314,16 @@ def _detalle(app: AplicacionWeb, lang: str, encargo_id: int,
 </div>
 <section class="tarjeta"><h3>{_esc(t['denegaciones'])}
 ({len(denegaciones)})</h3><ul class="feed">{denegaciones_html}</ul></section>
+<section class="tarjeta"><div class="cab"><h3>{_esc(t['aprobaciones'])}</h3>
+<a href="/aprobaciones?encargo={encargo.id}">{_esc(t['ver_todo'])}</a></div>
+<div class="tabla-envoltura"><table>
+<tr><th>#</th><th>{_esc(t['encargo'])}</th><th>{_esc(t['accion'])}</th>
+<th>{_esc(t['destino'])}</th><th>{_esc(t['descripcion'])}</th>
+<th>{_esc(t['estado'])}</th><th>{_esc(t['expira'])}</th>
+<th>{_esc(t['motivo'])}</th><th></th></tr>
+{''.join(_fila_aprobacion(app, lang, a, encargo.nombre) for a in app.aprobaciones(encargo.id)[:10]) or f'<tr><td class="suave" colspan="9">{_esc(t["sin_aprobaciones"])}</td></tr>'}
+</table></div></section>
+{_formulario_solicitar_aprobacion(app, lang, encargo.id)}
 </div>
 <div data-panel="hallazgos" role="tabpanel" hidden>
 <section class="tarjeta"><h3>{_esc(t['hallazgos'])} ({len(hallazgos)})</h3>
@@ -5112,7 +5748,11 @@ class _Manejador(BaseHTTPRequestHandler):
             if ruta == "/":
                 cuerpo = _resumen(self.app, lang, mensaje, error)
             elif ruta == "/encargos":
-                cuerpo = _encargos(self.app, lang, mensaje, error)
+                cuerpo = _encargos(self.app, lang, mensaje, error,
+                                   consulta)
+            elif ruta == "/aprobaciones":
+                cuerpo = _aprobaciones(self.app, lang, consulta,
+                                       mensaje, error)
             elif ruta == "/hallazgos":
                 cuerpo = _hallazgos(self.app, lang, consulta)
             elif ruta == "/activos":
@@ -5120,7 +5760,7 @@ class _Manejador(BaseHTTPRequestHandler):
             elif ruta == "/benchmark":
                 cuerpo = _benchmark(self.app, lang)
             elif ruta == "/modelos":
-                cuerpo = _modelos(self.app, lang)
+                cuerpo = _modelos(self.app, lang, mensaje, error)
             elif ruta == "/evidencia":
                 cuerpo = _evidencia(self.app, lang)
             elif ruta == "/wifi":
@@ -5258,6 +5898,46 @@ class _Manejador(BaseHTTPRequestHandler):
                     float(presupuesto) if presupuesto else None)
                 self._redirigir(f"/encargo/{encargo_id}")
                 return
+            if ruta in ("/modelos/perfil", "/modelos/cadena",
+                        "/modelos/probar"):
+                try:
+                    if ruta == "/modelos/perfil":
+                        nivel = self.app.guardar_perfil(formulario)
+                        mensaje = f"Perfil {nivel} guardado en memoria."
+                    elif ruta == "/modelos/cadena":
+                        nivel = self.app.guardar_cadena(formulario)
+                        mensaje = f"Cadena de {nivel} guardada."
+                    else:
+                        nivel = (formulario.get("nivel") or "").strip()
+                        resultado = self.app.probar_perfil(nivel)
+                        mensaje = (
+                            f"{_TEXTOS[lang]['resultado_prueba']}: "
+                            f"{resultado['nivel']}/{resultado['modelo']} "
+                            f"· {resultado['texto']} · "
+                            f"US${resultado['costo_usd']:.6f}")
+                except (ValueError, ErrorModelo) as exc:
+                    # Sin la clave en el mensaje: errores ya redactados.
+                    self._redirigir("/modelos?" + urlencode(
+                        {"error": _redactar(str(exc), 300)}))
+                    return
+                self._redirigir("/modelos?" + urlencode(
+                    {"mensaje": mensaje}))
+                return
+            partes_aprob = ruta.split("/")  # ['', 'aprobaciones', id, x]
+            if len(partes_aprob) == 4 and partes_aprob[1] == "aprobaciones" \
+                    and partes_aprob[3] in ("aprobar", "denegar"):
+                aprobacion = self.app.orquestador.resolver_aprobacion(
+                    int(partes_aprob[2]),
+                    aprobar=partes_aprob[3] == "aprobar",
+                    motivo=formulario.get("motivo", ""))
+                destino = formulario.get("volver") or "/aprobaciones"
+                if not destino.startswith("/") or destino.startswith("//"):
+                    destino = "/aprobaciones"
+                separador = "&" if "?" in destino else "?"
+                self._redirigir(
+                    f"{destino}{separador}mensaje="
+                    f"Aprobación%20{aprobacion.id}%20{aprobacion.estado}")
+                return
             partes = ruta.split("/")  # ['', 'encargo', id, accion]
             if len(partes) == 4 and partes[1] == "encargo":
                 encargo_id = int(partes[2])
@@ -5283,6 +5963,20 @@ class _Manejador(BaseHTTPRequestHandler):
                 elif accion == "reanudar":
                     self.app.orquestador.reanudar(encargo_id)
                     self._redirigir(f"/encargo/{encargo_id}")
+                elif accion == "aprobaciones":
+                    puerto_txt = (formulario.get("puerto") or "").strip()
+                    aprobacion = self.app.orquestador.solicitar_aprobacion(
+                        encargo_id,
+                        (formulario.get("host") or "").strip(),
+                        (formulario.get("accion") or "").strip(),
+                        puerto=int(puerto_txt) if puerto_txt else None,
+                        descripcion=formulario.get("descripcion", ""),
+                        ttl_minutos=max(1, min(1440, int(
+                            formulario.get("ttl_minutos") or 30))))
+                    self._redirigir(
+                        f"/encargo/{encargo_id}?" + urlencode({
+                            "mensaje": f"Aprobación {aprobacion.id} "
+                                       f"{aprobacion.estado}"}))
                 elif accion == "informe":
                     destino = self.app.generar_informe(encargo_id)
                     self._responder(

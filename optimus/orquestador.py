@@ -14,7 +14,7 @@ orquestador en sí no toca la red.
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import json
@@ -23,7 +23,7 @@ import threading
 from .contrato import ContratoAlcance, validar_contrato
 from .modelos import (NIVEL_POR_FASE, ClienteModelo, Presupuesto,
                       PresupuestoAgotado, RespuestaModelo, degradar)
-from .estado import Estado, Tarea
+from .estado import Aprobacion, Estado, Tarea
 from .evidencia import registrar as registrar_evidencia
 from .puerta import Decision, PuertaSeguridad
 
@@ -223,6 +223,171 @@ class Orquestador:
             return decision
         return self.proponer_accion(
             encargo_id, wifi[0].bssid or wifi[0].valor, accion)
+
+    # -- aprobaciones del operador (Fase W2) ------------------------------
+    # Una aprobación es un permiso humano de un solo uso para una acción
+    # que YA está dentro del contrato. Nunca amplía el alcance: la
+    # puerta se revalida al solicitar, al resolver y al consumir, y lo
+    # prohibido o fuera de contrato nace denegado, jamás pendiente.
+
+    def solicitar_aprobacion(
+            self, encargo_id: int, host: str, accion: str,
+            puerto: int | None = None, descripcion: str = "",
+            ttl_minutos: int = 30,
+            ahora: datetime | None = None) -> Aprobacion:
+        ahora = ahora or datetime.now(timezone.utc)
+        if not 1 <= ttl_minutos <= 1440:
+            raise ValueError("ttl_minutos debe estar entre 1 y 1440")
+        accion_norm = accion.strip().lower()
+        destino = host if puerto is None else f"{host}:{puerto}"
+        decision = self._puerta(encargo_id).autorizar(
+            host, accion_norm, puerto=puerto, ahora=ahora)
+        expira = (ahora + timedelta(minutes=ttl_minutos)).isoformat()
+        if not decision.permitido:
+            aprobacion = self.estado.crear_aprobacion(
+                encargo_id, host, accion_norm, puerto,
+                descripcion[:500], expira, estado="denegada",
+                motivo=decision.motivo)
+            self.registrar_evento(
+                encargo_id, "denegacion",
+                f"Aprobación denegada por la puerta: {accion_norm} "
+                f"contra {destino} — {decision.motivo}",
+                {"aprobacion_id": aprobacion.id, "host": host,
+                 "puerto": puerto, "accion": accion_norm,
+                 "motivo": decision.motivo})
+            return aprobacion
+        aprobacion = self.estado.crear_aprobacion(
+            encargo_id, host, accion_norm, puerto, descripcion[:500],
+            expira)
+        self.registrar_evento(
+            encargo_id, "aprobacion_solicitada",
+            f"Aprobación #{aprobacion.id} solicitada: {accion_norm} "
+            f"contra {destino} (expira {expira[:16]})",
+            {"aprobacion_id": aprobacion.id, "host": host,
+             "puerto": puerto, "accion": accion_norm, "expira": expira})
+        return aprobacion
+
+    def _expirar_si_toca(self, aprobacion: Aprobacion,
+                         ahora: datetime) -> Aprobacion:
+        if aprobacion.estado not in ("pendiente", "aprobada"):
+            return aprobacion
+        try:
+            expira = datetime.fromisoformat(aprobacion.expira)
+        except ValueError:
+            return aprobacion
+        if expira.tzinfo is None:
+            expira = expira.replace(tzinfo=timezone.utc)
+        if ahora <= expira:
+            return aprobacion
+        expirada = self.estado.actualizar_aprobacion(
+            aprobacion.id, estado="expirada",
+            motivo="expiró sin decisión del operador")
+        self.registrar_evento(
+            aprobacion.encargo_id, "aprobacion_expirada",
+            f"Aprobación #{aprobacion.id} expirada: {aprobacion.accion} "
+            f"contra {aprobacion.host}",
+            {"aprobacion_id": aprobacion.id,
+             "accion": aprobacion.accion, "host": aprobacion.host})
+        return expirada
+
+    def listar_aprobaciones(
+            self, encargo_id: int | None = None,
+            ahora: datetime | None = None) -> list[Aprobacion]:
+        ahora = ahora or datetime.now(timezone.utc)
+        return [self._expirar_si_toca(a, ahora)
+                for a in self.estado.listar_aprobaciones(encargo_id)]
+
+    def resolver_aprobacion(
+            self, aprobacion_id: int, aprobar: bool,
+            motivo: str = "",
+            ahora: datetime | None = None) -> Aprobacion:
+        ahora = ahora or datetime.now(timezone.utc)
+        aprobacion = self._expirar_si_toca(
+            self.estado.obtener_aprobacion(aprobacion_id), ahora)
+        if aprobacion.estado != "pendiente":
+            raise ValueError(
+                f"la aprobación {aprobacion_id} ya está "
+                f"{aprobacion.estado}; no se puede resolver")
+        destino = (aprobacion.host if aprobacion.puerto is None
+                   else f"{aprobacion.host}:{aprobacion.puerto}")
+        if not aprobar:
+            resuelta = self.estado.actualizar_aprobacion(
+                aprobacion_id, estado="denegada",
+                motivo=motivo[:300] or "denegada por el operador")
+            self.registrar_evento(
+                aprobacion.encargo_id, "aprobacion_denegada",
+                f"Aprobación #{aprobacion_id} denegada por el operador: "
+                f"{aprobacion.accion} contra {destino}",
+                {"aprobacion_id": aprobacion_id,
+                 "accion": aprobacion.accion, "host": aprobacion.host,
+                 "motivo": resuelta.motivo})
+            return resuelta
+        # Revalidar la puerta en el momento de aprobar: ventana, parada
+        # global y alcance mandan sobre la decisión humana.
+        decision = self._puerta(aprobacion.encargo_id).autorizar(
+            aprobacion.host, aprobacion.accion,
+            puerto=aprobacion.puerto, ahora=ahora)
+        if not decision.permitido:
+            resuelta = self.estado.actualizar_aprobacion(
+                aprobacion_id, estado="denegada", motivo=decision.motivo)
+            self.registrar_evento(
+                aprobacion.encargo_id, "denegacion",
+                f"Aprobación #{aprobacion_id} no aprobada: la puerta "
+                f"deniega {aprobacion.accion} contra {destino} — "
+                f"{decision.motivo}",
+                {"aprobacion_id": aprobacion_id,
+                 "accion": aprobacion.accion, "host": aprobacion.host,
+                 "motivo": decision.motivo})
+            return resuelta
+        resuelta = self.estado.actualizar_aprobacion(
+            aprobacion_id, estado="aprobada",
+            motivo=motivo[:300] or "aprobada por el operador")
+        self.registrar_evento(
+            aprobacion.encargo_id, "aprobacion_aprobada",
+            f"Aprobación #{aprobacion_id} aprobada por el operador: "
+            f"{aprobacion.accion} contra {destino} "
+            f"(un solo uso, expira {aprobacion.expira[:16]})",
+            {"aprobacion_id": aprobacion_id,
+             "accion": aprobacion.accion, "host": aprobacion.host,
+             "motivo": resuelta.motivo})
+        return resuelta
+
+    def consumir_aprobacion(
+            self, aprobacion_id: int,
+            ahora: datetime | None = None) -> Decision:
+        """Consume el permiso de un solo uso justo antes de ejecutar."""
+        ahora = ahora or datetime.now(timezone.utc)
+        aprobacion = self._expirar_si_toca(
+            self.estado.obtener_aprobacion(aprobacion_id), ahora)
+        if aprobacion.estado != "aprobada":
+            return Decision(
+                False, f"aprobación {aprobacion_id} en estado "
+                       f"{aprobacion.estado}, no aprobada")
+        decision = self._puerta(aprobacion.encargo_id).autorizar(
+            aprobacion.host, aprobacion.accion,
+            puerto=aprobacion.puerto, ahora=ahora)
+        if not decision.permitido:
+            self.estado.actualizar_aprobacion(
+                aprobacion_id, estado="denegada", motivo=decision.motivo)
+            self.registrar_evento(
+                aprobacion.encargo_id, "denegacion",
+                f"Aprobación #{aprobacion_id} invalidada al consumir: "
+                f"{decision.motivo}",
+                {"aprobacion_id": aprobacion_id,
+                 "accion": aprobacion.accion, "host": aprobacion.host,
+                 "motivo": decision.motivo})
+            return decision
+        self.estado.actualizar_aprobacion(
+            aprobacion_id, estado="consumida",
+            motivo="consumida al ejecutar la acción aprobada")
+        self.registrar_evento(
+            aprobacion.encargo_id, "aprobacion_consumida",
+            f"Aprobación #{aprobacion_id} consumida: "
+            f"{aprobacion.accion} contra {aprobacion.host}",
+            {"aprobacion_id": aprobacion_id,
+             "accion": aprobacion.accion, "host": aprobacion.host})
+        return Decision(True, "aprobación del operador consumida; "
+                              "dentro del alcance autorizado")
 
     def parada_global(self, encargo_id: int) -> None:
         """Detiene el encargo: la puerta deniega todo desde este momento."""

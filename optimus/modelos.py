@@ -157,31 +157,96 @@ def _transporte_urllib(url: str, cabeceras: dict, cuerpo: dict,
 
 @dataclass
 class ClienteModelo:
-    """Cliente OpenAI-compatible con reintentos acotados."""
+    """Cliente OpenAI-compatible con reintentos acotados.
+
+    Fase W2: perfiles administrables en memoria del proceso (eco/pro/
+    local editables y personalizados OpenAI-compatibles) con cadena de
+    respaldo por nivel. Las claves viven SOLO en memoria de este objeto
+    o en la variable de entorno del perfil: nunca se persisten en
+    SQLite, registros ni HTML, y nunca se muestran.
+    """
 
     transporte: Transporte = _transporte_urllib
     reintentos: int = 2
     espera_s: float = 1.0
     entorno: dict = field(default_factory=lambda: dict(os.environ))
+    perfiles: dict = field(default_factory=lambda: dict(PERFILES))
+    cadenas: dict = field(default_factory=dict)
+    _claves_memoria: dict = field(default_factory=dict, repr=False)
+
+    # -- perfiles administrables (W2) -------------------------------------
+
+    def registrar_perfil(self, perfil: PerfilModelo,
+                         clave: str | None = None) -> PerfilModelo:
+        """Crea/edita un perfil en memoria; la clave no se persiste."""
+        self.perfiles[perfil.nivel] = perfil
+        if clave:
+            self._claves_memoria[perfil.nivel] = clave.strip()
+        return perfil
+
+    def olvidar_clave(self, nivel: str) -> None:
+        self._claves_memoria.pop(nivel, None)
+
+    def clave_presente(self, perfil: PerfilModelo) -> bool:
+        if not perfil.requiere_clave:
+            return True
+        return bool(self._claves_memoria.get(perfil.nivel)
+                    or self.entorno.get(perfil.variable_clave, "").strip())
+
+    def fijar_cadena(self, nivel: str, respaldo: list[str]) -> list[str]:
+        """Cadena de respaldo: si ``nivel`` falla, se prueba en orden."""
+        if nivel not in self.perfiles:
+            raise ErrorModelo(f"nivel desconocido: {nivel}")
+        cadena = []
+        for otro in respaldo:
+            otro = otro.strip()
+            if not otro or otro == nivel or otro in cadena:
+                continue
+            if otro not in self.perfiles:
+                raise ErrorModelo(
+                    f"nivel de respaldo desconocido: {otro} "
+                    f"(válidos: {', '.join(self.perfiles)})")
+            cadena.append(otro)
+        self.cadenas[nivel] = cadena
+        return cadena
+
+    def cadena_de(self, nivel: str) -> list[str]:
+        return list(self.cadenas.get(nivel, []))
 
     def clave_de(self, perfil: PerfilModelo) -> str | None:
         if not perfil.requiere_clave:
             return None
-        clave = self.entorno.get(perfil.variable_clave, "").strip()
+        clave = (self._claves_memoria.get(perfil.nivel)
+                 or self.entorno.get(perfil.variable_clave, "")).strip()
         if not clave:
             raise ErrorModelo(
-                f"falta la variable de entorno {perfil.variable_clave}: "
-                "expórtala en tu sesión, nunca la pegues en el chat ni "
-                "en el código"
+                f"falta la clave del perfil {perfil.nivel}: expórtala "
+                f"en {perfil.variable_clave} o cárgala en memoria desde "
+                "el panel; nunca la pegues en el chat ni en el código"
             )
         return clave
 
     def completar(self, nivel: str, mensajes: list[dict],
                   max_caracteres: int | None = None) -> RespuestaModelo:
-        perfil = PERFILES.get(nivel)
-        if perfil is None:
+        """Completa con el nivel pedido y su cadena de respaldo (W2)."""
+        if nivel not in self.perfiles:
             raise ErrorModelo(f"nivel desconocido: {nivel} "
-                              f"(válidos: {', '.join(PERFILES)})")
+                              f"(válidos: {', '.join(self.perfiles)})")
+        ultimo_error: ErrorModelo | None = None
+        for intento_nivel in [nivel, *self.cadena_de(nivel)]:
+            try:
+                return self._completar_perfil(
+                    self.perfiles[intento_nivel], mensajes,
+                    max_caracteres)
+            except ErrorModelo as exc:
+                ultimo_error = exc
+        raise ultimo_error or ErrorModelo("fallo del modelo")
+
+    def _completar_perfil(self, perfil: PerfilModelo,
+                          mensajes: list[dict],
+                          max_caracteres: int | None = None
+                          ) -> RespuestaModelo:
+        nivel = perfil.nivel
         limite = perfil.max_caracteres if max_caracteres is None \
             else max_caracteres
         mensajes = [
