@@ -10,12 +10,18 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       nmap curl dnsutils netcat-traditional tmux python3 git \
       iproute2 iputils-ping ca-certificates iptables nftables \
-      whatweb nikto sqlmap gobuster dirb \
+      whatweb nikto sqlmap gobuster dirb hydra ffuf testssl.sh \
+      aircrack-ng reaver iw wireless-tools \
  && rm -rf /var/lib/apt/lists/*
 
 # Wordlist pequeña propia para gobuster (Fase 6); la lista blanca del
 # ejecutor solo permite esta y la de dirb.
 COPY sandbox/wordlist.txt /usr/share/optimus/wordlist.txt
+# Fase 6.1: listas pequeñas de laboratorio para hydra/aircrack-ng.
+# El VPS no tiene adaptador WiFi: aircrack/wash/iw corren en el agente
+# local de Enmanuel; aquí solo validan y registran.
+COPY sandbox/usuarios.txt /usr/share/optimus/usuarios.txt
+COPY sandbox/claves.txt /usr/share/optimus/claves.txt
 
 # Usuario sin privilegios: el sandbox nunca corre como root.
 RUN useradd --create-home --shell /bin/bash operador \
