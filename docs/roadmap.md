@@ -11,18 +11,20 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
 - Documentación: arquitectura, reglas de enfrentamiento y esta hoja de ruta.
 - Sin capacidad ofensiva todavía, dicho honestamente.
 
-## Fase 1 — Sandbox y laboratorio (actual, preparada localmente)
+## Fase 1 — Sandbox y laboratorio ✅ (preparada localmente; despliegue en Contabo pendiente)
 
 - Sandbox en contenedores con red separada y allowlist de egress derivada del contrato.
 - Blancos de laboratorio de uno en uno (Juice Shop, DVWA, WebGoat) en red interna sin internet.
 - Sesiones interactivas persistentes con registro completo en la evidencia.
 - Verificación automática: nada del laboratorio escucha hacia internet.
 
-## Fase 2 — Orquestador y agentes por fase
+## Fase 2 — Orquestador y agentes por fase ✅ (actual)
 
-- Orquestador con plan de operación, estado y parada global.
-- Agentes de reconocimiento, explotación, post-explotación, movimiento lateral, C2 solo en laboratorio y reporte, con contexto fresco por objetivo.
-- Toda acción pasa por la puerta; las denegaciones quedan en la evidencia.
+- Orquestador con plan por fases (recon → web → reporte), estado SQLite, parada global y reanudación desde el estado.
+- Especialistas recon (parser nmap XML, inventario solo en alcance), web (comprobaciones y hallazgos con severidad/CWE) y reporte (`informe.md` en español), con contexto acotado por tarea y ejecutores inyectables.
+- Toda acción pasa por la puerta; las denegaciones quedan en el estado y en la evidencia SHA-256.
+- 63 pruebas automatizadas en verde. Detalle en [`fase-2-orquestador.md`](fase-2-orquestador.md).
+- Post-explotación, movimiento lateral y C2 de laboratorio quedan para fases posteriores.
 
 ## Fase 3 — Grafo de conocimiento y reporte
 
