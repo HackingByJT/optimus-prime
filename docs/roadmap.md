@@ -82,12 +82,20 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
 - Acciones desde la web: crear encargo pegando o subiendo el contrato (inválido no crea), fijar presupuesto, lanzar corrida simulada o real en hilo, parada global, reanudar y generar/descargar informe. Misma puerta y topes del CLI/MCP; la web no amplía el alcance.
 - 185 pruebas automatizadas en verde. Detalle en [`fase-7-web-localhost.md`](fase-7-web-localhost.md).
 
-## Fase 8 — Cobertura de clases, grafo de activos y paquete de defensa ✅ (actual)
+## Fase 8 — Cobertura de clases, grafo de activos y paquete de defensa ✅
 
 - Cobertura de las clases sin detectar en la corrida 6.2 (índice 67.2, cobertura 50 %): XSS almacenado de laboratorio con marcador inocuo, NoSQL en búsqueda/API, SSRF diferencial solo a destinos del contrato, open redirect por Location/meta/JS, límite de ritmo con ráfaga acotada al contrato (máx. 5) y evasión X-Forwarded-For, criptografía débil (JWT HS256 de diccionario pequeño propio, sin expiración, MD5 sin salt redactado, TLS) y cabeceras restantes. Sin exfiltración ni DoS.
 - Grafo de activos propio en SQLite sin Neo4j: nodos objetivo/servicio/endpoint/hallazgo/credencial-de-laboratorio (redactada) y aristas expone/sirve/tiene_hallazgo/afectado_por/usa_credencial; sincronización idempotente, CLI `grafo ver/exportar`, vista en la web Fase 7, sección en el informe y grafo en el JSON de la corrida.
 - Paquete de defensa por hallazgo: prioridad de corrección P1–P4 y regla de detección sugerida estilo Sigma/WAF en texto propio, con verificación atacar → defender → verificar en el laboratorio.
 - 202 pruebas automatizadas en verde. Detalle en [`fase-8-cobertura-grafo-defensa.md`](fase-8-cobertura-grafo-defensa.md). La cobertura real de la Fase 8 aún no está medida: lo dirá el benchmark de su corrida contra el 91.2 de ARTEX.
+
+## Fase 9 — Interfaz web profesional ✅ (actual)
+
+- Rediseño completo del panel tras compararlo con ARTEX: barra lateral (Resumen, Encargos, Hallazgos, Activos/Grafo, Benchmark, Modelos, Evidencia, WiFi, Ajustes), cabecera con buscador y estado del sistema, diseño propio oscuro premium responsive sin copiar código ni marca.
+- Resumen con KPI (encargos activos, hallazgos por severidad, nodos del grafo, gasto/tope, costo por hallazgo), gráficas SVG propias por severidad y clase, benchmark 91.2 vs última corrida, feed de actividad y estado del sistema.
+- Hallazgos filtrables por severidad/clase/encargo/texto con evidencia, forma de ataque, corrección y defensa P1–P4; grafo visual SVG por tipo de nodo con tablas; benchmark con historial por encargo; modelos con uso acumulado real; evidencia con feed y denegaciones; WiFi autorizado y ajustes.
+- Seguridad intacta: solo 127.0.0.1, token en consola, cookie HttpOnly SameSite=Strict, CSRF, CSP sin recursos externos. Selector es/en.
+- 215 pruebas automatizadas en verde. Detalle en [`fase-9-web-profesional.md`](fase-9-web-profesional.md). Es presentación: la corrida de Fase 8 sigue por medir contra el 91.2.
 
 ## Futuro documentado (fuera del cierre web/API)
 
