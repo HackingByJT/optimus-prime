@@ -561,6 +561,23 @@ class Estado:
                 "tokens_salida": fila["salida"],
                 "gastado_usd": round(fila["costo"], 6)}
 
+    def uso_llm_por_nivel(self) -> list[dict]:
+        """Uso acumulado de modelos en todos los encargos (Fase 9)."""
+        filas = self._db.execute(
+            "SELECT nivel, modelo, COUNT(*) AS llamadas,"
+            " COALESCE(SUM(tokens_entrada),0) AS entrada,"
+            " COALESCE(SUM(tokens_cache),0) AS cache,"
+            " COALESCE(SUM(tokens_salida),0) AS salida,"
+            " COALESCE(SUM(costo_usd),0) AS costo"
+            " FROM uso_llm GROUP BY nivel, modelo"
+            " ORDER BY nivel, modelo").fetchall()
+        return [{"nivel": f["nivel"], "modelo": f["modelo"],
+                 "llamadas": f["llamadas"],
+                 "tokens_entrada": f["entrada"],
+                 "tokens_cache": f["cache"],
+                 "tokens_salida": f["salida"],
+                 "gastado_usd": round(f["costo"], 6)} for f in filas]
+
     # -- grafo de activos (Fase 8, SQLite sin Neo4j) -----------------------
 
     def registrar_nodo_grafo(self, encargo_id: int, tipo: str,
