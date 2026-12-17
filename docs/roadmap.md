@@ -97,12 +97,19 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
 - Seguridad intacta: solo 127.0.0.1, token en consola, cookie HttpOnly SameSite=Strict, CSRF, CSP sin recursos externos. Selector es/en.
 - 215 pruebas automatizadas en verde. Detalle en [`fase-9-web-profesional.md`](fase-9-web-profesional.md). Corrida Fase 8 medida después: índice 74.4, 30 hallazgos, cobertura 66.7 %.
 
-## Fase 10 — Cuatro clases que faltaban y grafo web profesional ✅ (actual)
+## Fase 10 — Cuatro clases que faltaban y grafo web profesional ✅
 
 - Cadena de laboratorio en la primera iteración web: registro de cuenta propia `.invalid` → login (token solo en memoria, redactado antes de persistir o ir al modelo) → captcha de la propia API → XSS almacenado en reseñas/feedback con marcador inocuo, SSRF autenticado al loopback del propio blanco con control inexistente; sin sesión, NoSQL diferencial en track-order, open redirect a marcador `.invalid` y JS del blanco para DOM XSS. Todo por la puerta y la lista blanca; sin exfiltración, robo de sesión ni DoS.
 - Detectores deterministas para las cuatro clases con control negativo (limpio/error/0 modificados/interno no disparan), forma de ataque y defensa P1–P4.
 - Grafo web rediseñado: red SVG con formas/colores por tipo, aristas curvas con flechas, leyenda, zoom/pan, filtros por tipo/severidad, agrupación de endpoints por prefijo y panel de detalle al clic. Seguridad intacta: solo 127.0.0.1, token, CSRF, CSP sin recursos externos.
-- 239 pruebas automatizadas en verde. Detalle en [`fase-10-cuatro-clases-y-grafo.md`](fase-10-cuatro-clases-y-grafo.md). La cobertura real aún no está medida: lo dirá la corrida Fase 10 contra el 91.2.
+- 239 pruebas automatizadas en verde. Detalle en [`fase-10-cuatro-clases-y-grafo.md`](fase-10-cuatro-clases-y-grafo.md). Corrida medida: índice 83.5, 30 hallazgos, cobertura 83.3 %; faltaban NoSQL y SSRF.
+
+## Fase 10.1 — Cierre NoSQL/SSRF y auditoría de máquina/PC ✅ (actual)
+
+- NoSQL: conteo tolerante al JSON truncado a 8 000 caracteres (causa de que el diferencial track-order no disparara) y variante de payload sin espacios.
+- SSRF: diferencial de la imagen guardada antes/después con marcador de versión interna; el control SPA devolvía index.html sin error.
+- Módulo host: inventario nmap seguro contra la IP del contrato (SMBv1, firma SMB, SSH/RDP/WinRM, Telnet/FTP en claro, versiones antiguas, CVE citados) y agente local de solo lectura en la propia máquina (firewall, cifrado, antivirus, parches) con JSON `optimus-host/1` importable; CLI `host analizar/importar/agente-local` y sección web Máquina/PC. Sin explotación de terceros ni movimiento lateral no contratado.
+- 250 pruebas automatizadas en verde. Detalle en [`fase-10-1-cierre-y-host.md`](fase-10-1-cierre-y-host.md). La cobertura real la dirá la corrida 10.1 contra el 91.2.
 
 ## Futuro documentado (fuera del cierre web/API)
 
