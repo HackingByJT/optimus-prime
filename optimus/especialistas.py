@@ -397,6 +397,17 @@ class Reporte:
                 "Sin hallazgos registrados. Esto no prueba ausencia de "
                 "vulnerabilidades: prueba lo que se comprobó en el alcance."
             )
+        coberturas = self.estado.listar_eventos(encargo_id, "cobertura_web")
+        if coberturas:
+            c = coberturas[-1].datos or {}
+            lineas += ["", "## Cobertura web real", "",
+                f"- **Modo:** {c.get('modo')} (simulación no toca el objetivo; real ejecuta en sandbox)",
+                f"- **Intensidad:** {c.get('intensidad')} · ritmo del contrato {c.get('ritmo_contrato')}/s · DoS prohibido",
+                f"- **URLs:** {c.get('urls_visitadas')} visitadas / {c.get('urls_descubiertas')} descubiertas",
+                f"- **Formularios:** {c.get('formularios')} · parámetros {c.get('parametros')} · sondas de superficie {c.get('sondas_superficie')}",
+                f"- **Acciones:** {c.get('acciones_ejecutadas')} ejecutadas, {c.get('acciones_simuladas')} simuladas",
+                f"- **Juice Shop detectado:** {c.get('juice_shop_detectado')} (sin huella no se lanzan sus rutas)",
+                f"- **Post-explotación permitida por contrato:** {c.get('post_explotacion_permitida')}"]
         # Fase 10.2: diagnóstico de sondas NoSQL/SSRF.
         diagnosticos = self.estado.listar_eventos(
             encargo_id, "diagnostico_sondas")

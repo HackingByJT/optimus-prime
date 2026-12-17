@@ -518,4 +518,4 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   `optimus-abrir` levantan `optimus-sandbox` con Compose si está
   detenido, esperan a que responda como `operador` (salud) y solo
   entonces aplican el egress del contrato; si no arranca o no
-  queda sano, aborta con gasto cero. Versión 0.20.1, 458 pruebas.
+  queda sano, aborta con gasto cero. Versión 0.21.0, 460 pruebas.

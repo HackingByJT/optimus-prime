@@ -2659,6 +2659,9 @@ class AplicacionWeb:
         modo = (formulario.get("modo") or "equilibrado").strip()
         if modo not in ("meta", "cobertura", "equilibrado"):
             modo = "equilibrado"
+        intensidad = (formulario.get("intensidad") or "suave").strip()
+        if intensidad not in ("suave", "intenso"):
+            intensidad = "suave"
         modelo = (formulario.get("modelo") or "eco").strip()
         if modelo not in ("eco", "pro", "local"):
             modelo = "eco"
@@ -2674,6 +2677,7 @@ class AplicacionWeb:
             "objetivo": (formulario.get("objetivo") or "").strip()[:2000],
             "tiempo_limite_min": entero("tiempo_limite_min", 0, 0, 1440),
             "modo": modo,
+            "intensidad": intensidad,
             "cobertura_activos": entero("cobertura_activos", 100, 1, 100),
             "concurrencia": entero("concurrencia", 2, 1, 8),
             "iteraciones": entero("iteraciones", 3, 1, 10),
@@ -4253,6 +4257,11 @@ def _formulario_nuevo_encargo(app: AplicacionWeb, lang: str,
 </div>
 <fieldset class="campo"><legend>{_esc(t['modo'])}</legend>
 <div class="tarjetas-radio tres">{tarjetas_modo}</div></fieldset>
+<div class="campo"><label for="intensidad">Intensidad autorizada</label>
+<select id="intensidad" name="intensidad">
+<option value="suave">Suave (descubrimiento + sondas acotadas)</option>
+<option value="intenso">Intenso (más crawl/sondas/sqlmap si el contrato permite explotación; sin DoS, ritmo del contrato)</option>
+</select></div>
 <fieldset class="campo cuenta"><legend>{_esc(t['asis_cuenta_t'])}</legend>
 <div class="fila-3">
 <div class="campo"><label for="cuenta_usuario">{_esc(t['cuenta_usuario'])}</label>

@@ -32,6 +32,8 @@ from .especialistas import _base_url
 from .evidencia import redactar, redactar_argv
 from .defensa import paquete_defensa
 from .detectores import detectar_lote, diagnostico_sondas
+from .descubrimiento_web import (extraer_superficie,
+    hallazgos_superficie, normalizar, sondas_superficie)
 from .grafo import sincronizar_grafo
 from .distribuidor import Distribuidor, Trabajo, acciones_seguimiento
 from .egress import EgressError, aplicar_egress_sandbox
@@ -164,6 +166,7 @@ class Corrida:
                 contrato, contenedor=contenedor)
         self.aplicador_egress = aplicador_egress
         self._diagnostico_cadena: dict = {}
+        self._cobertura_web: dict = {}
 
     # -- pasos ------------------------------------------------------------
 
@@ -281,6 +284,87 @@ class Corrida:
         return registrados
 
 
+
+    def _descubrimiento_generico(self, encargo_id, tarea, simulacion,
+                                  presupuesto, ejecutadas):
+        """Crawl real mismo host + sondas según superficie hallada."""
+        if tarea.fase != "web":
+            return [], 0
+        contrato = self.orquestador.contrato_de(encargo_id)
+        config = self.estado.obtener_encargo(encargo_id).configuracion or {}
+        intenso = (config.get("intensidad") == "intenso"
+                   and "explotacion" in contrato.acciones_permitidas)
+        base = _base_url(tarea.host, tarea.puerto)
+        semillas = [base + "/", base + "/robots.txt",
+                    base + "/sitemap.xml", base + "/openapi.json"]
+        cola = list(semillas); visitadas=[]; formularios=[]; resultados=[]
+        es_juice = tarea.host in ("10.77.0.1", "localhost", "127.0.0.1")
+        limite = 60 if intenso else 16
+        while cola and len(visitadas) < limite and presupuesto[0] > 0:
+            url = cola.pop(0)
+            if url in visitadas or tuple(["curl","-s","-i","--max-time","10",url]) in ejecutadas:
+                continue
+            argv = ["curl","-s","-i","--max-time","10",url]
+            ejecutadas.add(tuple(argv)); presupuesto[0] -= 1
+            r = self.ejecutor.ejecutar(encargo_id, argv, accion=tarea.accion,
+                                       tarea_id=tarea.id, simulacion=simulacion)
+            r["especialista"]="descubrimiento-web"; r["iteracion"]=1
+            resultados.append(r); visitadas.append(url)
+            if simulacion or r.get("estado") != "ejecutado":
+                continue
+            superficie = extraer_superficie(str(r.get("salida") or ""), url)
+            es_juice = es_juice or superficie["es_juice"]
+            formularios += superficie["formularios"]
+            for enlace in superficie["enlaces"]:
+                if enlace not in visitadas and enlace not in cola:
+                    cola.append(enlace)
+        sondas = [] if simulacion else sondas_superficie(
+            visitadas, formularios, intenso=intenso,
+            ritmo=contrato.max_peticiones_por_segundo)
+        for argv in sondas:
+            if presupuesto[0] <= 0 or tuple(argv) in ejecutadas:
+                continue
+            ejecutadas.add(tuple(argv)); presupuesto[0] -= 1
+            r = self.ejecutor.ejecutar(encargo_id, argv, accion=tarea.accion,
+                                       tarea_id=tarea.id, simulacion=simulacion)
+            r["especialista"]="sondas-superficie"; r["iteracion"]=1
+            resultados.append(r)
+        hallazgos = 0
+        if not simulacion and resultados:
+            # Detectores genéricos + existentes sobre salidas reales.
+            previos = {(h.titulo.strip().lower(), h.host, h.puerto)
+                       for h in self.estado.listar_hallazgos(encargo_id)}
+            web = Web(self.orquestador)
+            for d in hallazgos_superficie(resultados, tarea.host, tarea.puerto):
+                if (d["titulo"].lower(), tarea.host, tarea.puerto) in previos:
+                    continue
+                if web.registrar_hallazgo(encargo_id, d["titulo"], d["severidad"],
+                        tarea.host, puerto=tarea.puerto, descripcion=d["descripcion"],
+                        evidencia=d["evidencia"], cwe=d["cwe"], tarea_id=tarea.id):
+                    hallazgos += 1
+            hallazgos += self._registrar_detectores(encargo_id, tarea, resultados)
+        self._cobertura_web = {
+            "modo": "simulacion" if simulacion else "real",
+            "intensidad": "intenso" if intenso else "suave",
+            "ritmo_contrato": contrato.max_peticiones_por_segundo,
+            "urls_descubiertas": len(set(visitadas+cola)),
+            "urls_visitadas": len(visitadas),
+            "formularios": len(formularios),
+            "parametros": sum(url.count("=") for url in visitadas),
+            "sondas_superficie": len(sondas),
+            "acciones_ejecutadas": sum(r.get("estado")=="ejecutado" for r in resultados),
+            "acciones_simuladas": sum(r.get("estado")=="simulado" for r in resultados),
+            "juice_shop_detectado": bool(es_juice),
+            "post_explotacion_permitida": "post_explotacion" in contrato.acciones_permitidas,
+            "dos": "prohibido siempre; el ritmo lo fija el contrato",
+        }
+        self.orquestador.registrar_evento(encargo_id, "cobertura_web",
+            f"Descubrimiento web {self._cobertura_web['modo']}: "
+            f"{len(visitadas)} URLs, {len(formularios)} formularios, "
+            f"{len(sondas)} sondas de superficie",
+            self._cobertura_web)
+        return resultados, hallazgos
+
     def _cadena_fase10(self, encargo_id: int, tarea, simulacion: bool,
                        presupuesto_acciones: list[int],
                        ejecutadas: set) -> tuple[list[dict], int]:
@@ -297,6 +381,10 @@ class Corrida:
         modelo sobre estas salidas (no se le envía el token).
         """
         if tarea.fase != "web":
+            return [], 0
+        if not simulacion and not self._cobertura_web.get("juice_shop_detectado"):
+            self._diagnostico_cadena = {"simulacion": simulacion,
+                "omitida": "sin huella Juice Shop; sondas genéricas de superficie aplicadas"}
             return [], 0
         base = _base_url(tarea.host, tarea.puerto)
         resultados: list[dict] = []
@@ -446,6 +534,8 @@ class Corrida:
             return [("recon", "Reconocimiento e inventario",
                      acciones_recon_base(tarea.host, tarea.puerto))]
         if tarea.fase == "web":
+            if self._cobertura_web.get("modo")=="real" and not self._cobertura_web.get("juice_shop_detectado"):
+                return []
             ritmo = self.orquestador.contrato_de(
                 tarea.encargo_id).max_peticiones_por_segundo
             unidades = [(e.clave, e.prompt,
@@ -499,6 +589,10 @@ class Corrida:
         iteraciones_hechas = 0
         for iteracion in range(1, iteraciones + 1):
             nuevas = 0
+            if iteracion == 1:
+                gen, hall_gen = self._descubrimiento_generico(
+                    encargo_id, tarea, simulacion, presupuesto_acciones, ejecutadas)
+                resultados += gen; hallazgos += hall_gen; nuevas += len(gen)
             for clave, prompt, base in self._unidades(tarea):
                 propuestas: list[dict] = []
                 if iteracion == 1:
@@ -625,9 +719,14 @@ class Corrida:
         for iteracion in range(1, iteraciones + 1):
             trabajos: list[Trabajo] = []
             if iteracion == 1:
-                trabajos += distribuidor.trabajos_para_objetivo(
-                    tarea.host, tarea.puerto, tarea_id=tarea.id,
-                    fase=tarea.fase, ritmo=ritmo)
+                gen, hall_gen = self._descubrimiento_generico(
+                    encargo_id, tarea, simulacion, presupuesto_acciones, ejecutadas)
+                resultados += gen; hallazgos += hall_gen
+                distribuidor._vistos |= ejecutadas
+                if simulacion or self._cobertura_web.get("juice_shop_detectado"):
+                    trabajos += distribuidor.trabajos_para_objetivo(
+                        tarea.host, tarea.puerto, tarea_id=tarea.id,
+                        fase=tarea.fase, ritmo=ritmo)
                 for trabajo in trabajos:
                     trabajo.accion = tarea.accion
             if not simulacion:
@@ -932,6 +1031,7 @@ class Corrida:
                      "cwe": h.cwe})}
                 for h in hallazgos],
             "diagnostico_sondas": diagnostico,
+            "cobertura_web": self._cobertura_web,
             "diagnostico_cadena": self._diagnostico_cadena,
             "grafo": sincronizar_grafo(self.estado, encargo_id),
         }
@@ -953,6 +1053,7 @@ class Corrida:
                 - presupuesto_acciones[0],
             "tareas": resultados,
             "hallazgos": len(hallazgos),
+            "cobertura_web": self._cobertura_web,
             "costo_usd": uso["gastado_usd"],
             "duracion_min": duracion_min,
             "informe": str(informe),
