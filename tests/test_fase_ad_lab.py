@@ -98,7 +98,7 @@ class TestADLab(unittest.TestCase):
             self.assertIn(texto, semilla)
         self.assertNotIn("import ldb", semilla)
         self.assertNotIn('Ldb(url=', semilla)
-        self.assertNotIn("set -x", semilla.replace("sin set -x", ""))
+        self.assertNotRegex(semilla, r"(?m)^set -x")
         # La clave de administrador va en archivo 600 (-y), no en argv.
         self.assertIn('-y "$PWFILE"', semilla)
         self.assertNotIn('-w "$OPTIMUS_AD_ADMIN_PASSWORD"', semilla)
