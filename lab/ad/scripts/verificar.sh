@@ -16,8 +16,8 @@ if [ -n "$puertos" ]; then echo "FALLA: DC publica puertos: $puertos" >&2; exit 
 interna=$(docker network inspect optimus-ad-lab-net -f '{{.Internal}}')
 [ "$interna" = true ] || { echo "FALLA: red AD no es interna" >&2; exit 1; }
 docker exec optimus-ad-dc samba-tool domain info 127.0.0.1 >/dev/null
-docker exec optimus-sandbox sh -c 'nc -z -w 5 10.77.10.10 389 && nc -z -w 5 10.77.10.10 445 && nc -z -w 5 10.77.10.10 88'
-if docker exec optimus-sandbox sh -c 'nc -z -w 3 1.1.1.1 443' 2>/dev/null; then
+docker exec --user operador optimus-sandbox sh -c 'nc -z -w 5 10.77.10.10 389 && nc -z -w 5 10.77.10.10 445 && nc -z -w 5 10.77.10.10 88'
+if docker exec --user operador optimus-sandbox sh -c 'nc -z -w 3 1.1.1.1 443' 2>/dev/null; then
   echo "FALLA: sandbox alcanza internet; reaplica egress" >&2; exit 1
 fi
 # Rechequeo final: nada de OK si el DC salio durante la verificacion.

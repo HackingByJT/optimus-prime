@@ -11,7 +11,7 @@ hay relay NTLM, coerción, DCSync, abuso de delegación ni explotación
 destructiva automática; tampoco se solicitan ni guardan hashes
 Kerberos completos. Las credenciales de una cuenta de auditoría, si
 el contrato las autoriza, viven solo en memoria/entorno o en un
-secreto montado del sandbox (``/run/secrets/...``), nunca en argv,
+secreto montado del sandbox (``/run/optimus-secrets/...``), nunca en argv,
 evidencia, informes ni SQLite.
 """
 
@@ -42,8 +42,8 @@ PUERTOS_AD = {
 }
 SCRIPTS_NMAP_RED = ("banner", "smb-protocols", "smb-security-mode",
                     "ldap-rootdse", "rdp-enum-encryption", "ssl-cert")
-SECRETO_LDAP = "/run/secrets/optimus-ldap-password"
-SECRETO_SMB = "/run/secrets/optimus-smb-credentials"
+SECRETO_LDAP = "/run/optimus-secrets/optimus-ldap-password"
+SECRETO_SMB = "/run/optimus-secrets/optimus-smb-credentials"
 
 _GRUPOS_PRIVILEGIADOS = (
     "domain admins", "enterprise admins", "schema admins",
@@ -202,7 +202,7 @@ def acciones_ldap(host: str, base_dn: str | None = None,
     """ldapsearch de solo lectura: anónimo o con secreto montado.
 
     La contraseña jamás va en argv: con ``usuario`` se lee del secreto
-    montado ``/run/secrets/optimus-ldap-password`` (``-y``).
+    montado ``/run/optimus-secrets/optimus-ldap-password`` (``-y``).
     """
     esquema = "ldaps" if ldaps else "ldap"
     puerto = 636 if ldaps else 389

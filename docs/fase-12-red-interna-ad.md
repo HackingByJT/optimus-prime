@@ -14,8 +14,8 @@ hash/secreto que venga en un archivo importado se redacta).
 
 Las credenciales de una cuenta de auditoría, si el contrato las
 autoriza, viven solo en memoria/entorno o en un secreto montado del
-sandbox (`/run/secrets/optimus-ldap-password`,
-`/run/secrets/optimus-smb-credentials`). Nunca en argv, evidencia,
+sandbox (`/run/optimus-secrets/optimus-ldap-password`,
+`/run/optimus-secrets/optimus-smb-credentials`). Nunca en argv, evidencia,
 informes ni SQLite: el validador del sandbox rechaza
 `ldapsearch -w` y `smbclient -U usuario%clave`.
 

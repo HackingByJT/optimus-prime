@@ -70,7 +70,7 @@ class TestPlanRed(unittest.TestCase):
                                   usuario="auditor@lab.local"):
             validar_argv(argv)
             self.assertNotIn("-w", argv)
-        self.assertIn("/run/secrets/optimus-ldap-password",
+        self.assertIn("/run/optimus-secrets/optimus-ldap-password",
                       acciones_ldap("10.0.0.10",
                                     usuario="auditor@lab.local")[0])
         validar_argv(acciones_smb("10.0.0.10")[0])

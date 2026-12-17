@@ -439,3 +439,8 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   confirmación. La descripción queda visible en la tarjeta y el
   detalle del encargo creado. Aislamiento total por empresa y
   textos en los seis idiomas. Versión 0.18.0, 420 pruebas.
+
+- **AD-Lab.11** ✅: Compose fuera de Swarm ignoraba uid/gid/mode de
+  los secretos; entrypoint del sandbox copia LDAP/SMB a tmpfs 0400
+  de `operador` y baja privilegios, sin warnings. Versión 0.18.1,
+  421 pruebas.

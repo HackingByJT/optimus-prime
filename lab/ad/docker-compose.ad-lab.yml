@@ -50,23 +50,22 @@ services:
     networks:
       optimus-ad-lab-net:
         ipv4_address: 10.77.10.11
-    # AD-Lab.10: secretos de Compose (no bind mounts). El archivo del
-    # host es 600 del usuario que lo generó (root en el VPS) y el
-    # sandbox corre como operador (uid 1000): montado tal cual,
-    # ldapsearch recibía «Permission denied». Con uid/gid/mode el
-    # secreto llega a /run/secrets como 0400 de operador, sin
-    # abrirlo a otros usuarios ni exponerlo en argv.
+    # AD-Lab.11: Compose fuera de Swarm ignora uid/gid/mode de los
+    # secretos (warnings en el VPS) y llegan 600 de root. El sandbox
+    # arranca como root solo para que su entrypoint copie LDAP/SMB a
+    # un tmpfs 0400 de operador y baje privilegios; las herramientas
+    # corren con docker exec --user operador. CHOWN/SETUID/SETGID son
+    # solo para esa copia y bajada; cap_drop ALL sigue en la base.
+    user: "0:0"
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+    tmpfs:
+      - /run/optimus-secrets:rw,noexec,nosuid,nodev,size=64k,mode=0700
     secrets:
-      - source: optimus-ldap-password
-        target: optimus-ldap-password
-        uid: "1000"
-        gid: "1000"
-        mode: 0o400
-      - source: optimus-smb-credentials
-        target: optimus-smb-credentials
-        uid: "1000"
-        gid: "1000"
-        mode: 0o400
+      - optimus-ldap-password
+      - optimus-smb-credentials
 
 networks:
   optimus-ad-lab-net:

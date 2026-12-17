@@ -12,7 +12,7 @@ RUN apt-get update \
       iproute2 iputils-ping ca-certificates iptables nftables \
       whatweb nikto sqlmap gobuster dirb hydra ffuf testssl.sh \
       aircrack-ng reaver iw wireless-tools ldap-utils smbclient \
-      libcap2-bin \
+      libcap2-bin util-linux \
  && rm -rf /var/lib/apt/lists/*
 
 # AD-Lab.5: Kali/Debian instala /usr/lib/nmap/nmap con file capabilities
@@ -36,14 +36,18 @@ COPY sandbox/usuarios.txt /usr/share/optimus/usuarios.txt
 COPY sandbox/claves.txt /usr/share/optimus/claves.txt
 
 # Usuario sin privilegios: el sandbox nunca corre como root.
-# uid/gid fijos: los secretos del laboratorio AD se montan 0400
-# para este usuario (ver lab/ad/docker-compose.ad-lab.yml).
+# uid/gid fijos: el entrypoint deja los secretos AD 0400 de este
+# usuario en tmpfs (ver lab/ad/docker-compose.ad-lab.yml).
 RUN useradd --uid 1000 --create-home --shell /bin/bash operador \
  && mkdir -p /trabajo \
  && chown operador:operador /trabajo
+
+COPY sandbox/entrypoint.sh /usr/local/bin/optimus-sandbox-entrypoint
+RUN chmod 0755 /usr/local/bin/optimus-sandbox-entrypoint
 
 USER operador
 WORKDIR /trabajo
 
 # Sin puertos expuestos: el sandbox solo sale hacia el contrato.
+ENTRYPOINT ["/usr/local/bin/optimus-sandbox-entrypoint"]
 CMD ["sleep", "infinity"]

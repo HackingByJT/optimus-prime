@@ -32,8 +32,8 @@ class TestADLab(unittest.TestCase):
         self.assertNotIn("ports:", compose)
         self.assertNotIn("0.0.0.0", compose)
         self.assertIn("mem_limit: 1536m", compose)
-        # AD-Lab.10: secreto de Compose; target = /run/secrets/<target>.
-        self.assertIn("target: optimus-ldap-password", compose)
+        # AD-Lab.11: secreto de Compose sin uid/gid/mode (Swarm).
+        self.assertIn("- optimus-ldap-password", compose)
         self.assertIn("privileged: true", compose)
 
     def test_subnet_contiene_dc_sandbox_y_gateway(self):
@@ -301,7 +301,7 @@ class TestADLab(unittest.TestCase):
             validar_argv(argv)
 
     def test_version_y_readme_w5_ad_lab(self):
-        self.assertEqual(__version__, "0.18.0")
+        self.assertEqual(__version__, "0.18.1")
         self.assertIn("Fase AD-Lab", leer("README.md"))
         self.assertIn("AD-Lab", leer("README.en.md"))
         self.assertIn("ocho", leer("README.md").lower())
@@ -606,20 +606,35 @@ if __name__ == "__main__":
     unittest.main()
 
 
-class TestADLab10SecretoSandbox(unittest.TestCase):
-    def test_secreto_ldap_llega_como_operador_0400(self):
+class TestADLab11SecretoSandbox(unittest.TestCase):
+    def test_compose_sin_uid_gid_mode_de_swarm(self):
         compose = leer("lab/ad/docker-compose.ad-lab.yml")
-        # Sin bind mount crudo: el 600 del host dejaba fuera a operador.
-        self.assertNotIn(":/run/secrets/optimus-ldap-password:ro", compose)
-        self.assertNotIn(":/run/secrets/optimus-smb-credentials:ro", compose)
+        for inutil in ('uid: "1000"', 'gid: "1000"', "mode: 0o400",
+                       "source: optimus-", "target: optimus-"):
+            self.assertNotIn(inutil, compose)
         for nombre in ("optimus-ldap-password", "optimus-smb-credentials"):
-            self.assertIn(f"source: {nombre}", compose)
-            self.assertIn(f"target: {nombre}", compose)
+            self.assertIn(f"- {nombre}", compose)
             self.assertIn(
                 f"file: ${{OPTIMUS_AD_LAB_DIR:-lab/ad}}/.lab-secrets/{nombre}",
                 compose)
-        self.assertEqual(compose.count('uid: "1000"'), 2)
-        self.assertEqual(compose.count('gid: "1000"'), 2)
-        self.assertEqual(compose.count("mode: 0o400"), 2)
-        # El uid del secreto es el de operador, fijado en la imagen.
-        self.assertIn("useradd --uid 1000", leer("sandbox/Dockerfile.kali"))
+        self.assertIn('user: "0:0"', compose)
+        self.assertIn("/run/optimus-secrets:rw,noexec,nosuid,nodev", compose)
+        for cap in ("CHOWN", "SETUID", "SETGID"):
+            self.assertIn(f"- {cap}", compose)
+
+    def test_entrypoint_copia_0400_y_baja_privilegios(self):
+        entry = leer("sandbox/entrypoint.sh")
+        self.assertIn("install -o \"$UID_USUARIO\" -g \"$GID_USUARIO\" -m 0400", entry)
+        self.assertIn("chmod 0700", entry)
+        self.assertIn("setpriv --reuid=", entry)
+        self.assertIn("--clear-groups", entry)
+        self.assertIn("--bounding-set=-all", entry)
+        dockerfile = leer("sandbox/Dockerfile.kali")
+        self.assertIn("useradd --uid 1000", dockerfile)
+        self.assertIn("util-linux", dockerfile)
+        self.assertIn("ENTRYPOINT", dockerfile)
+        corrida = leer("lab/ad/scripts/corrida.sh")
+        self.assertIn("-y /run/optimus-secrets/optimus-ldap-password", corrida)
+        self.assertIn("-A /run/optimus-secrets/optimus-smb-credentials", corrida)
+        self.assertNotIn("docker exec optimus-sandbox", corrida)
+        self.assertIn("docker exec --user operador optimus-sandbox", corrida)

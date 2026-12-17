@@ -950,9 +950,9 @@ _EXTRACTORES.update({
 
 # -- Fase 12: LDAP/SMB de solo lectura, sin credenciales en argv ------
 # La contraseña de auditoría solo puede venir de un secreto montado
-# del sandbox (/run/secrets/...): -w/--password en argv se rechaza.
-SECRETO_LDAP_PERMITIDO = "/run/secrets/optimus-ldap-password"
-SECRETO_SMB_PERMITIDO = "/run/secrets/optimus-smb-credentials"
+# del sandbox (/run/optimus-secrets/...): -w/--password en argv se rechaza.
+SECRETO_LDAP_PERMITIDO = "/run/optimus-secrets/optimus-ldap-password"
+SECRETO_SMB_PERMITIDO = "/run/optimus-secrets/optimus-smb-credentials"
 _RE_DN = re.compile(r"^[A-Za-z0-9_@. ,=+-]{1,256}$")
 _RE_FILTRO_LDAP = re.compile(r"^[A-Za-z0-9_@. ,=()|&!*<>~:+-]{1,512}$")
 _RE_ATRIBUTO_LDAP = re.compile(r"^[A-Za-z][A-Za-z0-9-]{0,63}$")

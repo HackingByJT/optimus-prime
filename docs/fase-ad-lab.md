@@ -75,7 +75,7 @@ siempre; el AD Lab no toca ARTEX ni publica nada.
 
 `corrida.sh` ejecuta desde `optimus-sandbox`: plan Fase 12, `nmap`
 con scripts seguros, DNS SRV, rootDSE anónimo, `ldapsearch`
-autenticado con secreto montado en `/run/secrets/...` (nunca argv) y
+autenticado con secreto en tmpfs `/run/optimus-secrets/...` (nunca argv) y
 `smbclient -L` anónimo/autenticado. Guarda salidas en
 `lab/ad/resultados/` (ignorado por Git) y compara contra
 `lab/ad/benchmark/esperado.json`: 15 hallazgos esperados de nmap/LDIF
@@ -266,3 +266,15 @@ tenía el mismo problema, tapado por el `|| true`.
   tocar el 600 del host y sin viajar en argv.
 - `operador` tiene uid fijo 1000 en `sandbox/Dockerfile.kali`, para
   que el dueño del secreto no dependa del orden de creación.
+
+## AD-Lab.11 — Compose ignora uid/gid/mode fuera de Swarm
+
+En el VPS, Compose avisó que `uid`, `gid` y `mode` de los secretos
+no se soportan fuera de Swarm y los ignoró: el secreto siguió 600 de
+root y `ldapsearch` recibió «Permission denied». Corrección de raíz:
+sin esos campos (sin warnings), el sandbox del laboratorio arranca
+como root solo para que su entrypoint copie LDAP/SMB a un tmpfs
+`/run/optimus-secrets` 0400 de `operador` (directorio 0700) y baje
+privilegios con `setpriv` sin capabilities. Las herramientas de la
+corrida usan `docker exec --user operador`. El 600 del host no se
+toca y ningún secreto viaja en argv.
