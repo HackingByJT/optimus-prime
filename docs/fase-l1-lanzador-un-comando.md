@@ -1,4 +1,4 @@
-# Fase L1.1 — Lanzador de un comando
+# Fase L1.2 — Lanzador de un comando
 
 Sobre `5a8aaeb` (pulido visual W3 de Claude Code, intacto). Se acabó pegar
 cuatro comandos en el VPS y otro en PowerShell cada vez: un comando por lado.
@@ -13,8 +13,13 @@ git pull
 bash scripts/instalar-optimus-abrir.sh
 ```
 
-Eso deja el comando `optimus-abrir` en `/usr/local/bin`, enlazado al script
-del repositorio: cada actualización futura lo mantiene al día solo.
+Eso deja el comando `optimus-abrir` en `/usr/local/bin`: un envoltorio
+ejecutable fuera del repositorio que llama con `bash` al script rastreado.
+El instalador no hace `chmod` sobre ningún archivo del repo —ese cambio de
+modo bloqueaba el `git pull` en el VPS— y cada actualización futura del
+lanzador se usa sola, sin reinstalar. Si una instalación antigua dejó el
+script rastreado con otro modo, el lanzador lo normaliza cuando el
+contenido es idéntico; un cambio de contenido sigue bloqueando.
 
 ### 2. En tu PC Windows (una sola vez)
 

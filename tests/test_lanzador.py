@@ -162,19 +162,75 @@ class LanzadorVpsTest(unittest.TestCase):
                 panel.kill()
                 panel.wait(timeout=5)
 
-    def test_instalador_deja_comando_enlazado(self) -> None:
+    def test_instalador_envuelve_sin_tocar_el_rastreado(self) -> None:
         destino = Path(self.tmp.name) / "bin" / "optimus-abrir"
         scripts = self.repo / "scripts"
         scripts.mkdir()
-        shutil.copy(ABRIR, scripts / "optimus-abrir")
+        origen = scripts / "optimus-abrir"
+        shutil.copy(ABRIR, origen)
+        origen.chmod(0o644)
+        contenido = origen.read_bytes()
         r = subprocess.run(
             ["bash", str(INSTALAR), str(self.repo), str(destino)],
             text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             timeout=20)
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertTrue(destino.is_symlink())
+        # Ni modo ni contenido del archivo rastreado cambian: eso era lo
+        # que bloqueaba el git pull en el VPS.
+        self.assertEqual(origen.stat().st_mode & 0o777, 0o644)
+        self.assertEqual(origen.read_bytes(), contenido)
+        self.assertFalse(destino.is_symlink())
         self.assertTrue(os.access(destino, os.X_OK))
+        self.assertIn("exec bash", destino.read_text(encoding="utf-8"))
         self.assertIn("optimus-abrir", r.stdout)
+        # El envoltorio ejecuta el lanzador del repo aunque no sea +x.
+        r2 = subprocess.run([str(destino), "--sin-actualizar"],
+                            env=self.env, text=True,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            timeout=20)
+        self.assertEqual(r2.returncode, 0, r2.stderr)
+        self.assertTrue(self.registro.exists())
+
+    def _repo_con_lanzador_rastreado(self) -> Path:
+        scripts = self.repo / "scripts"
+        scripts.mkdir()
+        propio = scripts / "optimus-abrir"
+        propio.write_text("# lanzador viejo\n", encoding="utf-8")
+        propio.chmod(0o644)
+        _git(self.repo, "add", "scripts/optimus-abrir")
+        _git(self.repo, "commit", "-qm", "lanzador")
+        return self._con_origen()
+
+    def test_solo_modo_propio_no_bloquea_actualizar(self) -> None:
+        clon = self._repo_con_lanzador_rastreado()
+        # La actualización modifica el propio lanzador…
+        propio = self.repo / "scripts" / "optimus-abrir"
+        propio.write_text("# lanzador nuevo\n", encoding="utf-8")
+        _git(self.repo, "add", "scripts/optimus-abrir")
+        _git(self.repo, "commit", "-qm", "lanzador nuevo")
+        _git(self.repo, "push", "-q", "origin", "project")
+        # …y en el VPS el instalador antiguo le había hecho chmod +x.
+        (clon / "scripts" / "optimus-abrir").chmod(0o755)
+        env = {**self.env, "OPTIMUS_DIR": str(clon)}
+        r = self._correr(env=env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(
+            (clon / "scripts" / "optimus-abrir").read_text(),
+            "# lanzador nuevo\n")
+        self.assertTrue(self.registro.exists())
+
+    def test_contenido_propio_modificado_sigue_bloqueando(self) -> None:
+        clon = self._repo_con_lanzador_rastreado()
+        propio = clon / "scripts" / "optimus-abrir"
+        propio.write_text("# cambio local de contenido\n", encoding="utf-8")
+        propio.chmod(0o755)
+        env = {**self.env, "OPTIMUS_DIR": str(clon)}
+        r = self._correr(env=env)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("scripts/optimus-abrir", r.stderr)
+        self.assertFalse(self.registro.exists())
+        self.assertEqual(propio.read_text(),
+                         "# cambio local de contenido\n")
 
 
 class LanzadorWindowsTest(unittest.TestCase):

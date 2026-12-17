@@ -72,6 +72,27 @@ if [ "$ACTUALIZAR" -eq 1 ]; then
   RAMA_ACTUAL="$(git symbolic-ref --quiet --short HEAD 2>/dev/null || true)"
   [ "$RAMA_ACTUAL" = "$RAMA" ] || \
     error "el repo está en la rama '${RAMA_ACTUAL:-desconocida}', no en '$RAMA'; no toco nada"
+  # Instaladores antiguos hacían chmod +x sobre este mismo script
+  # rastreado (100644 en el repo) y ese solo cambio de modo bloqueaba
+  # el pull. Si el contenido en HEAD, índice y disco es idéntico, se
+  # restaura únicamente el modo rastreado; cualquier cambio de
+  # contenido sigue bloqueando abajo.
+  PROPIO="scripts/optimus-abrir"
+  if git ls-files --error-unmatch -- "$PROPIO" >/dev/null 2>&1; then
+    BLOB_HEAD="$(git rev-parse "HEAD:$PROPIO" 2>/dev/null || true)"
+    BLOB_INDICE="$(git rev-parse ":$PROPIO" 2>/dev/null || true)"
+    BLOB_DISCO="$(git hash-object -- "$PROPIO" 2>/dev/null || true)"
+    if [ -n "$BLOB_HEAD" ] && [ "$BLOB_HEAD" = "$BLOB_INDICE" ] && \
+       [ "$BLOB_HEAD" = "$BLOB_DISCO" ]; then
+      git restore --staged -- "$PROPIO" 2>/dev/null || true
+      MODO_HEAD="$(git ls-tree HEAD -- "$PROPIO" | cut -d' ' -f1)"
+      if [ "$MODO_HEAD" = "100755" ]; then
+        chmod +x -- "$PROPIO" 2>/dev/null || true
+      else
+        chmod -x -- "$PROPIO" 2>/dev/null || true
+      fi
+    fi
+  fi
   # Bloquean solo los cambios en archivos rastreados. Los datos de
   # operación del VPS (estado.db, evidencia, informes, resultados) viven
   # sin rastrear dentro del repo y nunca deben impedir actualizar.

@@ -204,7 +204,7 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   322/322 pruebas, rutas 2–13 ms. Detalle en
   [`fase-w3-pulido-visual.md`](fase-w3-pulido-visual.md).
 
-## Fase L1.1 — Lanzador de un comando ✅ (actual)
+## Fase L1.2 — Lanzador de un comando ✅ (actual)
 
 - Sobre `5a8aaeb` (diseño Claude intacto). En el VPS, `optimus-abrir`
   actualiza con `git pull --ff-only` sin pisar cambios locales, detiene
@@ -219,5 +219,9 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   resultados) ya no bloquea actualizar; solo bloquean cambios en
   archivos rastreados o sin rastrear que choquen con rutas del pull,
   listados en el error. `.gitignore` cubre ese runtime.
-- 331 pruebas automatizadas en verde. Detalle en
+- L1.2: el instalador ya no hace `chmod +x` sobre el script rastreado
+  (eso bloqueaba el `git pull` en el VPS): instala un envoltorio
+  ejecutable fuera del repo que llama con `bash` al lanzador, y el
+  lanzador tolera que su propio archivo difiera solo en el modo.
+- 333 pruebas automatizadas en verde. Detalle en
   [`fase-l1-lanzador-un-comando.md`](fase-l1-lanzador-un-comando.md).
