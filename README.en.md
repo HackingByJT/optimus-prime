@@ -19,8 +19,8 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache-2.0 license"></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab" alt="Python 3.11 or later">
-  <img src="https://img.shields.io/badge/status-Phase%202%20%C2%B7%20orchestrator-orange" alt="Status: Phase 2, orchestrator">
-  <img src="https://img.shields.io/badge/tests-67%20OK-brightgreen" alt="Tests: 67 OK">
+  <img src="https://img.shields.io/badge/status-Phase%203%20%C2%B7%20models-orange" alt="Status: Phase 3, models">
+  <img src="https://img.shields.io/badge/tests-80%20OK-brightgreen" alt="Tests: 80 OK">
   <img src="https://img.shields.io/badge/languages-Spanish%20%C2%B7%20English-red" alt="Languages: Spanish and English">
 </p>
 
@@ -52,9 +52,9 @@ Optimus Prime runs a red team engagement the way a professional team would, not 
 
 Multilingual by design: Spanish (Latin American) by default and English available in the README and the CLI (`--lang en` or `OPTIMUS_LANG=en`). Descriptions are translated; commands and code stay in English. See [`docs/i18n.md`](docs/i18n.md).
 
-## Current status: Phase 2 (orchestrator and phase agents)
+## Current status: Phase 3 (tiered models with a hard spend cap)
 
-Phase 0 built the secure base, Phase 1 the Kali sandbox (prepared locally, Contabo deployment pending), and **Phase 2 adds the orchestrator**: the contract becomes an engagement with a recon → web → report plan, SQLite state, and specialists with bounded context. There is no LLM brain yet (Phase 4): specialists run what an injected executor gives them inside the sandbox.
+Phase 0 built the secure base, Phase 1 the Kali sandbox (deployed on Contabo with contract-only egress, verified: target 200, internet blocked), Phase 2 the orchestrator, and **Phase 3 adds the tiered brain**: DeepSeek Flash (`eco`) for recon/web, DeepSeek V4 Pro (`pro`) for planning/report, and free local Ollama as fallback, with a **hard per-engagement spend cap**, automatic degradation, and bounded context. The key lives only in the `DEEPSEEK_API_KEY` environment variable.
 
 - ✅ JSON scope contract with strict validation (IP/CIDR/domain targets, time window, allowed and forbidden actions, rate limits).
 - ✅ Security gate that denies any target or action outside the contract, with a global stop.
@@ -62,7 +62,8 @@ Phase 0 built the secure base, Phase 1 the Kali sandbox (prepared locally, Conta
 - ✅ CLI to validate contracts and record/verify evidence, in Spanish and English.
 - ✅ Kali sandbox with contract-only egress and persistent tmux sessions. See [`docs/fase-1-sandbox.md`](docs/fase-1-sandbox.md) (Spanish).
 - ✅ Orchestrator with phase plan, SQLite state (engagements, targets, tasks, findings, events), gate on every action, global stop and resume. Recon (nmap XML parser, in-scope inventory only), web (findings with severity/CWE) and report (`informe.md` in Spanish) specialists. See [`docs/fase-2-orquestador.md`](docs/fase-2-orquestador.md) (Spanish).
-- ✅ **67 automated tests, all passing.**
+- ✅ Tiered models with a hard budget, eco/pro/local degradation, and an LLM executor whose actions pass through the gate. See [`docs/fase-3-modelos.md`](docs/fase-3-modelos.md).
+- ✅ **80 automated tests, all passing.**
 
 The following phases are in [`docs/roadmap.md`](docs/roadmap.md) (currently in Spanish).
 
@@ -155,16 +156,16 @@ When numbers measured by us exist, they will be published here with their method
 |---|---|---|
 | 0 | Secure foundation: contract, gate, evidence, CLI | ✅ Done |
 | 1 | Kali sandbox and isolated lab on Contabo | ✅ Prepared locally; deployment pending |
-| 2 | Orchestrator and agents by phase | ✅ Done (67 tests OK) |
-| 3 | Knowledge graph and reporting | Pending |
-| 4 | Tiered models and free local mode | Pending |
+| 2 | Orchestrator and agents by phase | ✅ Done |
+| 3 | Tiered models and spend cap | ✅ Done (80 tests OK) |
+| 4 | Knowledge graph and reporting | Pending |
 | 5 | MCP for Claude Code and Codex | Pending |
 | 6 | Measurable quality: lab benchmark | Pending |
 | 7 | Verifiable defense: attack → defend → verify | Pending |
 
 Detail in [`docs/roadmap.md`](docs/roadmap.md) (currently in Spanish).
 
-## Installation and use (Phase 2)
+## Installation and use (Phase 3)
 
 Requirements: Python 3.11 or later. No external dependencies in this phase.
 
