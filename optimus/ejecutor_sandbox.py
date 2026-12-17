@@ -19,6 +19,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from urllib.parse import urlparse
 
+from .evidencia import redactar, redactar_argv
+
 BINARIOS_PERMITIDOS = ("curl", "nmap", "dig", "nc", "whatweb",
                        "nikto", "sqlmap", "gobuster", "hydra", "ffuf",
                        "testssl.sh", "airodump-ng", "aircrack-ng",
@@ -163,6 +165,27 @@ def _objetivo_curl(args: list[str]) -> tuple[str, int | None]:
     if parsed.username or parsed.password:
         raise ArgvRechazado("URL con credenciales no permitida")
     puerto = parsed.port or (443 if parsed.scheme == "https" else 80)
+    # Fase 10: la URL que el servidor descargaría (imageUrl) también
+    # es un destino: solo el propio objetivo o su loopback, mismo
+    # puerto. Nunca terceros ni metadata cloud, aunque el modelo lo
+    # proponga; la puerta solo ve el host exterior del argv.
+    for i, arg in enumerate(args[:-1]):
+        if arg not in ("-d", "--data", "--data-raw", "--json"):
+            continue
+        for destino in re.findall(
+                r'"imageUrl"\s*:\s*"([^"]+)"', args[i + 1]):
+            interno = urlparse(destino)
+            host_interno = (interno.hostname or "").lower()
+            puerto_interno = interno.port or (
+                443 if interno.scheme == "https" else 80)
+            if interno.scheme not in ("http", "https") or \
+                    host_interno not in (
+                        "localhost", "127.0.0.1",
+                        parsed.hostname.lower()) or \
+                    puerto_interno != puerto:
+                raise ArgvRechazado(
+                    "imageUrl solo permite el propio objetivo o su "
+                    f"loopback en el puerto {puerto}: {destino!r}")
     return _validar_host(parsed.hostname), puerto
 
 
@@ -946,7 +969,7 @@ class EjecutorSandbox:
             self.orquestador.registrar_evento(
                 encargo_id, "argv_rechazado",
                 f"Argv rechazado sin ejecutar: {exc}",
-                {"argv": argv if isinstance(argv, list) else str(argv),
+                {"argv": redactar_argv(argv),
                  "motivo": str(exc), "tarea": tarea_id})
             return {"estado": "denegado", "motivo": str(exc),
                     "argv": argv}
@@ -964,7 +987,7 @@ class EjecutorSandbox:
                               f"el ritmo del contrato ({ritmo}/s)")
                     self.orquestador.registrar_evento(
                         encargo_id, "argv_rechazado", motivo,
-                        {"argv": list(argv), "motivo": motivo,
+                        {"argv": redactar_argv(argv), "motivo": motivo,
                          "tarea": tarea_id})
                     return {"estado": "denegado", "motivo": motivo,
                             "argv": list(argv)}
@@ -983,8 +1006,8 @@ class EjecutorSandbox:
         if simulacion:
             self.orquestador.registrar_evento(
                 encargo_id, "accion_simulada",
-                f"[simulación] {' '.join(comando)}",
-                {"argv": list(argv), "host": objetivo.host,
+                f"[simulación] {' '.join(redactar_argv(comando))}",
+                {"argv": redactar_argv(argv), "host": objetivo.host,
                  "puerto": objetivo.puerto, "tarea": tarea_id})
             return {"estado": "simulado", "argv": list(argv),
                     "comando": comando, "host": objetivo.host,
@@ -1001,11 +1024,11 @@ class EjecutorSandbox:
         salida, truncada = self._truncar(salida)
         self.orquestador.registrar_evento(
             encargo_id, "accion_sandbox",
-            f"{' '.join(argv)} → código {codigo} "
+            f"{' '.join(redactar_argv(argv))} → código {codigo} "
             f"({objetivo.host}:{objetivo.puerto})",
-            {"argv": list(argv), "host": objetivo.host,
+            {"argv": redactar_argv(argv), "host": objetivo.host,
              "puerto": objetivo.puerto, "codigo": codigo,
-             "salida": salida, "truncada": truncada, "tarea": tarea_id})
+             "salida": redactar(salida), "truncada": truncada, "tarea": tarea_id})
         return {"estado": "ejecutado", "argv": list(argv),
                 "comando": comando, "host": objetivo.host,
                 "puerto": objetivo.puerto, "codigo": codigo,

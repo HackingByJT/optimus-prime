@@ -25,16 +25,30 @@ def _lock_para(ruta: Path) -> threading.RLock:
     with _LOCKS_GUARDIA:
         return _LOCKS.setdefault(clave, threading.RLock())
 _PATRONES_SECRETO = (
-    re.compile(r"(?i)(api[_-]?key|token|password|contrasena|secret)\s*[:=]\s*\S+"),
-    re.compile(r"Bearer\s+[A-Za-z0-9._\-]+"),
+    re.compile(r"(?i)(api[_-]?key|token|password|contrasena|secret)"
+               r"\s*[:=]\s*\S+"),
+    re.compile(r"(?i)Bearer\s+[A-Za-z0-9._\-]+"),
+    re.compile(r"(?i)(Authorization|Cookie)\s*:\s*[^\s\"']+"
+               r"(?:\s+[^\s\"']+)?"),
+    # JWT suelto en cualquier salida (login de laboratorio incluido).
+    re.compile(r"eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}"
+               r"\.[A-Za-z0-9_-]{8,}"),
 )
 
 
 def redactar(texto: str) -> str:
     """Oculta secretos evidentes antes de persistir evidencia."""
+    texto = str(texto)
     for patron in _PATRONES_SECRETO:
         texto = patron.sub("[REDACTADO]", texto)
     return texto
+
+
+def redactar_argv(argv) -> list:
+    """Copia del argv sin tokens: lo que se persiste/muestra."""
+    if not isinstance(argv, (list, tuple)):
+        return [redactar(str(argv))]
+    return [redactar(str(a)) for a in argv]
 
 
 def _hash_evento(previo: str, evento: dict) -> str:
@@ -61,7 +75,8 @@ def registrar(ruta: str | Path, tipo: str, detalle: str, datos: dict | None = No
             "fecha": datetime.now(timezone.utc).isoformat(),
             "tipo": tipo,
             "detalle": redactar(detalle),
-            "datos": datos or {},
+            "datos": json.loads(redactar(json.dumps(
+                datos or {}, ensure_ascii=False))),
         }
         previo = _ultimo_hash(ruta)
         registro = {**evento, "previo": previo,

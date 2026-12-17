@@ -1,6 +1,7 @@
 """Interfaz web profesional en localhost (Fase 9).
 
-Rediseño completo del panel de la Fase 7 tras compararlo con ARTEX:
+Rediseño completo del panel de la Fase 7 tras compararlo con ARTEX
+(red de activos interactiva de la Fase 10):
 barra lateral con secciones, tarjetas KPI, gráficas SVG propias,
 feed de actividad, hallazgos filtrables, grafo de activos visual,
 benchmark, modelos, evidencia, WiFi y ajustes. Diseño propio de
@@ -18,6 +19,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import html
+import itertools
 import json
 import math
 import os
@@ -191,6 +193,28 @@ _TEXTOS = {
         "con_evidencia": "Con evidencia",
         "metodologia": "Índice transparente 0-100: cobertura ponderada 60, evidencia 25, profundidad crítica/alta 15. Sin datos no se inventa ganador.",
         "historial": "Índice por encargo",
+        "grafo_leyenda": "Leyenda",
+        "grafo_filtros": "Filtros",
+        "grafo_detalle": "Detalle del nodo",
+        "grafo_clic_nodo": "Haz clic en un nodo para ver su detalle y conexiones.",
+        "grafo_ayuda": "Arrastra para mover · rueda o pellizca para zoom · clic en un nodo para detalle · doble clic en un grupo de endpoints para expandirlo",
+        "grafo_clave": "Clave",
+        "grafo_conexiones": "Conexiones",
+        "grafo_sin_conexiones": "Sin conexiones registradas.",
+        "grafo_miembros": "Endpoints del grupo",
+        "grafo_expandir": "Expandir grupo",
+        "grafo_colapsar": "Colapsar grupo",
+        "grafo_agrupar": "Agrupar endpoints por prefijo",
+        "grafo_zoom_mas": "Acercar",
+        "grafo_zoom_menos": "Alejar",
+        "grafo_zoom_restablecer": "Restablecer vista",
+        "grafo_truncado": "Mostrando {mostrados} de {total} nodos (límite de render); la tabla completa sigue abajo.",
+        "nodo_objetivo": "Objetivo",
+        "nodo_servicio": "Servicio",
+        "nodo_endpoint": "Endpoint",
+        "nodo_hallazgo": "Hallazgo",
+        "nodo_credencial_laboratorio": "Credencial de laboratorio",
+        "nodo_grupo_endpoint": "Grupo de endpoints",
         "seccion_operacion": "Operación",
         "seccion_analisis": "Análisis",
         "seccion_sistema": "Sistema",
@@ -330,6 +354,28 @@ _TEXTOS = {
         "con_evidencia": "With evidence",
         "metodologia": "Transparent 0-100 index: weighted coverage 60, evidence 25, critical/high depth 15. No data, no invented winner.",
         "historial": "Index by engagement",
+        "grafo_leyenda": "Legend",
+        "grafo_filtros": "Filters",
+        "grafo_detalle": "Node detail",
+        "grafo_clic_nodo": "Click a node to see its detail and connections.",
+        "grafo_ayuda": "Drag to pan · wheel or pinch to zoom · click a node for detail · double-click an endpoint group to expand it",
+        "grafo_clave": "Key",
+        "grafo_conexiones": "Connections",
+        "grafo_sin_conexiones": "No recorded connections.",
+        "grafo_miembros": "Endpoints in group",
+        "grafo_expandir": "Expand group",
+        "grafo_colapsar": "Collapse group",
+        "grafo_agrupar": "Group endpoints by prefix",
+        "grafo_zoom_mas": "Zoom in",
+        "grafo_zoom_menos": "Zoom out",
+        "grafo_zoom_restablecer": "Reset view",
+        "grafo_truncado": "Showing {mostrados} of {total} nodes (render limit); the full table is below.",
+        "nodo_objetivo": "Target",
+        "nodo_servicio": "Service",
+        "nodo_endpoint": "Endpoint",
+        "nodo_hallazgo": "Finding",
+        "nodo_credencial_laboratorio": "Lab credential",
+        "nodo_grupo_endpoint": "Endpoint group",
         "seccion_operacion": "Operations",
         "seccion_analisis": "Analysis",
         "seccion_sistema": "System",
@@ -607,45 +653,57 @@ padding:1.1rem 1.15rem;box-shadow:var(--sombra);display:flex;flex-direction:colu
 .gauge-num{font-size:2.3rem;font-weight:800;letter-spacing:-.03em}
 .comparativa{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:1.2rem}
 .comparativa .bloque{background:rgba(148,163,184,.04);border:1px solid var(--borde);border-radius:12px;padding:1rem}
-/* ---- grafo / red ---- */
-.red{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:1rem}
-.red-lienzo{position:relative;min-width:0}
-.grafo-svg{width:100%;height:560px;display:block;cursor:grab;touch-action:none;user-select:none;
-background:radial-gradient(circle at 50% 50%,rgba(59,130,246,.07),transparent 65%),
+/* ---- grafo / red (Fase 10, tema SaaS) ---- */
+.grafo-red{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:1rem;align-items:start}
+.grafo-principal{min-width:0}
+.grafo-barra{display:flex;flex-wrap:wrap;gap:.45rem 1.1rem;align-items:center;margin:0 0 .7rem}
+.grafo-leyenda{display:flex;flex-wrap:wrap;gap:.35rem .9rem;font-size:.8rem;color:var(--suave)}
+.grafo-leyenda .titulo{font-weight:700;color:var(--texto);text-transform:uppercase;letter-spacing:.07em;font-size:.7rem}
+.grafo-leyenda .item{display:inline-flex;align-items:center;gap:.38rem}
+.grafo-leyenda .punto-tipo{width:10px;height:10px;border-radius:50%;flex:none;box-shadow:0 0 0 2px rgba(255,255,255,.08)}
+.grafo-ayuda{margin-left:auto;color:var(--tenue);font-size:.74rem}
+.grafo-escenario{position:relative}
+.grafo-svg{width:100%;height:auto;display:block;cursor:grab;touch-action:none;user-select:none;
+background:radial-gradient(circle at 50% 45%,rgba(59,130,246,.09),transparent 65%),
 repeating-linear-gradient(0deg,transparent 0 31px,rgba(148,163,184,.04) 31px 32px),
 repeating-linear-gradient(90deg,transparent 0 31px,rgba(148,163,184,.04) 31px 32px),#070c18;
 border:1px solid var(--borde);border-radius:12px}
-.grafo-svg.arrastrando{cursor:grabbing}
-.grafo-svg text{fill:var(--suave);font-size:10.5px;font-family:var(--fuente);pointer-events:none}
-.grafo-svg .anillo{fill:none;stroke:rgba(148,163,184,.07);stroke-dasharray:3 5}
-.grafo-svg .arista{stroke:rgba(148,163,184,.32);stroke-width:1.3;fill:none;transition:opacity .2s,stroke .2s}
-.grafo-svg .arista.resaltada{stroke:var(--azul2);stroke-width:2;opacity:1}
+.grafo-svg:active{cursor:grabbing}
+.grafo-svg text{fill:var(--texto);font-size:11px;font-family:var(--fuente)}
+.grafo-svg .etiqueta-nodo{font-size:10.5px;font-weight:600;fill:var(--suave);paint-order:stroke;stroke:#070c18;stroke-width:3.5px;stroke-linejoin:round;pointer-events:none}
+.grafo-svg .nodo:hover .etiqueta-nodo,.grafo-svg .nodo.seleccionado .etiqueta-nodo{fill:var(--texto)}
+.grafo-svg .conteo-grupo{font-size:12px;font-weight:800;fill:#fff;pointer-events:none}
+.grafo-svg .conteo-arista{font-size:10px;font-weight:700;fill:var(--azul2);paint-order:stroke;stroke:#070c18;stroke-width:3px;pointer-events:none}
 .grafo-svg .nodo{cursor:pointer;transition:opacity .2s}
-.grafo-svg .nodo circle.cuerpo{stroke:#0b1222;stroke-width:2.5;transition:r .15s}
-.grafo-svg .nodo:hover circle.cuerpo{stroke:#fff}
-.grafo-svg .nodo .halo{fill:none;stroke-width:2.5}
-.grafo-svg .nodo.seleccionado circle.cuerpo{stroke:#fff;stroke-width:3}
-.grafo-svg .nodo.seleccionado text,.grafo-svg .nodo:hover text{fill:var(--texto)}
-.grafo-svg.enfocado .nodo:not(.vecino):not(.seleccionado),.grafo-svg.enfocado .arista:not(.resaltada){opacity:.15}
-.grafo-svg .oculto{display:none}
-.controles-zoom{position:absolute;top:.7rem;right:.7rem;display:flex;flex-direction:column;gap:.3rem}
-.controles-zoom button{width:32px;height:32px;padding:0;justify-content:center;background:rgba(19,29,52,.92);
-border:1px solid var(--borde2);color:var(--texto)}
-.controles-zoom svg{width:15px;height:15px}
-.ayuda-grafo{position:absolute;left:.8rem;bottom:.6rem;font-size:.72rem;color:var(--tenue);pointer-events:none}
-.red-lado{display:flex;flex-direction:column;gap:.9rem;min-width:0}
-.panel-lado{background:rgba(148,163,184,.04);border:1px solid var(--borde);border-radius:12px;padding:.85rem .95rem}
-.panel-lado h4{margin:0 0 .6rem;color:var(--texto);font-size:.82rem;text-transform:uppercase;letter-spacing:.07em}
-.filtros{display:flex;flex-direction:column;gap:.3rem}
-.filtros label{display:flex;align-items:center;gap:.5rem;font-weight:500;font-size:.84rem;color:var(--suave);cursor:pointer}
-.filtros input{width:auto;margin:0;accent-color:var(--azul)}
-.filtros .muestra{width:11px;height:11px;border-radius:50%;flex:none}
-.filtros .cuenta{margin-left:auto;color:var(--tenue);font-variant-numeric:tabular-nums;font-size:.76rem}
-.detalle-nodo{font-size:.84rem;min-height:120px}
-.detalle-nodo dl{display:grid;grid-template-columns:auto 1fr;gap:.3rem .7rem;margin:.5rem 0}
-.detalle-nodo dt{color:var(--tenue)}.detalle-nodo dd{margin:0;word-break:break-word}
-.detalle-nodo ul{margin:.3rem 0 0;padding-left:1.1rem;color:var(--suave)}
-.detalle-nodo .titulo-nodo{font-weight:650;font-size:.92rem;margin:.35rem 0;word-break:break-word}
+.grafo-svg .nodo .forma{stroke:#0b1222;stroke-width:2;transition:opacity .15s}
+.grafo-svg .nodo:hover .forma,.grafo-svg .nodo:focus .forma{stroke:#fff;stroke-width:2.4}
+.grafo-svg .nodo:focus{outline:none}
+.grafo-svg .nodo.seleccionado .forma{stroke:#fff;stroke-width:3;filter:drop-shadow(0 0 8px rgba(96,165,250,.9))}
+.grafo-svg .nodo.atenuado,.grafo-svg .arista.atenuada{opacity:.12}
+.grafo-svg .arista{transition:opacity .2s}
+.grafo-svg .arista path{fill:none;stroke:rgba(148,163,184,.38);stroke-width:1.3}
+.grafo-svg .arista.resaltada path{stroke:var(--azul2);stroke-width:2.4;opacity:1}
+.grafo-controles{position:absolute;top:.7rem;right:.7rem;display:flex;flex-direction:column;gap:.3rem}
+.grafo-controles button{width:32px;height:32px;padding:0;justify-content:center;font-size:1rem;line-height:1;
+background:rgba(19,29,52,.92);border:1px solid var(--borde2);color:var(--texto)}
+.grafo-filtros{display:flex;flex-wrap:wrap;gap:.7rem;margin-top:.8rem;font-size:.84rem}
+.grafo-filtros fieldset{border:1px solid var(--borde);background:rgba(148,163,184,.04);border-radius:12px;
+padding:.5rem .85rem .65rem;margin:0;display:flex;flex-wrap:wrap;gap:.35rem 1rem}
+.grafo-filtros legend{color:var(--tenue);font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:0 .3rem}
+.grafo-filtros label{display:inline-flex;align-items:center;gap:.4rem;font-weight:500;font-size:.83rem;color:var(--suave);cursor:pointer}
+.grafo-filtros input{width:auto;margin:0;accent-color:var(--azul)}
+.grafo-detalle{background:rgba(148,163,184,.04);border:1px solid var(--borde);border-radius:12px;padding:.9rem 1rem;
+min-height:200px;max-height:760px;overflow:auto;font-size:.84rem}
+.grafo-detalle h4{margin:.1rem 0 .65rem;color:var(--texto);font-size:.78rem;text-transform:uppercase;letter-spacing:.07em}
+.grafo-detalle .etiqueta-detalle{font-weight:650;font-size:.92rem;word-break:break-word;margin:.45rem 0}
+.grafo-detalle table{font-size:.8rem;margin-bottom:.6rem}
+.grafo-detalle td{padding:.35rem .4rem;word-break:break-word}
+.grafo-detalle code{font-size:.76rem}
+.grafo-detalle .conexion{display:block;width:100%;text-align:left;white-space:normal;background:var(--panel2);
+border:1px solid var(--borde);color:var(--texto);border-radius:8px;padding:.4rem .6rem;margin:.3rem 0;
+font-weight:500;font-size:.8rem;word-break:break-word;box-shadow:none}
+.grafo-detalle .conexion:hover{border-color:var(--azul);filter:none}
+.grafo-detalle .relacion{color:var(--azul2);font-family:var(--mono);font-size:.74rem}
 /* ---- acceso ---- */
 .acceso-envoltura{min-height:100vh;display:grid;place-items:center;padding:1.2rem}
 .acceso{width:min(440px,100%);background:var(--panel);border:1px solid var(--borde2);border-radius:18px;
@@ -654,7 +712,7 @@ padding:2rem;box-shadow:0 30px 60px -20px rgba(2,6,23,.8)}
 .acceso h2{font-size:1.05rem;margin:1.4rem 0 .4rem}
 .acceso button{width:100%;justify-content:center;padding:.7rem}
 /* ---- responsive ---- */
-@media(max-width:1200px){.red{grid-template-columns:1fr}.red-lado{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+@media(max-width:1200px){.grafo-red{grid-template-columns:1fr}.grafo-ayuda{margin-left:0}
 .rejilla.dos-uno,.rejilla.uno-dos{grid-template-columns:1fr}}
 @media(max-width:1024px){.disposicion{grid-template-columns:1fr}
 .lateral{position:fixed;left:0;top:0;bottom:0;width:272px;transform:translateX(-102%);
@@ -667,7 +725,7 @@ transition:transform .25s ease;box-shadow:20px 0 40px rgba(0,0,0,.5)}
 main{padding:1.1rem 1rem 2rem}.rejilla.ancha{grid-template-columns:1fr}}
 @media(max-width:640px){.kpi .numero{font-size:1.55rem}table{font-size:.82rem}
 .estado-pill .texto,.avatar{display:none}.grafo-svg{height:420px}
-.rejilla{grid-template-columns:1fr}.donut-envoltura{justify-content:center}}
+.rejilla{grid-template-columns:1fr}.donut-envoltura{justify-content:center}.grafo-ayuda{display:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 """
 
@@ -1762,227 +1820,945 @@ def _hallazgos(app: AplicacionWeb, lang: str, consulta: dict) -> bytes:
     return _pagina(app, lang, t["hallazgos"], cuerpo, activa="/hallazgos")
 
 
-# ------------------------------------------------------ red de activos (SVG)
+# ---------------------------------------------------------- grafo (Fase 10)
+# Red interactiva: layout de fuerzas determinista anclado por tipo,
+# endpoints agrupados por prefijo de ruta (expandibles), aristas
+# curvas con flecha, leyenda, filtros por tipo/severidad, zoom/pan y
+# panel de detalle al clic. JS propio inline (la CSP ya permite
+# script-src 'unsafe-inline' y no hay recursos externos); las
+# etiquetas van escapadas en HTML y el panel se pinta con textContent.
 
-_ORDEN_TIPOS = ("objetivo", "servicio", "endpoint", "hallazgo",
-                "credencial_laboratorio")
-_RADIO_NODO = {"objetivo": 20, "servicio": 15, "endpoint": 11,
-               "hallazgo": 13, "credencial_laboratorio": 12}
-_MAX_NODOS_RED = 220
+_ORDEN_TIPO_GRAFO = ("objetivo", "servicio", "endpoint", "hallazgo",
+                     "credencial_laboratorio")
+_RADIO_TIPO_GRAFO = {"objetivo": 17.0, "servicio": 15.0,
+                     "endpoint": 11.0, "hallazgo": 12.0,
+                     "credencial_laboratorio": 14.0}
+_ANCHO_GRAFO, _ALTO_GRAFO = 1280, 800
+_MAX_NODOS_GRAFO = 400  # límite de render; la tabla sigue completa
+_UMBRAL_GRUPO_ENDPOINT = 3   # prefijos con >=3 endpoints se colapsan
+_MAX_GRUPO_ENDPOINT = 14     # grupos mayores se subdividen un nivel
+_CONTADOR_GRAFO = itertools.count(1)
 
 
-def _disponer_grafo(nodos: list[dict], aristas: list[dict]) -> dict:
-    """Disposición radial en árbol (BFS) determinista: id → (x, y)."""
-    ids = [n["id"] for n in nodos]
-    if not ids:
-        return {}
-    conjunto = set(ids)
-    tipo = {n["id"]: n["tipo"] for n in nodos}
-    rango = {i: (_ORDEN_TIPOS.index(tipo[i]) if tipo[i] in _ORDEN_TIPOS
-                 else 99, i) for i in ids}
-    salientes: dict[int, list[int]] = {i: [] for i in ids}
-    entrantes = {i: 0 for i in ids}
-    for arista in aristas:
-        o, d = arista["origen_id"], arista["destino_id"]
-        if o in conjunto and d in conjunto and o != d:
-            salientes[o].append(d)
-            entrantes[d] += 1
-    candidatos = sorted((i for i in ids if not entrantes[i]),
-                        key=rango.get) + sorted(ids, key=rango.get)
-    hijos: dict[int, list[int]] = {i: [] for i in ids}
-    profundidad: dict[int, int] = {}
-    raices = []
-    for candidato in candidatos:
-        if candidato in profundidad:
+def _mezclar_color(color: str, otro: str, fraccion: float) -> str:
+    """Mezcla dos colores #rrggbb (para el degradado de los nodos)."""
+    try:
+        a = [int(color[i:i + 2], 16) for i in (1, 3, 5)]
+        b = [int(otro[i:i + 2], 16) for i in (1, 3, 5)]
+    except (ValueError, IndexError):
+        return color
+    mezcla = [round(x + (y - x) * fraccion) for x, y in zip(a, b)]
+    return "#" + "".join(f"{v:02x}" for v in mezcla)
+
+
+def _prefijo_endpoint(ruta: str, niveles: int) -> str:
+    segmentos = [s for s in str(ruta).split("/") if s]
+    if not segmentos:
+        return "/"
+    return "/" + "/".join(segmentos[:niveles])
+
+
+def _grupos_endpoints(nodos: list[dict]) -> tuple[list[dict], dict]:
+    """Colapsa endpoints por (host:puerto, prefijo de ruta).
+
+    Devuelve (grupos, miembro_de): cada grupo es un nodo sintético
+    con sus miembros; miembro_de mapea id de endpoint -> id de grupo.
+    Un prefijo con demasiados endpoints se subdivide un nivel más
+    (/rest -> /rest/user, /rest/products…) para no crear un nodo
+    gigante que oculte todo.
+    """
+    endpoints = [n for n in nodos if n["tipo"] == "endpoint"]
+
+    def ruta_de(nodo: dict) -> str:
+        datos = nodo.get("datos") or {}
+        return str(datos.get("ruta") or nodo["etiqueta"] or "/")
+
+    def host_de(nodo: dict) -> str:
+        datos = nodo.get("datos") or {}
+        return str(datos.get("host_puerto") or "")
+
+    por_prefijo: dict[tuple[str, str], list[dict]] = {}
+    for nodo in endpoints:
+        clave = (host_de(nodo), _prefijo_endpoint(ruta_de(nodo), 1))
+        por_prefijo.setdefault(clave, []).append(nodo)
+    finales: dict[tuple[str, str], list[dict]] = {}
+    for (host, prefijo), miembros in por_prefijo.items():
+        if len(miembros) > _MAX_GRUPO_ENDPOINT and prefijo != "/":
+            for nodo in miembros:
+                clave = (host, _prefijo_endpoint(ruta_de(nodo), 2))
+                finales.setdefault(clave, []).append(nodo)
+        else:
+            finales[(host, prefijo)] = miembros
+    grupos: list[dict] = []
+    miembro_de: dict[object, str] = {}
+    for (host, prefijo), miembros in sorted(finales.items()):
+        if len(miembros) < _UMBRAL_GRUPO_ENDPOINT:
             continue
-        raices.append(candidato)
-        profundidad[candidato] = 0
-        cola = deque([candidato])
-        while cola:
-            actual = cola.popleft()
-            for hijo in sorted(set(salientes[actual]), key=rango.get):
-                if hijo not in profundidad:
-                    profundidad[hijo] = profundidad[actual] + 1
-                    hijos[actual].append(hijo)
-                    cola.append(hijo)
-    hojas: dict[int, int] = {}
+        grupo_id = f"grupo:{host}:{prefijo}"
+        etiqueta = "/" if prefijo == "/" else f"{prefijo}/*"
+        grupos.append({
+            "id": grupo_id, "tipo": "endpoint", "grupo": True,
+            "etiqueta": etiqueta,
+            "clave": f"{host}{etiqueta}",
+            "datos": {"host_puerto": host, "prefijo": prefijo,
+                      "endpoints": len(miembros)},
+            "miembros": [n["id"] for n in miembros],
+        })
+        for nodo in miembros:
+            miembro_de[nodo["id"]] = grupo_id
+    return grupos, miembro_de
 
-    def contar(nodo: int) -> int:
-        if nodo not in hojas:
-            hojas[nodo] = max(1, sum(contar(h) for h in hijos[nodo]))
-        return hojas[nodo]
 
-    # Raíz virtual si hay varias raíces: todas bajan un nivel.
-    desplazamiento = 0 if len(raices) == 1 else 1
-    total_hojas = sum(contar(r) for r in raices)
-    nivel_max = max(profundidad.values()) + desplazamiento or 1
-    paso = max(130.0, (total_hojas * 48) / (2 * math.pi) / nivel_max)
-    posiciones: dict[int, tuple[float, float]] = {}
+def _layout_grafo(nodos: list[dict], pares: list[tuple],
+                  radios: dict) -> dict:
+    """Capas por tipo + relajación de fuerzas anclada, determinista.
 
-    def colocar(nodo: int, a0: float, a1: float) -> None:
-        nivel = profundidad[nodo] + desplazamiento
-        angulo = (a0 + a1) / 2
-        radio = nivel * paso
-        posiciones[nodo] = (radio * math.cos(angulo),
-                            radio * math.sin(angulo))
-        inicio = a0
-        for hijo in hijos[nodo]:
-            fin = inicio + (a1 - a0) * contar(hijo) / contar(nodo)
-            colocar(hijo, inicio, fin)
-            inicio = fin
+    El grafo real es un hub (un servicio con decenas de aristas): un
+    force-directed puro colapsa todo sobre el servicio. En su lugar:
+    bandas izquierda→derecha objetivo→servicio→endpoint→hallazgo→
+    credencial, subcolumnas cuando una banda pasa de 15 nodos, orden
+    vertical por baricentro de vecinos (menos cruces) y una
+    relajación corta de fuerzas anclada a esa posición para que no
+    parezca una tabla. Sin aleatoriedad: misma entrada, mismo dibujo.
+    """
+    ancho, alto = _ANCHO_GRAFO, _ALTO_GRAFO
+    if len(nodos) == 1:
+        return {nodos[0]["id"]: (ancho / 2, alto / 2)}
+    vecinos: dict[object, list] = {n["id"]: [] for n in nodos}
+    for origen, destino in pares:
+        if origen in vecinos and destino in vecinos \
+                and origen != destino:
+            vecinos[origen].append(destino)
+            vecinos[destino].append(origen)
+    por_tipo: dict[str, list[dict]] = {}
+    for nodo in nodos:
+        por_tipo.setdefault(nodo["tipo"], []).append(nodo)
+    tipos = [t for t in _ORDEN_TIPO_GRAFO if t in por_tipo]
+    tipos += sorted(t for t in por_tipo if t not in _ORDEN_TIPO_GRAFO)
+    for lista in por_tipo.values():
+        lista.sort(key=lambda n: (-len(vecinos[n["id"]]),
+                                  str(n["etiqueta"])))
+    # Orden vertical por baricentro de vecinos, ida y vuelta.
+    y_prov: dict[object, float] = {}
+    for lista in por_tipo.values():
+        for i, nodo in enumerate(lista):
+            y_prov[nodo["id"]] = (i + 0.5) / len(lista)
+    for orden in (tipos, list(reversed(tipos))) * 2:
+        for tipo in orden:
+            lista = por_tipo[tipo]
 
-    inicio = -math.pi / 2
-    for raiz in raices:
-        fin = inicio + 2 * math.pi * contar(raiz) / total_hojas
-        colocar(raiz, inicio, fin)
-        inicio = fin
-    return posiciones
+            def baricentro(nodo: dict) -> float:
+                ys = [y_prov[v] for v in vecinos[nodo["id"]]]
+                return sum(ys) / len(ys) if ys else y_prov[nodo["id"]]
+
+            lista.sort(key=baricentro)
+            for i, nodo in enumerate(lista):
+                y_prov[nodo["id"]] = (i + 0.5) / len(lista)
+    # Columnas: una por tipo, más si la banda no cabe en 15 filas.
+    columnas: list[list[dict]] = []
+    for tipo in tipos:
+        lista = por_tipo[tipo]
+        n_sub = max(1, math.ceil(len(lista) / 15))
+        tam = math.ceil(len(lista) / n_sub)
+        for s in range(n_sub):
+            columnas.append(lista[s * tam:(s + 1) * tam])
+    pos: dict[object, list[float]] = {}
+    for c, columna in enumerate(columnas):
+        x_base = (c + 0.5) * ancho / len(columnas)
+        for i, nodo in enumerate(columna):
+            pos[nodo["id"]] = [
+                x_base + 24 * math.sin(i * 2.399963 + c),
+                72 + (i + 0.5) * (alto - 144) / len(columna),
+            ]
+    anclas = {i: tuple(p) for i, p in pos.items()}
+    ids = [n["id"] for n in nodos]
+    # Relajación: repulsión + muelles ponderados por grado (el hub no
+    # colapsa la red) + ancla firme a la posición en capas.
+    grado: Counter = Counter()
+    for origen, destino in pares:
+        grado[origen] += 1
+        grado[destino] += 1
+    k = math.sqrt(ancho * alto / max(len(nodos), 1)) * 0.78
+    iteraciones = 150
+    for paso in range(iteraciones):
+        temperatura = max(1.5, (ancho / 18)
+                          * (1 - paso / iteraciones))
+        disp = {i: [0.0, 0.0] for i in ids}
+        for a in range(len(ids)):
+            xa, ya = pos[ids[a]]
+            for b in range(a + 1, len(ids)):
+                xb, yb = pos[ids[b]]
+                dx, dy = xa - xb, ya - yb
+                dist = max(math.hypot(dx, dy), 1.0)
+                fuerza = k * k / dist
+                fx, fy = dx / dist * fuerza, dy / dist * fuerza
+                disp[ids[a]][0] += fx
+                disp[ids[a]][1] += fy
+                disp[ids[b]][0] -= fx
+                disp[ids[b]][1] -= fy
+        for origen, destino in pares:
+            if origen not in pos or destino not in pos \
+                    or origen == destino:
+                continue
+            xo, yo = pos[origen]
+            xd, yd = pos[destino]
+            dx, dy = xo - xd, yo - yd
+            dist = max(math.hypot(dx, dy), 1.0)
+            peso = 2.4 / math.sqrt(max(grado[origen], 1)
+                                   * max(grado[destino], 1))
+            fuerza = dist * dist / k * min(peso, 1.0) * 0.7
+            fx, fy = dx / dist * fuerza, dy / dist * fuerza
+            disp[origen][0] -= fx
+            disp[origen][1] -= fy
+            disp[destino][0] += fx
+            disp[destino][1] += fy
+        for i in ids:
+            disp[i][0] += (anclas[i][0] - pos[i][0]) * 34.0
+            disp[i][1] += (anclas[i][1] - pos[i][1]) * 14.0
+            norma = max(math.hypot(*disp[i]), 0.001)
+            avance = min(norma, temperatura)
+            pos[i][0] = min(max(
+                pos[i][0] + disp[i][0] / norma * avance, 62),
+                ancho - 62)
+            pos[i][1] = min(max(
+                pos[i][1] + disp[i][1] / norma * avance, 52),
+                alto - 64)
+    # Separación de círculos solapados (con hueco para la etiqueta).
+    for _ in range(160):
+        movido = False
+        for a in range(len(ids)):
+            for b in range(a + 1, len(ids)):
+                pa, pb = pos[ids[a]], pos[ids[b]]
+                minima = radios[ids[a]] + radios[ids[b]] + 24
+                dx, dy = pb[0] - pa[0], pb[1] - pa[1]
+                dist = math.hypot(dx, dy)
+                if dist >= minima:
+                    continue
+                if dist < 0.01:
+                    dx, dy, dist = 1.0, 0.0, 1.0
+                empuje = (minima - dist) / 2
+                ux, uy = dx / dist, dy / dist
+                pa[0] -= ux * empuje
+                pa[1] -= uy * empuje
+                pb[0] += ux * empuje
+                pb[1] += uy * empuje
+                movido = True
+        for p in pos.values():
+            p[0] = min(max(p[0], 58), ancho - 58)
+            p[1] = min(max(p[1], 50), alto - 62)
+        if not movido:
+            break
+    return {i: (round(p[0], 1), round(p[1], 1))
+            for i, p in pos.items()}
+
+
+def _forma_nodo(tipo: str, relleno: str, radio: float,
+                conteo: int = 0) -> str:
+    """Forma por tipo: círculo, rectángulo, rombo, triángulo, llave."""
+    r = radio
+    if tipo == "servicio":
+        return (f'<rect class="forma" x="{-r:.1f}" y="{-r * 0.82:.1f}" '
+                f'width="{2 * r:.1f}" height="{1.64 * r:.1f}" '
+                f'rx="{r * 0.38:.1f}" fill="{relleno}"/>'
+                f'<circle r="{r * 0.26:.1f}" fill="rgba(255,255,255,.85)"/>')
+    if tipo == "endpoint" and not conteo:
+        return (f'<polygon class="forma" points="0,{-r:.1f} {r:.1f},0 '
+                f'0,{r:.1f} {-r:.1f},0" fill="{relleno}"/>')
+    if tipo == "hallazgo":
+        return (f'<polygon class="forma" points="0,{-r:.1f} '
+                f'{r * 0.95:.1f},{r * 0.8:.1f} '
+                f'{-r * 0.95:.1f},{r * 0.8:.1f}" fill="{relleno}"/>'
+                f'<text y="{r * 0.52:.1f}" text-anchor="middle" '
+                f'font-size="{r * 1.05:.1f}" font-weight="850" '
+                f'fill="#fff" style="pointer-events:none">!</text>')
+    if tipo == "credencial_laboratorio":
+        return (f'<circle class="forma" r="{r:.1f}" fill="{relleno}"/>'
+                f'<circle cx="{-r * 0.28:.1f}" cy="{-r * 0.28:.1f}" '
+                f'r="{r * 0.3:.1f}" fill="none" stroke="#fff" '
+                f'stroke-width="2"/>'
+                f'<path d="M{-r * 0.05:.1f} {-r * 0.05:.1f} '
+                f'L{r * 0.55:.1f} {r * 0.55:.1f} '
+                f'M{r * 0.32:.1f} {r * 0.32:.1f} '
+                f'L{r * 0.58:.1f} {r * 0.2:.1f}" stroke="#fff" '
+                f'stroke-width="2" fill="none"/>')
+    if conteo:  # grupo de endpoints: doble círculo con el conteo
+        return (f'<circle class="forma" r="{r:.1f}" fill="{relleno}"/>'
+                f'<circle r="{r * 0.78:.1f}" fill="none" '
+                f'stroke="rgba(255,255,255,.55)" stroke-width="1.6"/>'
+                f'<text class="conteo-grupo" y="4.5" '
+                f'text-anchor="middle">{conteo}</text>')
+    return (f'<circle class="forma" r="{r:.1f}" fill="{relleno}"/>'
+            f'<circle r="{r * 0.45:.1f}" fill="none" '
+            f'stroke="rgba(255,255,255,.85)" stroke-width="1.8"/>')
+
+
+def _arista_curva(origen: tuple, destino: tuple, r_origen: float,
+                  r_destino: float, indice: int,
+                  marcador: str) -> tuple[str, tuple]:
+    """Bézier cuadrática acortada hasta el borde de cada nodo.
+
+    Devuelve (atributo d, punto medio de la curva para la etiqueta).
+    """
+    x1, y1 = origen
+    x2, y2 = destino
+    if origen == destino:  # auto-bucle
+        r = r_origen
+        d = (f"M{x1 + r * 0.7:.1f} {y1 - r * 0.7:.1f} "
+             f"C{x1 + r * 2.6:.1f} {y1 - r * 2.8:.1f} "
+             f"{x1 - r * 2.6:.1f} {y1 - r * 2.8:.1f} "
+             f"{x1 - r * 0.7:.1f} {y1 - r * 0.7:.1f}")
+        return d, (x1, y1 - r * 2.5)
+    dx, dy = x2 - x1, y2 - y1
+    dist = max(math.hypot(dx, dy), 1.0)
+    ux, uy = dx / dist, dy / dist
+    inicio = (x1 + ux * (r_origen + 2), y1 + uy * (r_origen + 2))
+    fin = (x2 - ux * (r_destino + 8), y2 - uy * (r_destino + 8))
+    signo = 1 if indice % 2 == 0 else -1
+    desvio = min(92.0, dist * 0.18) * signo
+    control = ((inicio[0] + fin[0]) / 2 - uy * desvio,
+               (inicio[1] + fin[1]) / 2 + ux * desvio)
+    medio = (0.25 * inicio[0] + 0.5 * control[0] + 0.25 * fin[0],
+             0.25 * inicio[1] + 0.5 * control[1] + 0.25 * fin[1])
+    d = (f"M{inicio[0]:.1f} {inicio[1]:.1f} "
+         f"Q{control[0]:.1f} {control[1]:.1f} "
+         f"{fin[0]:.1f} {fin[1]:.1f}")
+    return d, medio
+
+
+_JS_GRAFO = r"""
+(function () {
+  "use strict";
+  function iniciar(raiz) {
+    var datos = JSON.parse(
+      raiz.querySelector(".grafo-datos").textContent);
+    var textos = datos.textos, nodosDatos = datos.nodos;
+    var svg = raiz.querySelector(".grafo-svg");
+    var lienzo = raiz.querySelector(".grafo-lienzo");
+    var panel = raiz.querySelector(".grafo-detalle-cuerpo");
+    var elementos = Array.prototype.slice.call(
+      raiz.querySelectorAll(".nodo"));
+    var aristas = Array.prototype.slice.call(
+      raiz.querySelectorAll(".arista"));
+    var porId = {};
+    elementos.forEach(function (el) { porId[el.dataset.id] = el; });
+    var expandidos = new Set();
+    var seleccionado = null;
+    var escala = 1, tx = 0, ty = 0;
+    var vb = svg.viewBox.baseVal;
+
+    function aplicarTransform() {
+      lienzo.setAttribute("transform",
+        "translate(" + tx + " " + ty + ") scale(" + escala + ")");
+    }
+    function zoom(factor, cx, cy) {
+      var nueva = Math.min(6, Math.max(0.25, escala * factor));
+      var razon = nueva / escala;
+      tx = cx - (cx - tx) * razon;
+      ty = cy - (cy - ty) * razon;
+      escala = nueva;
+      aplicarTransform();
+    }
+    function puntoSvg(evento) {
+      var caja = svg.getBoundingClientRect();
+      return {
+        x: (evento.clientX - caja.left) / caja.width * vb.width,
+        y: (evento.clientY - caja.top) / caja.height * vb.height,
+        fx: vb.width / caja.width, fy: vb.height / caja.height
+      };
+    }
+    svg.addEventListener("wheel", function (evento) {
+      evento.preventDefault();
+      var p = puntoSvg(evento);
+      zoom(Math.exp(-evento.deltaY * 0.0016), p.x, p.y);
+    }, { passive: false });
+
+    var punteros = new Map(), movido = 0, pinzaPrevia = 0;
+    svg.addEventListener("pointerdown", function (evento) {
+      // La captura se pide al empezar a arrastrar, no aquí: capturar
+      // en pointerdown desvía el clic al SVG y el nodo no lo recibe.
+      punteros.set(evento.pointerId,
+        { x: evento.clientX, y: evento.clientY });
+      movido = 0; pinzaPrevia = 0;
+    });
+    svg.addEventListener("pointermove", function (evento) {
+      if (!punteros.has(evento.pointerId)) { return; }
+      var previo = punteros.get(evento.pointerId);
+      var dx = evento.clientX - previo.x;
+      var dy = evento.clientY - previo.y;
+      punteros.set(evento.pointerId,
+        { x: evento.clientX, y: evento.clientY });
+      movido += Math.abs(dx) + Math.abs(dy);
+      if (movido > 6 && !svg.hasPointerCapture(evento.pointerId)) {
+        try { svg.setPointerCapture(evento.pointerId); } catch (e) {}
+      }
+      if (punteros.size === 1) {
+        var p = puntoSvg(evento);
+        tx += dx * p.fx; ty += dy * p.fy;
+        aplicarTransform();
+      } else if (punteros.size === 2) {
+        var pts = Array.from(punteros.values());
+        var distancia = Math.hypot(pts[0].x - pts[1].x,
+                                   pts[0].y - pts[1].y);
+        if (pinzaPrevia > 0) {
+          var caja = svg.getBoundingClientRect();
+          var cx = ((pts[0].x + pts[1].x) / 2 - caja.left)
+            / caja.width * vb.width;
+          var cy = ((pts[0].y + pts[1].y) / 2 - caja.top)
+            / caja.height * vb.height;
+          zoom(distancia / pinzaPrevia, cx, cy);
+        }
+        pinzaPrevia = distancia;
+      }
+    });
+    function soltar(evento) { punteros.delete(evento.pointerId); }
+    svg.addEventListener("pointerup", soltar);
+    svg.addEventListener("pointercancel", soltar);
+    raiz.querySelectorAll("[data-zoom]").forEach(function (boton) {
+      boton.addEventListener("click", function () {
+        var accion = boton.dataset.zoom;
+        if (accion === "restablecer") {
+          escala = 1; tx = 0; ty = 0; aplicarTransform();
+        } else {
+          zoom(accion === "mas" ? 1.35 : 1 / 1.35,
+               vb.width / 2, vb.height / 2);
+        }
+      });
+    });
+
+    function oculta(filtro) {
+      var conjunto = new Set();
+      raiz.querySelectorAll("[data-filtro-" + filtro + "]")
+        .forEach(function (caja) {
+          if (!caja.checked) { conjunto.add(caja.value); }
+        });
+      return conjunto;
+    }
+    function visibilidad() {
+      var tipos = oculta("tipo"), sevs = oculta("severidad");
+      var visibles = new Set();
+      elementos.forEach(function (el) {
+        var id = el.dataset.id, visible = true;
+        if (tipos.has(el.dataset.tipo)) { visible = false; }
+        if (el.dataset.severidad && sevs.has(el.dataset.severidad)) {
+          visible = false;
+        }
+        if (el.classList.contains("miembro")) {
+          visible = visible && expandidos.has(el.dataset.grupo);
+        }
+        if (el.dataset.grupoPropio) {
+          visible = visible && !expandidos.has(id);
+        }
+        el.style.display = visible ? "" : "none";
+        if (visible) { visibles.add(id); }
+      });
+      aristas.forEach(function (el) {
+        var visible = visibles.has(el.dataset.origen)
+          && visibles.has(el.dataset.destino);
+        el.style.display = visible ? "" : "none";
+      });
+      var agrupar = raiz.querySelector("[data-agrupar]");
+      if (agrupar) {
+        var total = raiz.querySelectorAll("[data-grupo-propio]").length;
+        agrupar.checked = expandidos.size === 0;
+        agrupar.indeterminate = expandidos.size > 0
+          && expandidos.size < total;
+      }
+    }
+    raiz.querySelectorAll("[data-filtro-tipo],[data-filtro-severidad]")
+      .forEach(function (caja) {
+        caja.addEventListener("change", visibilidad);
+      });
+    var cajaAgrupar = raiz.querySelector("[data-agrupar]");
+    if (cajaAgrupar) {
+      cajaAgrupar.addEventListener("change", function () {
+        expandidos.clear();
+        if (!cajaAgrupar.checked) {
+          elementos.forEach(function (el) {
+            if (el.dataset.grupoPropio) {
+              expandidos.add(el.dataset.id);
+            }
+          });
+        }
+        visibilidad();
+        if (seleccionado) { pintarPanel(seleccionado); }
+      });
+    }
+    function alternarGrupo(id) {
+      if (expandidos.has(id)) { expandidos.delete(id); }
+      else { expandidos.add(id); }
+      visibilidad();
+    }
+
+    function elemento(tag, clase, texto) {
+      var el = document.createElement(tag);
+      if (clase) { el.className = clase; }
+      if (texto !== undefined) { el.textContent = texto; }
+      return el;
+    }
+    function pintarPanel(id) {
+      var dato = nodosDatos[id];
+      panel.textContent = "";
+      if (!dato) {
+        panel.appendChild(elemento("p", "suave", textos.clic));
+        return;
+      }
+      var insignia = elemento("span",
+        "insignia" + (dato.severidad ? " sev-" + dato.severidad : ""),
+        datos.tipos[dato.tipo] || dato.tipo);
+      panel.appendChild(insignia);
+      if (dato.severidad) {
+        panel.appendChild(document.createTextNode(" "));
+        panel.appendChild(elemento("span",
+          "insignia sev-" + dato.severidad, dato.severidad));
+      }
+      panel.appendChild(elemento("p", "etiqueta-detalle",
+                                 dato.etiqueta));
+      var tabla = elemento("table");
+      function fila(clave, valor) {
+        var tr = elemento("tr");
+        tr.appendChild(elemento("td", "suave", clave));
+        var td = elemento("td");
+        td.appendChild(elemento("code", "", valor));
+        tr.appendChild(td);
+        tabla.appendChild(tr);
+      }
+      fila(textos.clave, dato.clave);
+      Object.keys(dato.datos).forEach(function (clave) {
+        fila(clave, dato.datos[clave]);
+      });
+      panel.appendChild(tabla);
+      if (dato.miembros && dato.miembros.length) {
+        var boton = elemento("button", "secundario",
+          expandidos.has(id) ? textos.colapsar : textos.expandir);
+        boton.type = "button";
+        boton.addEventListener("click", function () {
+          alternarGrupo(id); pintarPanel(id);
+        });
+        panel.appendChild(elemento("p")).appendChild(boton);
+        panel.appendChild(elemento("h4", "", textos.miembros
+          + " (" + dato.miembros.length + ")"));
+        dato.miembros.forEach(function (miembroId) {
+          var miembro = nodosDatos[miembroId];
+          if (!miembro) { return; }
+          var enlace = elemento("button", "conexion",
+                                miembro.etiqueta);
+          enlace.type = "button";
+          enlace.addEventListener("click", function () {
+            seleccionar(miembroId);
+          });
+          panel.appendChild(enlace);
+        });
+      }
+      panel.appendChild(elemento("h4", "", textos.conexiones
+        + " (" + dato.conexiones.length + ")"));
+      if (!dato.conexiones.length) {
+        panel.appendChild(elemento("p", "suave",
+                                   textos.sin_conexiones));
+      }
+      dato.conexiones.forEach(function (conexion) {
+        var enlace = elemento("button", "conexion");
+        enlace.type = "button";
+        var flecha = conexion.dir === "salida" ? "→ " : "← ";
+        enlace.appendChild(document.createTextNode(flecha));
+        enlace.appendChild(elemento("span", "relacion",
+                                    conexion.relacion));
+        enlace.appendChild(document.createTextNode(
+          " " + conexion.etiqueta
+          + (conexion.conteo > 1 ? " ×" + conexion.conteo : "")));
+        enlace.addEventListener("click", function () {
+          seleccionar(conexion.otro);
+        });
+        panel.appendChild(enlace);
+      });
+    }
+    function resaltar(id) {
+      var dato = id ? nodosDatos[id] : null;
+      var vecinos = new Set();
+      if (dato) {
+        vecinos.add(id);
+        dato.conexiones.forEach(function (c) {
+          vecinos.add(c.otro);
+        });
+        if (dato.grupo) { vecinos.add(dato.grupo); }
+      }
+      elementos.forEach(function (el) {
+        el.classList.toggle("seleccionado",
+                            el.dataset.id === id);
+        el.classList.toggle("atenuado",
+                            !!dato && !vecinos.has(el.dataset.id));
+      });
+      aristas.forEach(function (el) {
+        var toca = !!dato && (el.dataset.origen === id
+          || el.dataset.destino === id
+          || (dato.grupo && (el.dataset.origen === dato.grupo
+                             || el.dataset.destino === dato.grupo)));
+        el.classList.toggle("resaltada", toca);
+        el.classList.toggle("atenuada", !!dato && !toca);
+      });
+    }
+    function seleccionar(id) {
+      var dato = nodosDatos[id];
+      if (!dato) { return; }
+      if (dato.grupo && !expandidos.has(dato.grupo)) {
+        expandidos.add(dato.grupo);
+      }
+      if (dato.miembros && expandidos.has(id)) {
+        expandidos.delete(id);
+      }
+      seleccionado = id;
+      visibilidad();
+      resaltar(id);
+      pintarPanel(id);
+    }
+    elementos.forEach(function (el) {
+      el.addEventListener("click", function (evento) {
+        evento.stopPropagation();
+        if (movido > 6) { return; }
+        seleccionar(el.dataset.id);
+      });
+      el.addEventListener("dblclick", function (evento) {
+        evento.stopPropagation();
+        if (el.dataset.grupoPropio) {
+          alternarGrupo(el.dataset.id);
+          if (seleccionado === el.dataset.id) {
+            pintarPanel(seleccionado);
+          }
+        }
+      });
+      el.addEventListener("keydown", function (evento) {
+        if (evento.key === "Enter" || evento.key === " ") {
+          evento.preventDefault();
+          seleccionar(el.dataset.id);
+        }
+      });
+    });
+    svg.addEventListener("click", function () {
+      if (movido > 6) { return; }
+      seleccionado = null;
+      resaltar(null);
+      pintarPanel(null);
+    });
+    svg.addEventListener("keydown", function (evento) {
+      if (evento.key === "Escape") {
+        seleccionado = null; resaltar(null); pintarPanel(null);
+      }
+    });
+    visibilidad();
+  }
+  document.querySelectorAll(".grafo-red:not([data-listo])")
+    .forEach(function (raiz) {
+      raiz.dataset.listo = "1";
+      iniciar(raiz);
+    });
+})();
+"""
 
 
 def _grafo_svg(grafo: dict, lang: str = "es") -> str:
-    """Red SVG interactiva: zoom, pan, detalle de nodo y filtros (JS propio)."""
+    """Red de activos interactiva (Fase 10); ver bloque superior."""
     t = _TEXTOS[lang]
-    nodos = grafo["nodos"][:_MAX_NODOS_RED]
-    if not nodos:
-        return f'<p class="suave">{_esc(t["sin_grafo"])}</p>'
-    gid = f"red{int(grafo['encargo_id'])}"
-    ids = {n["id"] for n in nodos}
-    aristas = [a for a in grafo["aristas"]
-               if a["origen_id"] in ids and a["destino_id"] in ids]
-    posiciones = _disponer_grafo(nodos, aristas)
+    todos = grafo["nodos"]
+    if not todos:
+        return '<p class="suave">—</p>'
+    nodos = todos[:_MAX_NODOS_GRAFO]
+    ids_render = {n["id"] for n in nodos}
     por_id = {n["id"]: n for n in nodos}
-    # Severidad: la del hallazgo; la credencial hereda la de su hallazgo.
-    sev = {n["id"]: (n.get("datos") or {}).get("severidad")
-           for n in nodos if n["tipo"] == "hallazgo"}
+    aristas = [a for a in grafo["aristas"]
+               if a["origen_id"] in ids_render
+               and a["destino_id"] in ids_render]
+    grupos, miembro_de = _grupos_endpoints(nodos)
+    grupo_por_id = {g["id"]: g for g in grupos}
+    visibles = [n for n in nodos if n["id"] not in miembro_de] + grupos
+
+    def severidad_de(nodo: dict) -> str:
+        if nodo["tipo"] != "hallazgo":
+            return ""
+        sev = str((nodo.get("datos") or {}).get("severidad") or "")
+        return sev if sev in _COLORES_SEV else ""
+
+    def color_de(nodo: dict) -> str:
+        sev = severidad_de(nodo)
+        if sev:
+            return _COLORES_SEV[sev]
+        return _COLORES_NODO.get(nodo["tipo"], "#8fa3bf")
+
+    grado: Counter = Counter()
     for arista in aristas:
-        if por_id[arista["destino_id"]]["tipo"] == "credencial_laboratorio" \
-                and arista["origen_id"] in sev:
-            sev[arista["destino_id"]] = sev[arista["origen_id"]]
-    xs = [p[0] for p in posiciones.values()]
-    ys = [p[1] for p in posiciones.values()]
-    margen = 70
-    x0, x1 = min(xs) - margen, max(xs) + margen
-    y0, y1 = min(ys) - margen, max(ys) + margen + 16
-    ancho, alto = max(x1 - x0, 420), max(y1 - y0, 360)
-    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-    vb = f"{cx - ancho / 2:.1f} {cy - alto / 2:.1f} {ancho:.1f} {alto:.1f}"
-    piezas = []
-    radios = sorted({round(math.hypot(*p)) for p in posiciones.values()
-                     if math.hypot(*p) > 1})
-    for r in radios:
-        piezas.append(f'<circle class="anillo" cx="0" cy="0" r="{r}"/>')
+        grado[arista["origen_id"]] += 1
+        grado[arista["destino_id"]] += 1
+    radios: dict[object, float] = {}
+    for nodo in visibles + [por_id[i] for i in miembro_de]:
+        if nodo.get("grupo"):
+            radios[nodo["id"]] = 16.0 + min(8.0, len(nodo["miembros"]))
+        else:
+            extra = {"critica": 3.0, "alta": 1.5}.get(
+                severidad_de(nodo), 0.0)
+            radios[nodo["id"]] = (
+                _RADIO_TIPO_GRAFO.get(nodo["tipo"], 12.0) + extra
+                + min(5.0, grado[nodo["id"]] * 0.7))
+
+    # Aristas agregadas (miembro -> su grupo) e individuales de
+    # miembros, que solo se ven al expandir el grupo.
+    def mapeado(nodo_id: object) -> object:
+        return miembro_de.get(nodo_id, nodo_id)
+
+    agregadas: dict[tuple, int] = {}
     for arista in aristas:
-        xa, ya = posiciones[arista["origen_id"]]
-        xb, yb = posiciones[arista["destino_id"]]
-        dx, dy = xb - xa, yb - ya
-        largo = math.hypot(dx, dy) or 1
-        # Curva suave: punto de control desplazado en perpendicular.
-        qx = (xa + xb) / 2 - dy * 0.12
-        qy = (ya + yb) / 2 + dx * 0.12
-        ra = _RADIO_NODO.get(por_id[arista["origen_id"]]["tipo"], 12) + 2
-        rb = _RADIO_NODO.get(por_id[arista["destino_id"]]["tipo"], 12) + 4
-        ux, uy = qx - xa, qy - ya
-        n1 = math.hypot(ux, uy) or 1
-        vx, vy = xb - qx, yb - qy
-        n2 = math.hypot(vx, vy) or 1
-        sx, sy = xa + ux / n1 * ra, ya + uy / n1 * ra
-        ex, ey = xb - vx / n2 * rb, yb - vy / n2 * rb
-        if largo < ra + rb:
-            continue
-        piezas.append(
-            f'<path class="arista" data-o="{arista["origen_id"]}" '
-            f'data-d="{arista["destino_id"]}" '
-            f'd="M{sx:.1f},{sy:.1f} Q{qx:.1f},{qy:.1f} {ex:.1f},{ey:.1f}" '
-            f'marker-end="url(#{gid}-flecha)">'
-            f'<title>{_esc(arista["relacion"])}</title></path>')
-    for nodo in nodos:
+        origen, destino = mapeado(arista["origen_id"]), \
+            mapeado(arista["destino_id"])
+        if origen != destino:
+            clave = (origen, destino, arista["relacion"])
+            agregadas[clave] = agregadas.get(clave, 0) + 1
+    pares = sorted({(o, d) for o, d, _ in agregadas},
+                   key=lambda p: (str(p[0]), str(p[1])))
+    posiciones = _layout_grafo(visibles, pares, radios)
+    # Miembros en anillo alrededor de su grupo, listos al expandir.
+    for grupo in grupos:
+        cx, cy = posiciones[grupo["id"]]
+        miembros = grupo["miembros"]
+        radio_anillo = max(66.0, len(miembros) * 6.4)
+        for i, miembro_id in enumerate(miembros):
+            angulo = -math.pi / 2 + 2 * math.pi * i / len(miembros)
+            posiciones[miembro_id] = (
+                round(min(max(cx + radio_anillo * math.cos(angulo),
+                              52), _ANCHO_GRAFO - 52), 1),
+                round(min(max(cy + radio_anillo * math.sin(angulo),
+                              46), _ALTO_GRAFO - 58), 1))
+
+    uid = next(_CONTADOR_GRAFO)
+    marcador = f"flecha-grafo-{uid}"
+    colores = sorted({color_de(n) for n in visibles
+                      + [por_id[i] for i in miembro_de]})
+    definiciones = [
+        f'<marker id="{marcador}" viewBox="0 0 10 10" refX="8.5" '
+        f'refY="5" markerWidth="7" markerHeight="7" '
+        f'orient="auto-start-reverse">'
+        f'<path d="M0 0L10 5L0 10z" fill="#5b7fb8"/></marker>']
+    for color in colores:
+        definiciones.append(
+            f'<radialGradient id="grad-{uid}-{color[1:]}" '
+            f'cx="35%" cy="30%" r="80%">'
+            f'<stop offset="0%" '
+            f'stop-color="{_mezclar_color(color, "#ffffff", 0.45)}"/>'
+            f'<stop offset="55%" stop-color="{color}"/>'
+            f'<stop offset="100%" '
+            f'stop-color="{_mezclar_color(color, "#000000", 0.35)}"/>'
+            f'</radialGradient>')
+
+    piezas_aristas = []
+    indice = 0
+
+    def pieza_arista(origen, destino, relacion, conteo, agregada):
+        nonlocal indice
+        indice += 1
+        d, medio = _arista_curva(
+            posiciones[origen], posiciones[destino],
+            radios[origen], radios[destino], indice, marcador)
+        etiqueta_conteo = (
+            f'<text class="conteo-arista" x="{medio[0]:.1f}" '
+            f'y="{medio[1] - 4:.1f}" text-anchor="middle">'
+            f'×{conteo}</text>' if conteo > 1 else "")
+        return (
+            f'<g class="arista" data-origen="{_esc(origen)}" '
+            f'data-destino="{_esc(destino)}" '
+            f'data-relacion="{_esc(relacion)}"'
+            f'{" data-agregada=\"1\"" if agregada else ""}>'
+            f'<path d="{d}" marker-end="url(#{marcador})">'
+            f'<title>{_esc(relacion)}</title></path>'
+            f'{etiqueta_conteo}</g>')
+
+    for (origen, destino, relacion), conteo in sorted(
+            agregadas.items(),
+            key=lambda kv: (str(kv[0][0]), str(kv[0][1]), kv[0][2])):
+        piezas_aristas.append(pieza_arista(
+            origen, destino, relacion, conteo, agregada=True))
+    for arista in aristas:
+        if arista["origen_id"] in miembro_de \
+                or arista["destino_id"] in miembro_de:
+            piezas_aristas.append(pieza_arista(
+                arista["origen_id"], arista["destino_id"],
+                arista["relacion"], 1, agregada=False))
+
+    def pieza_nodo(nodo: dict) -> str:
         x, y = posiciones[nodo["id"]]
-        color = _COLORES_NODO.get(nodo["tipo"], "#94a3b8")
-        radio = _RADIO_NODO.get(nodo["tipo"], 12)
+        radio = radios[nodo["id"]]
+        color = color_de(nodo)
         etiqueta = str(nodo["etiqueta"])
-        corta = etiqueta if len(etiqueta) <= 26 else etiqueta[:25] + "…"
-        severidad = sev.get(nodo["id"]) or ""
-        halo = (f'<circle class="halo" r="{radio + 4}" '
-                f'stroke="{_COLORES_SEV.get(severidad, "#94a3b8")}"/>'
-                if nodo["tipo"] == "hallazgo" and severidad else "")
-        piezas.append(
-            f'<g class="nodo" tabindex="0" role="button" '
-            f'data-id="{nodo["id"]}" data-tipo="{_esc(nodo["tipo"])}" '
-            f'data-sev="{_esc(severidad)}" '
-            f'transform="translate({x:.1f},{y:.1f})">'
-            f'<title>{_esc(nodo["tipo"])}: {_esc(etiqueta)}</title>{halo}'
-            f'<circle class="cuerpo" r="{radio}" fill="{color}"/>'
-            f'<text y="{radio + 14}" text-anchor="middle">{_esc(corta)}</text>'
-            f'</g>')
-    # Datos del detalle (texto plano; el JS los pinta con textContent).
-    detalle = {}
-    for nodo in nodos:
+        limite = 28 if nodo["tipo"] == "hallazgo" else 26
+        corta = (etiqueta if len(etiqueta) <= limite
+                 else etiqueta[:limite - 1] + "…")
+        if nodo["tipo"] == "credencial_laboratorio":
+            corta = t["nodo_credencial_laboratorio"]
+        sev = severidad_de(nodo)
+        es_miembro = nodo["id"] in miembro_de
+        clases = "nodo miembro" if es_miembro else "nodo"
+        atributos = (
+            f'data-id="{_esc(nodo["id"])}" '
+            f'data-tipo="{_esc(nodo["tipo"])}"'
+            + (f' data-severidad="{_esc(sev)}"' if sev else "")
+            + (f' data-grupo="{_esc(miembro_de[nodo["id"]])}"'
+               if es_miembro else "")
+            + (f' data-grupo-propio="{_esc(nodo["id"])}"'
+               if nodo.get("grupo") else "")
+            + (' style="display:none"' if es_miembro else ""))
+        return (
+            f'<g class="{clases}" {atributos} tabindex="0" '
+            f'role="button" aria-label="{_esc(etiqueta)}" '
+            f'transform="translate({x} {y})">'
+            f'<title>{_esc(etiqueta)}</title>'
+            + _forma_nodo(
+                nodo["tipo"], f"url(#grad-{uid}-{color[1:]})", radio,
+                len(nodo["miembros"]) if nodo.get("grupo") else 0)
+            + f'<text class="etiqueta-nodo" y="{radio + 15:.1f}" '
+            f'text-anchor="middle">{_esc(corta)}</text></g>')
+
+    piezas_nodos = [pieza_nodo(n) for n in visibles]
+    piezas_nodos += [pieza_nodo(por_id[i]) for i in miembro_de]
+
+    # Datos para el panel de detalle (JSON escapado; sin </script>).
+    def conexiones_de(nodo_id: object, agregada: bool) -> list[dict]:
+        conexiones = []
+        if agregada:
+            for (origen, destino, relacion), conteo in \
+                    agregadas.items():
+                if origen == nodo_id:
+                    otro, direccion = destino, "salida"
+                elif destino == nodo_id:
+                    otro, direccion = origen, "entrada"
+                else:
+                    continue
+                nodo_otro = grupo_por_id.get(otro) or por_id[otro]
+                conexiones.append({
+                    "dir": direccion, "relacion": relacion,
+                    "otro": str(otro), "conteo": conteo,
+                    "etiqueta": str(nodo_otro["etiqueta"])})
+        else:
+            for arista in aristas:
+                if arista["origen_id"] == nodo_id:
+                    otro, direccion = arista["destino_id"], "salida"
+                elif arista["destino_id"] == nodo_id:
+                    otro, direccion = arista["origen_id"], "entrada"
+                else:
+                    continue
+                conexiones.append({
+                    "dir": direccion,
+                    "relacion": arista["relacion"],
+                    "otro": str(otro), "conteo": 1,
+                    "etiqueta": str(por_id[otro]["etiqueta"])})
+        return conexiones
+
+    detalle: dict[str, dict] = {}
+    for nodo in visibles + [por_id[i] for i in miembro_de]:
+        datos = {str(k): str(v) for k, v in
+                 (nodo.get("datos") or {}).items() if v is not None}
         detalle[str(nodo["id"])] = {
-            "tipo": nodo["tipo"], "etiqueta": str(nodo["etiqueta"]),
+            "tipo": ("grupo_endpoint" if nodo.get("grupo")
+                     else nodo["tipo"]),
+            "etiqueta": str(nodo["etiqueta"]),
             "clave": str(nodo["clave"]),
-            "datos": {k: v for k, v in (nodo.get("datos") or {}).items()
-                      if v not in (None, "", [], {})},
-            "sev": sev.get(nodo["id"]) or "",
+            "severidad": severidad_de(nodo) or None,
+            "datos": datos,
+            "grupo": (str(miembro_de[nodo["id"]])
+                      if nodo["id"] in miembro_de else None),
+            "miembros": [str(m) for m in nodo.get("miembros", [])],
+            "conexiones": conexiones_de(nodo["id"],
+                                        bool(nodo.get("grupo"))),
         }
-    for arista in aristas:
-        detalle[str(arista["origen_id"])].setdefault("sal", []).append(
-            [arista["relacion"], str(arista["destino_id"])])
-        detalle[str(arista["destino_id"])].setdefault("ent", []).append(
-            [arista["relacion"], str(arista["origen_id"])])
+    tipos_nombre = {tipo: t.get(f"nodo_{tipo}", tipo)
+                    for tipo in (*_ORDEN_TIPO_GRAFO, "grupo_endpoint")}
+    carga = json.dumps({
+        "textos": {
+            "clic": t["grafo_clic_nodo"], "clave": t["grafo_clave"],
+            "conexiones": t["grafo_conexiones"],
+            "sin_conexiones": t["grafo_sin_conexiones"],
+            "miembros": t["grafo_miembros"],
+            "expandir": t["grafo_expandir"],
+            "colapsar": t["grafo_colapsar"],
+        },
+        "tipos": tipos_nombre,
+        "nodos": detalle,
+    }, ensure_ascii=False)
+    carga = (carga.replace("<", "\\u003c").replace(">", "\\u003e")
+             .replace("&", "\\u0026"))
+
+    # Leyenda y filtros según lo presente en este grafo.
     conteo_tipos = Counter(n["tipo"] for n in nodos)
-    tipos = sorted(conteo_tipos, key=lambda x: (
-        _ORDEN_TIPOS.index(x) if x in _ORDEN_TIPOS else 99, x))
-    filtro_tipos = "".join(
-        f'<label><input type="checkbox" data-filtro="tipo" '
+    tipos_presentes = [tipo for tipo in _ORDEN_TIPO_GRAFO
+                       if conteo_tipos.get(tipo)]
+    tipos_presentes += sorted(
+        tipo for tipo in conteo_tipos
+        if tipo not in _ORDEN_TIPO_GRAFO)
+    conteo_sev = Counter(severidad_de(n) for n in nodos
+                         if severidad_de(n))
+    leyenda = "".join(
+        f'<span class="item"><span class="punto-tipo" '
+        f'style="background:{_COLORES_NODO.get(tipo, "#8fa3bf")}">'
+        f'</span>{_esc(tipos_nombre.get(tipo, tipo))} '
+        f'({conteo_tipos[tipo]})</span>'
+        for tipo in tipos_presentes)
+    if conteo_sev:
+        leyenda += "".join(
+            f'<span class="item"><span class="punto-tipo" '
+            f'style="background:{_COLORES_SEV[sev]}"></span>'
+            f'{_esc(sev)} ({conteo_sev[sev]})</span>'
+            for sev in SEVERIDADES if conteo_sev.get(sev))
+    filtros_tipo = "".join(
+        f'<label><input type="checkbox" data-filtro-tipo '
         f'value="{_esc(tipo)}" checked>'
-        f'<span class="muestra" style="background:'
-        f'{_COLORES_NODO.get(tipo, "#94a3b8")}"></span>{_esc(tipo)}'
-        f'<span class="cuenta">{conteo_tipos[tipo]}</span></label>'
-        for tipo in tipos)
-    conteo_sev = Counter(s for s in sev.values() if s)
-    filtro_sev = "".join(
-        f'<label><input type="checkbox" data-filtro="sev" '
-        f'value="{s}" checked><span class="muestra" '
-        f'style="background:{_COLORES_SEV[s]}"></span>{s}'
-        f'<span class="cuenta">{conteo_sev.get(s, 0)}</span></label>'
-        for s in SEVERIDADES)
-    recorte = (f'<p class="tenue">{len(nodos)} / {grafo["total_nodos"]} '
-               f'{_esc(t["nodos"].lower())}</p>'
-               if grafo["total_nodos"] > len(nodos) else "")
-    textos = {"sel": t["selecciona_nodo"], "con": t["conexiones"],
-              "tipo": t["tipo"], "clave": "Clave",
-              "sev": t["severidad"], "ent": "←", "sal": "→"}
+        f'{_esc(tipos_nombre.get(tipo, tipo))} '
+        f'({conteo_tipos[tipo]})</label>'
+        for tipo in tipos_presentes)
+    filtros_sev = ""
+    if conteo_sev:
+        cajas = "".join(
+            f'<label><input type="checkbox" data-filtro-severidad '
+            f'value="{sev}" checked>{sev} ({conteo_sev[sev]})</label>'
+            for sev in SEVERIDADES if conteo_sev.get(sev))
+        filtros_sev = (f'<fieldset><legend>{_esc(t["severidad"])}'
+                       f'</legend>{cajas}</fieldset>')
+    filtro_grupo = ""
+    if grupos:
+        filtro_grupo = (
+            f'<fieldset><legend>{_esc(t["nodo_endpoint"])}</legend>'
+            f'<label><input type="checkbox" data-agrupar checked>'
+            f'{_esc(t["grafo_agrupar"])} ({len(grupos)})</label>'
+            f'</fieldset>')
+    nota_truncado = ""
+    if len(todos) > len(nodos):
+        aviso = t["grafo_truncado"].format(
+            mostrados=len(nodos), total=len(todos))
+        nota_truncado = f'<p class="aviso">{_esc(aviso)}</p>'
+
     return f"""
-<div class="red" id="{gid}">
-<div class="red-lienzo">
-<svg class="grafo-svg" viewBox="{vb}" role="img"
- aria-label="{_esc(t['grafo'])} #{int(grafo['encargo_id'])}">
-<defs>
-<marker id="{gid}-flecha" viewBox="0 0 10 10" refX="8" refY="5"
- markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-<path d="M0,0 L10,5 L0,10 z" fill="rgba(148,163,184,.65)"/></marker>
-<marker id="{gid}-flecha-on" viewBox="0 0 10 10" refX="8" refY="5"
- markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-<path d="M0,0 L10,5 L0,10 z" fill="#60a5fa"/></marker>
-</defs>
-<g class="vista">{''.join(piezas)}</g></svg>
-<div class="controles-zoom">
-<button type="button" data-zoom="mas" title="{_esc(t['acercar'])}" aria-label="{_esc(t['acercar'])}">{_icono('mas')}</button>
-<button type="button" data-zoom="menos" title="{_esc(t['alejar'])}" aria-label="{_esc(t['alejar'])}">{_icono('menos')}</button>
-<button type="button" data-zoom="reset" title="{_esc(t['restablecer'])}" aria-label="{_esc(t['restablecer'])}">{_icono('reiniciar')}</button>
+<div class="grafo-red" data-grafo>
+<div class="grafo-principal">
+<div class="grafo-barra">
+<div class="grafo-leyenda"><span class="titulo">{_esc(t['grafo_leyenda'])}</span>{leyenda}</div>
+<span class="grafo-ayuda">{_esc(t['grafo_ayuda'])}</span>
 </div>
-<div class="ayuda-grafo">{_esc(t['ayuda_grafo'])}</div>
-</div>
-<div class="red-lado">
-<div class="panel-lado"><h4>{_esc(t['leyenda'])} · {_esc(t['tipos'])}</h4>
-<div class="filtros">{filtro_tipos}</div></div>
-<div class="panel-lado"><h4>{_esc(t['severidad'])}</h4>
-<div class="filtros">{filtro_sev}</div></div>
-<div class="panel-lado"><h4>{_esc(t['detalle_nodo'])}</h4>
-<div class="detalle-nodo"><p class="tenue">{_esc(t['selecciona_nodo'])}</p></div></div>
-</div>
-<script type="application/json" class="datos-red">{_json_en_html({"nodos": detalle, "textos": textos, "colores": _COLORES_NODO, "colores_sev": _COLORES_SEV})}</script>
-</div>{recorte}"""
+{nota_truncado}
+<div class="grafo-escenario">
+<svg class="grafo-svg" viewBox="0 0 {_ANCHO_GRAFO} {_ALTO_GRAFO}"
+ role="img" aria-label="{_esc(t['grafo'])}">
+<defs>{''.join(definiciones)}</defs>
+<g class="grafo-lienzo">{''.join(piezas_aristas)}{''.join(piezas_nodos)}</g>
+</svg>
+<div class="grafo-controles">
+<button type="button" data-zoom="menos" aria-label="{_esc(t['grafo_zoom_menos'])}">−</button>
+<button type="button" data-zoom="mas" aria-label="{_esc(t['grafo_zoom_mas'])}">+</button>
+<button type="button" data-zoom="restablecer" aria-label="{_esc(t['grafo_zoom_restablecer'])}">⌂</button>
+</div></div>
+<div class="grafo-filtros">
+<fieldset><legend>{_esc(t['tipo'])}</legend>{filtros_tipo}</fieldset>
+{filtros_sev}{filtro_grupo}
+</div></div>
+<aside class="grafo-detalle" aria-live="polite">
+<h4>{_esc(t['grafo_detalle'])}</h4>
+<div class="grafo-detalle-cuerpo"><p class="suave">{_esc(t['grafo_clic_nodo'])}</p></div>
+</aside>
+<script type="application/json" class="grafo-datos">{carga}</script>
+<script>{_JS_GRAFO}</script>
+</div>"""
 
 
 def _activos(app: AplicacionWeb, lang: str, consulta: dict) -> bytes:
@@ -2003,7 +2779,7 @@ def _activos(app: AplicacionWeb, lang: str, consulta: dict) -> bytes:
     secciones = []
     for grafo in grafos:
         tipos = sorted(grafo["resumen"].items(), key=lambda par: (
-            _ORDEN_TIPOS.index(par[0]) if par[0] in _ORDEN_TIPOS else 99))
+            _ORDEN_TIPO_GRAFO.index(par[0]) if par[0] in _ORDEN_TIPO_GRAFO else 99))
         distribucion = _grafico_donut(
             [(tipo, cantidad, _COLORES_NODO.get(tipo, "#94a3b8"))
              for tipo, cantidad in tipos],
@@ -2046,8 +2822,7 @@ def _activos(app: AplicacionWeb, lang: str, consulta: dict) -> bytes:
 <div style="flex:0"><button type="submit">{_esc(t['filtrar'])}</button></div>
 </div></form></section>
 {''.join(secciones) or f'<section class="tarjeta"><p class="suave">{_esc(t["sin_datos"])}</p></section>'}"""
-    return _pagina(app, lang, t["activos"], cuerpo, activa="/activos",
-                   scripts=f"<script>{_JS_RED}</script>")
+    return _pagina(app, lang, t["activos"], cuerpo, activa="/activos")
 
 
 def _benchmark(app: AplicacionWeb, lang: str) -> bytes:
@@ -2399,7 +3174,7 @@ def _detalle(app: AplicacionWeb, lang: str, encargo_id: int,
 <div class="feed-scroll"><ul class="feed">{eventos_html}</ul></div></section>
 </div>"""
     return _pagina(app, lang, f"#{encargo.id} {encargo.nombre}", cuerpo,
-                   activa="/encargos", scripts=f"<script>{_JS_RED}</script>")
+                   activa="/encargos")
 
 
 # ------------------------------------------------------- JavaScript propio
@@ -2463,148 +3238,6 @@ _JS_FEED = r"""
 })();
 """
 
-# Red de activos: zoom con rueda/botones, pan con arrastre, clic en un
-# nodo para su detalle y filtros por tipo y severidad.
-_JS_RED = r"""
-(function () {
-  document.querySelectorAll('.red').forEach(function (red) {
-    var svg = red.querySelector('svg.grafo-svg');
-    var vista = svg.querySelector('.vista');
-    var datos = JSON.parse(red.querySelector('script.datos-red').textContent);
-    var panel = red.querySelector('.detalle-nodo');
-    var marca = red.id + '-flecha';
-    var vb = svg.viewBox.baseVal;
-    var tx = 0, ty = 0, k = 1;
-    function aplicar() { vista.setAttribute('transform', 'translate(' + tx + ',' + ty + ') scale(' + k + ')'); }
-    function punto(ev) {
-      var p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY;
-      return p.matrixTransform(svg.getScreenCTM().inverse());
-    }
-    function zoom(f, cx, cy) {
-      var nk = Math.max(0.3, Math.min(6, k * f)); f = nk / k;
-      tx = cx - (cx - tx) * f; ty = cy - (cy - ty) * f; k = nk; aplicar();
-    }
-    svg.addEventListener('wheel', function (ev) {
-      ev.preventDefault(); var p = punto(ev);
-      zoom(ev.deltaY < 0 ? 1.15 : 1 / 1.15, p.x, p.y);
-    }, {passive: false});
-    var arrastre = null, movido = false;
-    svg.addEventListener('pointerdown', function (ev) {
-      if (ev.button !== 0) return;
-      arrastre = {p: punto(ev), tx: tx, ty: ty, id: ev.pointerId}; movido = false;
-    });
-    svg.addEventListener('pointermove', function (ev) {
-      if (!arrastre) return;
-      var p = punto(ev), dx = p.x - arrastre.p.x, dy = p.y - arrastre.p.y;
-      if (!movido && Math.abs(dx) + Math.abs(dy) < 3) return;
-      if (!movido) { movido = true; svg.classList.add('arrastrando'); try { svg.setPointerCapture(arrastre.id); } catch (e) {} }
-      tx = arrastre.tx + dx; ty = arrastre.ty + dy; aplicar();
-    });
-    function soltar() { arrastre = null; svg.classList.remove('arrastrando'); }
-    svg.addEventListener('pointerup', soltar);
-    svg.addEventListener('pointercancel', soltar);
-    red.querySelectorAll('[data-zoom]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        var cx = vb.x + vb.width / 2, cy = vb.y + vb.height / 2;
-        if (b.dataset.zoom === 'mas') zoom(1.3, cx, cy);
-        else if (b.dataset.zoom === 'menos') zoom(1 / 1.3, cx, cy);
-        else { tx = 0; ty = 0; k = 1; aplicar(); }
-      });
-    });
-    function el(tag, clase, texto) {
-      var e = document.createElement(tag);
-      if (clase) e.className = clase;
-      if (texto !== undefined) e.textContent = texto;
-      return e;
-    }
-    function limpiar() {
-      svg.classList.remove('enfocado');
-      svg.querySelectorAll('.seleccionado,.vecino').forEach(function (n) { n.classList.remove('seleccionado', 'vecino'); });
-      svg.querySelectorAll('.arista.resaltada').forEach(function (a) { a.classList.remove('resaltada'); a.setAttribute('marker-end', 'url(#' + marca + ')'); });
-      panel.textContent = '';
-      panel.appendChild(el('p', 'tenue', datos.textos.sel));
-    }
-    function seleccionar(id) {
-      limpiar();
-      var nodo = svg.querySelector('.nodo[data-id="' + id + '"]');
-      var info = datos.nodos[id];
-      if (!nodo || !info) return;
-      svg.classList.add('enfocado');
-      nodo.classList.add('seleccionado');
-      svg.querySelectorAll('.arista').forEach(function (a) {
-        if (a.dataset.o === id || a.dataset.d === id) {
-          a.classList.add('resaltada');
-          a.setAttribute('marker-end', 'url(#' + marca + '-on)');
-          var otro = a.dataset.o === id ? a.dataset.d : a.dataset.o;
-          var v = svg.querySelector('.nodo[data-id="' + otro + '"]');
-          if (v) v.classList.add('vecino');
-        }
-      });
-      panel.textContent = '';
-      var insignia = el('span', 'insignia', info.tipo);
-      insignia.style.setProperty('--c', datos.colores[info.tipo] || '#94a3b8');
-      panel.appendChild(insignia);
-      if (info.sev) {
-        var s = el('span', 'insignia sev-' + info.sev, info.sev);
-        s.style.marginLeft = '.35rem';
-        panel.appendChild(s);
-      }
-      panel.appendChild(el('div', 'titulo-nodo', info.etiqueta));
-      var dl = el('dl');
-      function fila(k, v) { dl.appendChild(el('dt', '', k)); dl.appendChild(el('dd', '', v)); }
-      fila(datos.textos.clave, info.clave);
-      Object.keys(info.datos || {}).forEach(function (k) {
-        var v = info.datos[k];
-        fila(k, typeof v === 'object' ? JSON.stringify(v) : String(v));
-      });
-      panel.appendChild(dl);
-      var con = (info.sal || []).map(function (r) { return [datos.textos.sal, r[0], r[1]]; })
-        .concat((info.ent || []).map(function (r) { return [datos.textos.ent, r[0], r[1]]; }));
-      if (con.length) {
-        panel.appendChild(el('strong', '', datos.textos.con + ' (' + con.length + ')'));
-        var ul = el('ul');
-        con.forEach(function (c) {
-          var li = el('li');
-          var a = el('a', '', (datos.nodos[c[2]] || {}).etiqueta || c[2]);
-          a.href = '#';
-          a.addEventListener('click', function (ev) { ev.preventDefault(); seleccionar(c[2]); });
-          li.appendChild(document.createTextNode(c[0] + ' ' + c[1] + ': '));
-          li.appendChild(a);
-          ul.appendChild(li);
-        });
-        panel.appendChild(ul);
-      }
-    }
-    svg.addEventListener('click', function (ev) {
-      if (movido) { movido = false; return; }
-      var g = ev.target.closest('.nodo');
-      if (g) seleccionar(g.dataset.id); else limpiar();
-    });
-    svg.addEventListener('keydown', function (ev) {
-      var g = ev.target.closest && ev.target.closest('.nodo');
-      if (g && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); seleccionar(g.dataset.id); }
-      if (ev.key === 'Escape') limpiar();
-    });
-    function filtrar() {
-      var tipos = {}, sevs = {}, oculto = {};
-      red.querySelectorAll('input[data-filtro="tipo"]').forEach(function (i) { tipos[i.value] = i.checked; });
-      red.querySelectorAll('input[data-filtro="sev"]').forEach(function (i) { sevs[i.value] = i.checked; });
-      svg.querySelectorAll('.nodo').forEach(function (n) {
-        var sev = n.dataset.sev;
-        var esconder = tipos[n.dataset.tipo] === false || (sev && sevs[sev] === false);
-        oculto[n.dataset.id] = esconder;
-        n.classList.toggle('oculto', !!esconder);
-      });
-      svg.querySelectorAll('.arista').forEach(function (a) {
-        a.classList.toggle('oculto', !!(oculto[a.dataset.o] || oculto[a.dataset.d]));
-      });
-      var sel = svg.querySelector('.nodo.seleccionado');
-      if (sel && sel.classList.contains('oculto')) limpiar();
-    }
-    red.querySelectorAll('input[data-filtro]').forEach(function (i) { i.addEventListener('change', filtrar); });
-  });
-})();
-"""
 
 
 

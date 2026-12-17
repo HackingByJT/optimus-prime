@@ -62,6 +62,8 @@ def forma_de_ataque(hallazgo: dict) -> dict:
     puerto = hallazgo.get("puerto") or 3000
     base = _base_url(host, puerto) if ":" not in host else f"http://{host}"
     clase = _clase(titulo, hallazgo.get("cwe"))
+    if "nosql" in titulo.lower():
+        clase = "nosql"
 
     formas = {
         "jwt": {
@@ -103,17 +105,39 @@ def forma_de_ataque(hallazgo: dict) -> dict:
                 "Cuenta de BD con mínimos privilegios y errores genéricos.",
             ],
         },
+        "nosql": {
+            "pasos": [
+                "Pedir track-order con un id inexistente (control: "
+                "cero pedidos).",
+                "Repetir con la inyección booleana codificada "
+                "' || true || ' y comparar el nº de pedidos, sin "
+                "volcar su contenido.",
+            ],
+            "comando": f"curl -s -i \"{base}/rest/track-order/"
+                       "%27%20%7C%7C%20true%20%7C%7C%20%27\"",
+            "confirmacion": "La inyección devuelve pedidos donde el "
+                            "control devuelve cero (diferencial).",
+            "correccion": [
+                "Validar el id con formato estricto y consultar por "
+                "igualdad parametrizada, nunca $where con entrada.",
+                "Rechazar objetos/operadores donde se espera un "
+                "escalar (tipos en servidor).",
+            ],
+        },
         "xss": {
             "pasos": [
-                "Enviar un marcador único codificado en el parámetro de "
-                "búsqueda.",
-                "Comprobar si vuelve sin codificar en el HTML/DOM.",
-                "Revisar CSP y X-Content-Type-Options en la respuesta.",
+                "Con sesión de laboratorio, guardar el marcador "
+                "inocuo en una reseña de producto y en feedback con "
+                "el captcha de la propia API.",
+                "Leer el listado y comprobar si el marcador persiste "
+                "sin codificar; revisar CSP/X-Content-Type-Options.",
+                "El XSS DOM puro exige navegador: sin él solo se "
+                "analiza el JS servido (sumideros HTML).",
             ],
-            "comando": f"curl -s \"{base}/search?q=%3Coptimus-xss-7f3a%3E\"",
-            "confirmacion": "El marcador aparece sin codificar en la "
-                            "respuesta o se ejecuta en el navegador del "
-                            "laboratorio.",
+            "comando": f"curl -s -i {base}/rest/products/1/reviews",
+            "confirmacion": "El marcador aparece sin codificar en "
+                            "el listado tras guardarlo (persistido) o "
+                            "reflejado en la respuesta.",
             "correccion": [
                 "Codificar la salida según contexto; evitar innerHTML "
                 "con datos del usuario.",
@@ -138,15 +162,22 @@ def forma_de_ataque(hallazgo: dict) -> dict:
         },
         "ssrf": {
             "pasos": [
-                "Pedir al servidor que descargue una URL del propio "
-                "objetivo del contrato (nunca terceros ni la nube).",
-                "Comprobar si guarda o devuelve el contenido.",
+                "Registrar un usuario de laboratorio, iniciar sesión "
+                "y pedir al servidor que descargue el robots.txt de "
+                "su propio loopback (nunca terceros ni la nube).",
+                "Leer la imagen pública guardada: si contiene el "
+                "robots interno, la descarga servidor->loopback "
+                "queda probada; el control inexistente no lo produce.",
             ],
             "comando": f"curl -s -i -X POST -H \"Content-Type: "
-                       f"application/json\" -d '{{\"imageUrl\":"
-                       f"\"{base}/robots.txt\"}}' {base}/profile/image/url",
-            "confirmacion": "El servidor descarga y guarda/devuelve el "
-                            "contenido pedido.",
+                       f"application/json\" -H \"Cookie: "
+                       f"token=<sesion-laboratorio>\" -d "
+                       f"'{{\"imageUrl\":\"http://localhost:"
+                       f"{puerto}/robots.txt\"}}' "
+                       f"{base}/profile/image/url",
+            "confirmacion": "La imagen guardada contiene el "
+                            "contenido interno descargado, o el "
+                            "diferencial robots/control lo distingue.",
             "correccion": [
                 "Lista blanca de destinos y bloqueo de rangos internos.",
                 "Validar la URL tras resolver DNS y limitar redirecciones.",
@@ -168,12 +199,20 @@ def forma_de_ataque(hallazgo: dict) -> dict:
         },
         "redirect": {
             "pasos": [
-                "Pedir la ruta de redirección con destino del propio "
-                "blanco y leer Location sin seguirla.",
+                "Pedir /redirect con destino marcador .invalid que "
+                "lleve la URL permitida como parámetro (bypass de la "
+                "lista blanca por subcadena) y leer Location sin "
+                "seguirlo (curl sin -L).",
             ],
-            "comando": f"curl -s -i \"{base}/redirect?to={base}/robots.txt\"",
-            "confirmacion": "3xx con Location igual al destino sin validar.",
-            "correccion": ["Lista blanca de destinos relativos/propios."],
+            "comando": f"curl -s -i \"{base}/redirect?to=https://"
+                       "optimus.invalid/optimus-lab?pwned=https://"
+                       "github.com/juice-shop/juice-shop\"",
+            "confirmacion": "3xx con Location hacia el marcador "
+                            ".invalid, fuera del objetivo.",
+            "correccion": [
+                "Validar el destino parseado (esquema+host exactos "
+                "de la lista blanca), nunca por subcadena.",
+                "Preferir destinos relativos propios."],
         },
         "cors": {
             "pasos": [

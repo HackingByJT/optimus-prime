@@ -80,9 +80,11 @@ class TestDetectoresFase8(unittest.TestCase):
         self.assertFalse(any("SSRF confirmado" in t for t in titulos))
 
     def test_open_redirect_meta_dispara(self):
-        argv = _curl(f"{BASE}/login?returnUrl={BASE}/robots.txt")
-        salida = (f'HTTP/1.1 200 OK\n\n<meta http-equiv="refresh" '
-                  f'content="0;url={BASE}/robots.txt">')
+        argv = _curl(f"{BASE}/login?returnUrl="
+                     "https://optimus.invalid/optimus-lab")
+        salida = ('HTTP/1.1 200 OK\n\n<meta http-equiv="refresh" '
+                  'content="0;url=https://optimus.invalid/'
+                  'optimus-lab">')
         hallazgos = detectar(_resultado(argv, salida), HOST, PUERTO)
         self.assertTrue(any("Open redirect" in t
                             for t in _titulos(hallazgos)))
