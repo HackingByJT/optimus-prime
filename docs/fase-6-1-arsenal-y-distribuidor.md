@@ -27,6 +27,16 @@ ejecutarse; fuera de alcance no se ejecuta.
 python3 -m optimus corrida ejecutar <id> --ejecutar --distribuidor --concurrencia 4
 ```
 
+> **Arreglo 2026-12-16 (regresión en VPS):** la primera corrida real
+> con `--concurrencia 4` falló con `sqlite3.ProgrammingError`
+> («SQLite objects created in a thread can only be used in that same
+> thread»). La conexión de `Estado` ahora se abre con
+> `check_same_thread=False` y cada método público se serializa con un
+> lock reentrante; la caché de puertas del orquestador, la parada de
+> la puerta y el append de evidencia (leer último hash + escribir)
+> también son seguros entre hilos. Hay prueba de regresión con Estado
+> en disco, concurrencia 4 y barrera que fuerza trabajos simultáneos.
+
 ## Plantillas propias (`optimus/plantillas.py`)
 
 Doce comprobaciones originales que generan argv `curl` validados:
