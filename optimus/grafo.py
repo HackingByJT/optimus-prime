@@ -16,7 +16,10 @@ from urllib.parse import urlparse
 from .estado import Estado
 
 TIPOS_NODO = ("objetivo", "servicio", "endpoint", "hallazgo",
-              "credencial_laboratorio")
+              "credencial_laboratorio", "ad_usuario", "ad_grupo",
+              "ad_equipo", "ad_gpo", "ad_ou", "ad_dominio",
+              "ad_contenedor", "ad_objeto",
+              "ad_plantilla_certificado", "ad_ca")
 _RE_URL = re.compile(r"https?://[^\s\"'<>)\]]+")
 _RE_RUTA = re.compile(r"(?<![\w.-])(/[A-Za-z0-9._~%/-]{1,80})")
 

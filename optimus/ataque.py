@@ -15,6 +15,12 @@ from .especialistas import _JWT_ALG_NONE, _base_url
 def _clase(titulo: str, cwe: str | None) -> str:
     texto = titulo.lower()
     reglas = (
+        ("red_ad", ("active directory", "ad:", "ldap", "kerberos",
+                    "delegación", "delegacion", "rbcd",
+                    "domain admins", "bloodhound", "dcsync", "gpo",
+                    "cuenta de servicio con spn", "preautenticación",
+                    "preautenticacion", "controlador de dominio",
+                    "ruta corta a domain")),
         ("ritmo", ("límite de intentos", "limite de intentos",
                    "rate limit", "fuerza bruta", "x-forwarded-for")),
         ("criptografia", ("cifrado débil", "cifrado debil",
@@ -38,7 +44,7 @@ def _clase(titulo: str, cwe: str | None) -> str:
                         "funciones peligrosas")),
         ("wifi", ("wifi", "wps", "wep", "wpa", "ap gemelo", "rogue",
                   "ssid")),
-        ("host", ("host:", "smbv1", "firma smb", "firewall",
+        ("host", ("host:", "smbv1", "firewall",
                   "disco sin cifrar", "antivirus", "parches",
                   "administración expuesto", "administracion expuesto")),
         ("exposicion", ("exposición", "exposicion", "ftp", "sensible",
@@ -400,6 +406,38 @@ def forma_de_ataque(hallazgo: dict) -> dict:
                 "completo; firmar el binario.",
                 "Sustituir funciones peligrosas y retirar secretos "
                 "del cliente.",
+            ],
+        },
+        "red_ad": {
+            "pasos": [
+                "Validar solo dentro del rango/contrato: inventario "
+                "nmap con scripts seguros (smb-security-mode, "
+                "ldap-rootdse) y, si hay cuenta de auditoría "
+                "autorizada, lectura LDAP con la contraseña en "
+                "secreto montado, nunca en argv.",
+                "Contrastar con el grafo importado (BloodHound/LDIF): "
+                "membresías, ACEs, delegaciones, SPN/preauth y la "
+                "ruta calculada a Domain Admins. Sin relay, coerción, "
+                "DCSync ni solicitar hashes.",
+                "Confirmar el eslabón débil (firma SMB, bind anónimo, "
+                "derecho peligroso o sesión privilegiada) y cortar "
+                "ese eslabón; repetir la importación para verificar.",
+            ],
+            "comando": f"nmap -sV -Pn -n -p 53,88,389,445,636,3268,3389,5985 "
+                       f"--script banner,smb-protocols,smb-security-mode,"
+                       f"ldap-rootdse {host}",
+            "confirmacion": "El servicio/configuración o la arista del "
+                            "grafo AD coincide con la evidencia "
+                            "redactada del hallazgo.",
+            "correccion": [
+                "Firma SMB y LDAP obligatorias, LDAPS/StartTLS, sin "
+                "bind anónimo ni SMBv1.",
+                "Tiering: cuentas privilegiadas solo en PAW/DC, sin "
+                "sesiones en equipos comunes; SPN con contraseñas "
+                "largas/gMSA y preautenticación Kerberos activa.",
+                "Delegación restringida mínima, sin no restringida "
+                "salvo DC; revisar ACEs/GPO/RBCD y retirar derechos "
+                "peligrosos (GenericAll, WriteDacl, DCSync).",
             ],
         },
         "generico": {

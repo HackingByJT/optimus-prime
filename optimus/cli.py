@@ -1,4 +1,4 @@
-"""CLI de Optimus Prime (Fase 11: móvil y escritorio)."""
+"""CLI de Optimus Prime (Fase 12: red interna/AD)."""
 
 from __future__ import annotations
 
@@ -30,6 +30,9 @@ from .wifi import EspecialistaWiFi
 from .host import analizar_nmap, importar_agente, recolectar_local
 from .aplicaciones import (ErrorAplicacion, analizar_escritorio,
                            analizar_movil, informe_markdown)
+from .red_ad import (ErrorRedAD, acciones_red_interna,
+                     analizar_importado, informe_markdown as informe_red,
+                     registrar_resultado)
 
 
 def _language_from_argv(argv: list[str]) -> str | None:
@@ -591,6 +594,84 @@ def _cmd_movil(args: argparse.Namespace) -> int:
 def _cmd_escritorio(args: argparse.Namespace) -> int:
     return _cmd_aplicacion(args, analizar_escritorio)
 
+def _cmd_red_plan(args: argparse.Namespace) -> int:
+    try:
+        contrato = cargar_contrato(args.contrato)
+        plan = acciones_red_interna(contrato, max_hosts=args.max_hosts)
+    except FileNotFoundError:
+        print(t(args.lang, "file_not_found", archivo=args.contrato),
+              file=sys.stderr)
+        return 2
+    except (ContratoInvalido, ErrorRedAD) as exc:
+        print(t(args.lang, "red_error", error=exc), file=sys.stderr)
+        return 1
+    print(t(args.lang, "red_plan_summary",
+            hosts=len(plan["hosts"]), acciones=len(plan["acciones"]),
+            truncado=t(args.lang, "red_truncated")
+            if plan["truncado"] else ""))
+    for argv in plan["acciones"]:
+        print("  " + " ".join(argv))
+    if args.json:
+        Path(args.json).write_text(
+            json.dumps(plan, ensure_ascii=False, indent=2),
+            encoding="utf-8")
+        print(t(args.lang, "app_written", ruta=args.json))
+    return 0
+
+
+def _cmd_red_analizar(args: argparse.Namespace) -> int:
+    try:
+        texto = Path(args.archivo).read_text(
+            encoding="utf-8", errors="replace")
+        resultado = analizar_importado(
+            texto, formato=args.formato, host=args.objetivo,
+            anonimo=args.anonimo,
+            bind_simple_sin_tls=args.bind_simple)
+    except FileNotFoundError:
+        print(t(args.lang, "file_not_found", archivo=args.archivo),
+              file=sys.stderr)
+        return 2
+    except ErrorRedAD as exc:
+        print(t(args.lang, "red_error", error=exc), file=sys.stderr)
+        return 1
+    grafo = resultado.get("grafo", {})
+    print(t(args.lang, "red_summary", fuente=resultado.get("fuente"),
+            hallazgos=len(resultado.get("hallazgos", [])),
+            nodos=len(grafo.get("nodos", [])),
+            aristas=len(grafo.get("aristas", [])),
+            rutas=len(resultado.get("rutas_da", []))))
+    for ruta in resultado.get("rutas_da", [])[:10]:
+        print(t(args.lang, "red_route_line", saltos=ruta["saltos"],
+                texto=ruta["texto"]))
+    for hallazgo in resultado.get("hallazgos", []):
+        print(t(args.lang, "wifi_finding_line",
+                severidad=hallazgo["severidad"],
+                titulo=hallazgo["titulo"],
+                evidencia=hallazgo["evidencia"]))
+    if args.encargo_id is not None:
+        with Estado(args.db) as estado:
+            try:
+                registro = registrar_resultado(
+                    estado, args.encargo_id, resultado)
+            except KeyError:
+                print(t(args.lang, "engagement_not_found",
+                        id=args.encargo_id), file=sys.stderr)
+                return 1
+        print(t(args.lang, "red_registered", id=args.encargo_id,
+                hallazgos=registro["hallazgos_registrados"],
+                nodos=registro["nodos_registrados"],
+                aristas=registro["aristas_registradas"]))
+    if args.json:
+        Path(args.json).write_text(
+            json.dumps(resultado, ensure_ascii=False, indent=2),
+            encoding="utf-8")
+        print(t(args.lang, "app_written", ruta=args.json))
+    if args.informe:
+        Path(args.informe).write_text(
+            informe_red(resultado), encoding="utf-8")
+        print(t(args.lang, "app_written", ruta=args.informe))
+    return 0
+
 
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
@@ -955,6 +1036,51 @@ def main(argv: list[str] | None = None) -> int:
         p_analizar.add_argument("--informe", "--report", dest="informe",
                                 help=t(lang, "app_report_help"))
         p_analizar.set_defaults(func=funcion)
+
+    p_red = sub.add_parser(
+        "red", aliases=["network", "ad"], parents=[language_parent],
+        help=t(lang, "red_help"))
+    sub_red = p_red.add_subparsers(dest="subcomando", required=True)
+    p_red_plan = sub_red.add_parser(
+        "plan", parents=[language_parent],
+        help=t(lang, "red_plan_help"))
+    p_red_plan.add_argument("contrato",
+                            help=t(lang, "red_contract_help"))
+    p_red_plan.add_argument("--max-hosts", dest="max_hosts", type=int,
+                            default=256,
+                            help=t(lang, "red_max_hosts_help"))
+    p_red_plan.add_argument("--json", dest="json",
+                            help=t(lang, "app_json_help"))
+    p_red_plan.set_defaults(func=_cmd_red_plan)
+    p_red_analizar = sub_red.add_parser(
+        "analizar", aliases=["analyze", "importar", "import"],
+        parents=[language_parent], help=t(lang, "red_analyze_help"))
+    p_red_analizar.add_argument("archivo",
+                                help=t(lang, "red_file_help"))
+    p_red_analizar.add_argument(
+        "--formato", "--format", dest="formato", default="auto",
+        choices=("auto", "bloodhound", "ldap", "nmap"),
+        help=t(lang, "red_format_help"))
+    p_red_analizar.add_argument("--objetivo", "--target",
+                                dest="objetivo",
+                                help=t(lang, "red_target_help"))
+    p_red_analizar.add_argument("--anonimo", "--anonymous",
+                                dest="anonimo", action="store_true",
+                                help=t(lang, "red_anonymous_help"))
+    p_red_analizar.add_argument(
+        "--bind-simple-sin-tls", "--simple-bind-no-tls",
+        dest="bind_simple", action="store_true",
+        help=t(lang, "red_simple_bind_help"))
+    p_red_analizar.add_argument("--encargo", "--engagement",
+                                dest="encargo_id", type=int,
+                                help=t(lang, "red_engagement_help"))
+    _opciones_estado(p_red_analizar)
+    p_red_analizar.add_argument("--json", dest="json",
+                                help=t(lang, "app_json_help"))
+    p_red_analizar.add_argument("--informe", "--report",
+                                dest="informe",
+                                help=t(lang, "app_report_help"))
+    p_red_analizar.set_defaults(func=_cmd_red_analizar)
 
     args = parser.parse_args(argv)
     # --lang may appear before or after the subcommand; environment and the

@@ -11,7 +11,7 @@ RUN apt-get update \
       nmap curl dnsutils netcat-traditional tmux python3 git \
       iproute2 iputils-ping ca-certificates iptables nftables \
       whatweb nikto sqlmap gobuster dirb hydra ffuf testssl.sh \
-      aircrack-ng reaver iw wireless-tools \
+      aircrack-ng reaver iw wireless-tools ldap-utils smbclient \
  && rm -rf /var/lib/apt/lists/*
 
 # Wordlist pequeña propia para gobuster (Fase 6); la lista blanca del

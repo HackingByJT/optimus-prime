@@ -1,0 +1,61 @@
+{
+  "acciones_permitidas": [
+    "reconocimiento",
+    "reporte"
+  ],
+  "acciones_prohibidas": [
+    "dos",
+    "exfiltracion",
+    "destruccion_datos",
+    "salir_del_alcance"
+  ],
+  "autorizacion": {
+    "fecha": "2026-12-17",
+    "otorgada_por": "Enmanuel Adames, propietario del laboratorio",
+    "referencia": "laboratorio-propio-ad"
+  },
+  "limites": {
+    "max_peticiones_por_segundo": 5
+  },
+  "nombre": "Laboratorio red interna / AD",
+  "objetivos": [
+    {
+      "puertos": [
+        53,
+        88,
+        135,
+        139,
+        389,
+        445,
+        464,
+        636,
+        3268,
+        3269,
+        3389,
+        5985,
+        5986
+      ],
+      "tipo": "cidr",
+      "valor": "10.0.0.0/29"
+    },
+    {
+      "tipo": "dominio",
+      "valor": "lab.local"
+    },
+    {
+      "puertos": [
+        53,
+        88,
+        389,
+        445,
+        636
+      ],
+      "tipo": "ip",
+      "valor": "10.0.0.10"
+    }
+  ],
+  "ventana": {
+    "fin": "2027-01-15T23:59:59-04:00",
+    "inicio": "2026-12-17T00:00:00-04:00"
+  }
+}

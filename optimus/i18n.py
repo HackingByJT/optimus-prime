@@ -18,7 +18,7 @@ _MESSAGES: dict[str, dict[str, str]] = {
     "es": {
         "cli_description": (
             "Optimus Prime — solo uso autorizado. "
-            "Fase 11: análisis estático móvil y escritorio autorizado, sobre panel web profesional, cobertura de clases, grafo, defensa, detectores, distribuidor, plantillas, API, WiFi, host, contrato, evidencia, sandbox, modelos, benchmark y MCP."
+            "Fase 12: red interna/AD autorizada, sobre análisis estático móvil/escritorio, sobre panel web profesional, cobertura de clases, grafo, defensa, detectores, distribuidor, plantillas, API, WiFi, host, contrato, evidencia, sandbox, modelos, benchmark y MCP."
         ),
         "language_help": "idioma de los mensajes: es (defecto) o en",
         "validate_help": "valida un contrato de alcance JSON",
@@ -159,11 +159,28 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "app_summary": "{tipo} {archivo}: formato {formato}, {hallazgos} hallazgos, {endpoints} endpoints, {secretos} secretos redactados",
         "app_written": "Escrito: {ruta}",
         "app_error": "Error de aplicación: {error}",
+        "red_help": "red interna/AD autorizada: plan acotado al contrato e importar BloodHound/LDAP/nmap",
+        "red_plan_help": "genera el inventario seguro (nmap/DNS SRV) solo para rangos del contrato",
+        "red_analyze_help": "analiza BloodHound JSON, LDIF LDAP o nmap de red sin tocar la red",
+        "red_contract_help": "ruta del contrato JSON de alcance",
+        "red_file_help": "ruta del JSON BloodHound, LDIF o salida nmap",
+        "red_format_help": "formato: auto, bloodhound, ldap o nmap",
+        "red_max_hosts_help": "tope de hosts expandidos del contrato (defecto: 256, máximo: 1024)",
+        "red_target_help": "host del contrato al que pertenece la salida importada",
+        "red_anonymous_help": "la salida LDAP se obtuvo con bind anónimo",
+        "red_simple_bind_help": "hubo bind LDAP simple sin TLS (confirmado por el operador)",
+        "red_engagement_help": "registra hallazgos y grafo AD en este encargo",
+        "red_plan_summary": "Plan red/AD: {hosts} hosts, {acciones} acciones seguras{truncado}",
+        "red_truncated": " (CIDR truncado al tope)",
+        "red_summary": "Red/AD ({fuente}): {hallazgos} hallazgos, {nodos} nodos, {aristas} aristas, {rutas} rutas a DA",
+        "red_route_line": "  Ruta DA ({saltos} saltos): {texto}",
+        "red_registered": "Registrado en encargo {id}: {hallazgos} hallazgos, {nodos} nodos, {aristas} aristas",
+        "red_error": "Error red/AD: {error}",
     },
     "en": {
         "cli_description": (
             "Optimus Prime — authorized use only. "
-            "Phase 11: authorized static mobile and desktop analysis, on top of the professional web panel, class coverage, asset graph, defense, detectors, dispatcher, templates, API, WiFi, host, contract, evidence, sandbox, models, benchmark, and MCP."
+            "Phase 12: authorized internal network/AD, on top of static mobile/desktop analysis, on top of the professional web panel, class coverage, asset graph, defense, detectors, dispatcher, templates, API, WiFi, host, contract, evidence, sandbox, models, benchmark, and MCP."
         ),
         "language_help": "message language: es (default) or en",
         "validate_help": "validate a JSON scope contract",
@@ -304,6 +321,23 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "app_summary": "{tipo} {archivo}: format {formato}, {hallazgos} findings, {endpoints} endpoints, {secretos} redacted secrets",
         "app_written": "Written: {ruta}",
         "app_error": "Application error: {error}",
+        "red_help": "authorized internal network/AD: contract-bounded plan and BloodHound/LDAP/nmap import",
+        "red_plan_help": "generate the safe inventory (nmap/DNS SRV) only for contract ranges",
+        "red_analyze_help": "analyze BloodHound JSON, LDAP LDIF, or network nmap without touching the network",
+        "red_contract_help": "path to the JSON scope contract",
+        "red_file_help": "path to the BloodHound JSON, LDIF, or nmap output",
+        "red_format_help": "format: auto, bloodhound, ldap, or nmap",
+        "red_max_hosts_help": "cap on expanded contract hosts (default: 256, max: 1024)",
+        "red_target_help": "contract host the imported output belongs to",
+        "red_anonymous_help": "the LDAP output was obtained with an anonymous bind",
+        "red_simple_bind_help": "there was a simple LDAP bind without TLS (operator-confirmed)",
+        "red_engagement_help": "record findings and the AD graph in this engagement",
+        "red_plan_summary": "Network/AD plan: {hosts} hosts, {acciones} safe actions{truncado}",
+        "red_truncated": " (CIDR truncated at the cap)",
+        "red_summary": "Network/AD ({fuente}): {hallazgos} findings, {nodos} nodes, {aristas} edges, {rutas} paths to DA",
+        "red_route_line": "  DA path ({saltos} hops): {texto}",
+        "red_registered": "Recorded in engagement {id}: {hallazgos} findings, {nodos} nodes, {aristas} edges",
+        "red_error": "Network/AD error: {error}",
     },
 }
 

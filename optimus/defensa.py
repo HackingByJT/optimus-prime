@@ -23,7 +23,7 @@ _PRIORIDAD_SEVERIDAD = {
     "critica": 1, "alta": 2, "media": 3, "baja": 4, "informativa": 4,
 }
 # Clases con explotación directa de datos/sesión: suben un nivel.
-_CLASES_URGENTES = {"jwt", "inyeccion", "idor", "autenticacion", "ssrf"}
+_CLASES_URGENTES = {"jwt", "inyeccion", "idor", "autenticacion", "ssrf", "red_ad"}
 _NIVEL_SIGMA = {1: "critical", 2: "high", 3: "medium", 4: "low"}
 _PLAZO = {
     1: "inmediata (antes de exponer el servicio)",
@@ -75,6 +75,10 @@ _PATRONES: dict[str, tuple[str, str, list[str]]] = {
     "escritorio": ("escritorio", "binario/cabecera",
                    ["sin ASLR/PIE", "sin DEP/NX", "sección W+X",
                     "función peligrosa importada"]),
+    "red_ad": ("windows/dc", "EventID",
+               ["4625", "4768", "4769", "4771", "4662", "5136",
+                "2889", "LDAP unsigned bind", "SMB signing not required",
+                "DCSync", "GenericAll", "WriteDacl"]),
     "generico": ("aplicacion", "ruta",
                  ["patrón de la evidencia del hallazgo"]),
 }

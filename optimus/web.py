@@ -73,6 +73,11 @@ _COLORES_SEV = {
 _COLORES_NODO = {
     "objetivo": "#3b82f6", "servicio": "#10b981", "endpoint": "#8b5cf6",
     "hallazgo": "#ec4899", "credencial_laboratorio": "#f59e0b",
+    "ad_usuario": "#06b6d4", "ad_grupo": "#f97316",
+    "ad_equipo": "#22c55e", "ad_gpo": "#eab308", "ad_ou": "#a78bfa",
+    "ad_dominio": "#ef4444", "ad_contenedor": "#94a3b8",
+    "ad_objeto": "#64748b", "ad_plantilla_certificado": "#f59e0b",
+    "ad_ca": "#f59e0b",
 }
 
 _TEXTOS = {
@@ -93,6 +98,7 @@ _TEXTOS = {
         "evidencia": "Evidencia",
         "wifi": "WiFi",
         "host": "Máquina / PC",
+        "red_ad": "Red interna / AD",
         "ajustes": "Ajustes",
         "buscar": "Buscar hallazgos, títulos, CWE…",
         "buscar_btn": "Buscar",
@@ -119,6 +125,7 @@ _TEXTOS = {
         "desc_evidencia": "Cadena de evidencia encadenada con SHA-256 y tráfico registrado.",
         "desc_wifi": "Auditoría WiFi local en modo pasivo, solo redes autorizadas.",
         "desc_host": "Auditoría de la máquina del contrato o de la propia, en solo lectura.",
+        "desc_red_ad": "Inventario interno acotado al contrato, grafo AD y rutas a Domain Admins.",
         "desc_ajustes": "Tema visual, configuración del panel y estado de seguridad.",
         "vacio_titulo": "Nada por aquí todavía",
         "feed": "Actividad reciente",
@@ -195,6 +202,11 @@ _TEXTOS = {
         "host_local": "Remota: nmap seguro contra la IP del contrato. Propia: python3 -m optimus host agente-local y luego host importar optimus-host.json.",
         "host_remota": "Remota autorizada",
         "host_propia": "Propia máquina (agente local)",
+        "red_ad_titulo": "Red interna y Active Directory autorizados",
+        "red_ad_nota": "Solo rangos del contrato o laboratorio. Detección, validación segura y rutas: sin relay, coerción, DCSync ni hashes completos. Credenciales solo en memoria/entorno o secreto montado.",
+        "red_ad_local": "Plan seguro desde el contrato e importación BloodHound/LDAP/nmap; con --encargo los hallazgos y el grafo AD quedan aquí y en Activos/Grafo.",
+        "red_ad_nodos": "Nodos AD",
+        "red_ad_rutas": "Rutas a DA",
         "ajustes_titulo": "Ajustes del panel",
         "version": "Versión",
         "escucha": "Escucha",
@@ -254,6 +266,16 @@ _TEXTOS = {
         "nodo_hallazgo": "Hallazgo",
         "nodo_credencial_laboratorio": "Credencial de laboratorio",
         "nodo_grupo_endpoint": "Grupo de endpoints",
+        "nodo_ad_ca": "CA",
+        "nodo_ad_plantilla_certificado": "Plantilla de certificado",
+        "nodo_ad_objeto": "Objeto AD",
+        "nodo_ad_contenedor": "Contenedor AD",
+        "nodo_ad_dominio": "Dominio",
+        "nodo_ad_ou": "OU",
+        "nodo_ad_gpo": "GPO",
+        "nodo_ad_equipo": "Equipo AD",
+        "nodo_ad_grupo": "Grupo AD",
+        "nodo_ad_usuario": "Usuario AD",
         "seccion_operacion": "Operación",
         "seccion_analisis": "Análisis",
         "seccion_sistema": "Sistema",
@@ -337,6 +359,7 @@ _TEXTOS = {
         "evidencia": "Evidence",
         "wifi": "WiFi",
         "host": "Machine / PC",
+        "red_ad": "Internal network / AD",
         "ajustes": "Settings",
         "buscar": "Search findings, titles, CWE…",
         "buscar_btn": "Search",
@@ -363,6 +386,7 @@ _TEXTOS = {
         "desc_evidencia": "SHA-256 chained evidence and recorded traffic.",
         "desc_wifi": "Local passive WiFi audit, authorized networks only.",
         "desc_host": "Read-only audit of the contract machine or your own.",
+        "desc_red_ad": "Contract-bounded internal inventory, AD graph, and paths to Domain Admins.",
         "desc_ajustes": "Visual theme, panel settings and security status.",
         "vacio_titulo": "Nothing here yet",
         "feed": "Recent activity",
@@ -439,6 +463,11 @@ _TEXTOS = {
         "host_local": "Remote: safe nmap against the contract IP. Own: python3 -m optimus host local-agent, then host import optimus-host.json.",
         "host_remota": "Authorized remote",
         "host_propia": "Own machine (local agent)",
+        "red_ad_titulo": "Authorized internal network and Active Directory",
+        "red_ad_nota": "Contract ranges or lab only. Detection, safe validation, and paths: no relay, coercion, DCSync, or full hashes. Credentials only in memory/environment or a mounted secret.",
+        "red_ad_local": "Safe plan from the contract plus BloodHound/LDAP/nmap import; with --engagement, findings and the AD graph land here and in Assets/Graph.",
+        "red_ad_nodos": "AD nodes",
+        "red_ad_rutas": "Paths to DA",
         "ajustes_titulo": "Panel settings",
         "version": "Version",
         "escucha": "Listening",
@@ -498,6 +527,16 @@ _TEXTOS = {
         "nodo_hallazgo": "Finding",
         "nodo_credencial_laboratorio": "Lab credential",
         "nodo_grupo_endpoint": "Endpoint group",
+        "nodo_ad_ca": "CA",
+        "nodo_ad_plantilla_certificado": "Certificate template",
+        "nodo_ad_objeto": "AD object",
+        "nodo_ad_contenedor": "AD container",
+        "nodo_ad_dominio": "Domain",
+        "nodo_ad_ou": "OU",
+        "nodo_ad_gpo": "GPO",
+        "nodo_ad_equipo": "AD computer",
+        "nodo_ad_grupo": "AD group",
+        "nodo_ad_usuario": "AD user",
         "seccion_operacion": "Operations",
         "seccion_analisis": "Analysis",
         "seccion_sistema": "System",
@@ -578,6 +617,7 @@ _ICONOS = {
     "evidencia": '<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6l7-3z"/><path d="m9 12 2 2 4-4"/>',
     "host": '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
     "wifi": '<path d="M2 9c6-5 14-5 20 0M5 13c4-3.5 10-3.5 14 0M8.5 16.5c2-1.7 5-1.7 7 0"/><circle cx="12" cy="20" r="1" fill="currentColor"/>',
+    "red_ad": '<circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M7.5 6h9M6.5 8l4 7.5M17.5 8l-4 7.5"/>',
     "ajustes": '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
     "buscar": '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
     "menu": '<path d="M4 6h16M4 12h16M4 18h16"/>',
@@ -608,6 +648,7 @@ _NAV_SECCIONES = (
                           ("/modelos", "modelos"),
                           ("/evidencia", "evidencia"))),
     ("seccion_sistema", (("/wifi", "wifi"), ("/host", "host"),
+                         ("/red-ad", "red_ad"),
                          ("/ajustes", "ajustes"))),
 )
 _NAV = tuple(item for _, items in _NAV_SECCIONES for item in items)
@@ -955,6 +996,7 @@ font-weight:400;font-size:.8rem;word-break:break-word;box-shadow:none}
 .grafo-svg .nodo[data-tipo="objetivo"]{--nc:#3b82f6}.grafo-svg .nodo[data-tipo="servicio"]{--nc:#10b981}
 .grafo-svg .nodo[data-tipo="endpoint"]{--nc:#8b5cf6}.grafo-svg .nodo[data-tipo="hallazgo"]{--nc:#ec4899}
 .grafo-svg .nodo[data-tipo="credencial_laboratorio"]{--nc:#f59e0b}
+.grafo-svg .nodo[data-tipo="ad_usuario"]{--nc:#06b6d4}.grafo-svg .nodo[data-tipo="ad_grupo"]{--nc:#f97316}.grafo-svg .nodo[data-tipo="ad_equipo"]{--nc:#22c55e}.grafo-svg .nodo[data-tipo="ad_dominio"]{--nc:#ef4444}.grafo-svg .nodo[data-tipo="ad_gpo"]{--nc:#eab308}.grafo-svg .nodo[data-tipo="ad_ou"]{--nc:#a78bfa}
 .grafo-svg .nodo[data-severidad="critica"]{--nc:#ef4444}.grafo-svg .nodo[data-severidad="alta"]{--nc:#f97316}
 .grafo-svg .nodo[data-severidad="media"]{--nc:#eab308}.grafo-svg .nodo[data-severidad="baja"]{--nc:#3b82f6}
 .grafo-svg .nodo:hover .forma,.grafo-svg .nodo:focus-visible .forma{filter:drop-shadow(0 0 7px var(--nc)) drop-shadow(0 0 2px var(--nc))}
@@ -3182,11 +3224,16 @@ def _hallazgos(app: AplicacionWeb, lang: str, consulta: dict) -> bytes:
 # script-src 'unsafe-inline' y no hay recursos externos); las
 # etiquetas van escapadas en HTML y el panel se pinta con textContent.
 
-_ORDEN_TIPO_GRAFO = ("objetivo", "servicio", "endpoint", "hallazgo",
+_ORDEN_TIPO_GRAFO = ("objetivo", "ad_dominio", "ad_usuario",
+                     "ad_grupo", "ad_equipo", "ad_gpo", "ad_ou",
+                     "servicio", "endpoint", "hallazgo",
                      "credencial_laboratorio")
 _RADIO_TIPO_GRAFO = {"objetivo": 17.0, "servicio": 15.0,
                      "endpoint": 11.0, "hallazgo": 12.0,
-                     "credencial_laboratorio": 14.0}
+                     "credencial_laboratorio": 14.0,
+                     "ad_dominio": 17.0, "ad_usuario": 12.0,
+                     "ad_grupo": 14.0, "ad_equipo": 13.0,
+                     "ad_gpo": 13.0, "ad_ou": 12.0}
 _ANCHO_GRAFO, _ALTO_GRAFO = 1280, 800
 _MAX_NODOS_GRAFO = 400  # límite de render; la tabla sigue completa
 _UMBRAL_GRUPO_ENDPOINT = 3   # prefijos con >=3 endpoints se colapsan
@@ -3459,8 +3506,10 @@ _JS_GRAFO = r"""
 
   var CLAVE_DISENO = "op-grafo-diseno";
   var DISENOS = ["flujo", "radial", "viva", "arbol", "constelacion"];
-  var RANGO = { objetivo: 0, servicio: 1, endpoint: 2, hallazgo: 3,
-                credencial_laboratorio: 4 };
+  var RANGO = { objetivo: 0, ad_dominio: 1, ad_usuario: 2,
+                ad_grupo: 3, ad_equipo: 4, ad_gpo: 5, ad_ou: 6,
+                servicio: 7, endpoint: 8, hallazgo: 9,
+                credencial_laboratorio: 10 };
   var GRANDE = 220;          // nodos visibles a partir de los que se degrada
   var MAX_PARTICULAS = 220;
   var reducido = !!(window.matchMedia
@@ -5530,6 +5579,53 @@ def _host(app: AplicacionWeb, lang: str) -> bytes:
 ({len(hallazgos_host)})</h3>{detalle}</section>"""
     return _pagina(app, lang, t["host"], cuerpo, activa="/host")
 
+def _red_ad(app: AplicacionWeb, lang: str) -> bytes:
+    t = _TEXTOS[lang]
+    candidatos = app.estado.hallazgos_con_encargo(
+        texto="AD:", limite=200)
+    hallazgos = [d for d in app._enriquecer(candidatos)
+                 if d["clase"] == "red_ad"][:50]
+    detalle = "".join(
+        _detalle_hallazgo(app, lang, d) for d in hallazgos) or (
+        _vacio(t["sin_hallazgos"], lang))
+    conteo = Counter(d["hallazgo"].severidad for d in hallazgos)
+    # Nodos AD registrados en cualquier encargo (consulta acotada).
+    nodos_ad = 0
+    rutas = sum(1 for d in hallazgos
+                if "ruta corta a domain admins"
+                in d["hallazgo"].titulo.lower())
+    for encargo in app.estado.listar_encargos()[:50]:
+        nodos_ad += sum(
+            1 for nodo in app.estado.listar_nodos_grafo(encargo.id)
+            if nodo.tipo.startswith("ad_"))
+    kpis_html = "".join((
+        _kpi(t["red_ad_nodos"], str(nodos_ad), "BloodHound/LDAP",
+             "red_ad", "cian"),
+        _kpi(t["hallazgos"], str(len(hallazgos)),
+             _chips_severidad(dict(conteo)) or _esc(t["sin_datos"]),
+             "hallazgos", "rojo"),
+        _kpi(t["red_ad_rutas"], str(rutas), "Domain Admins",
+             "activos", "ambar"),
+    ))
+    donut = _grafico_donut(
+        [(s, conteo.get(s, 0), _COLORES_SEV[s]) for s in SEVERIDADES],
+        str(len(hallazgos)), t["hallazgos"].lower())
+    cuerpo = f"""
+<div class="aviso">⚠️ {_esc(t['red_ad_nota'])}</div>
+<div class="kpis">{kpis_html}</div>
+<div class="rejilla dos-uno">
+<section class="tarjeta"><h3>{_esc(t['red_ad_titulo'])}</h3>
+<p class="suave">{_esc(t['red_ad_local'])}</p>
+<pre>python3 -m optimus red plan contrato-red.json --max-hosts 256
+python3 -m optimus red analizar bloodhound.json --encargo 1 --informe red-ad.md
+python3 -m optimus red analizar ldap.ldif --objetivo 10.0.0.10 --anonimo</pre>
+</section>
+<section class="tarjeta"><h3>{_esc(t['por_severidad'])}</h3>{donut}</section>
+</div>
+<section class="tarjeta"><h3>{_esc(t['hallazgos'])}
+({len(hallazgos)})</h3>{detalle}</section>"""
+    return _pagina(app, lang, t["red_ad"], cuerpo, activa="/red-ad")
+
 
 def _ajustes(app: AplicacionWeb, lang: str) -> bytes:
     t = _TEXTOS[lang]
@@ -6212,6 +6308,8 @@ class _Manejador(BaseHTTPRequestHandler):
                 cuerpo = _wifi(self.app, lang)
             elif ruta == "/host":
                 cuerpo = _host(self.app, lang)
+            elif ruta == "/red-ad":
+                cuerpo = _red_ad(self.app, lang)
             elif ruta == "/ajustes":
                 cuerpo = _ajustes(self.app, lang)
             elif ruta == "/api/estado":

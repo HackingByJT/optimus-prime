@@ -25,7 +25,8 @@ from .evidencia import redactar, redactar_argv
 BINARIOS_PERMITIDOS = ("curl", "nmap", "dig", "nc", "whatweb",
                        "nikto", "sqlmap", "gobuster", "hydra", "ffuf",
                        "testssl.sh", "airodump-ng", "aircrack-ng",
-                       "wash", "iw", "iwconfig")
+                       "wash", "iw", "iwconfig", "ldapsearch",
+                       "smbclient")
 CONTENEDOR_DEFECTO = "optimus-sandbox"
 MAX_SALIDA_DEFECTO = 8000
 TIMEOUT_DEFECTO = 60.0
@@ -90,6 +91,8 @@ _ACCION_BINARIO = {
     "airodump-ng": "reconocimiento", "aircrack-ng": "explotacion",
     "wash": "reconocimiento", "iw": "reconocimiento",
     "iwconfig": "reconocimiento",
+    # Fase 12 red interna/AD: solo lectura/descubrimiento.
+    "ldapsearch": "reconocimiento", "smbclient": "reconocimiento",
 }
 
 # Scripts NSE seguros permitidos (lista cerrada, Fase 6). Nada de
@@ -101,7 +104,7 @@ SCRIPTS_NMAP_PERMITIDOS = frozenset({
     # Fase 10.1 host autorizado: descubrimiento seguro, sin vuln/
     # exploit/brute ni --script-args.
     "smb-protocols", "smb-security-mode", "ssh-hostkey",
-    "ssh-auth-methods", "rdp-enum-encryption",
+    "ssh-auth-methods", "rdp-enum-encryption", "ldap-rootdse",
 })
 # Wordlists permitidas para gobuster: la pequeña propia y la de dirb.
 WORDLISTS_PERMITIDAS = frozenset({
@@ -285,7 +288,7 @@ def _objetivo_nmap(args: list[str]) -> tuple[str, int | None]:
 
 
 def _objetivo_dig(args: list[str]) -> tuple[str, int | None]:
-    tipos = {"A", "AAAA", "TXT", "MX", "NS", "CNAME", "SOA", "PTR"}
+    tipos = {"A", "AAAA", "TXT", "MX", "NS", "CNAME", "SOA", "PTR", "SRV"}
     nombres: list[str] = []
     servidor: str | None = None
     puerto: int | None = None
@@ -944,6 +947,128 @@ _EXTRACTORES.update({
 })
 
 
+# -- Fase 12: LDAP/SMB de solo lectura, sin credenciales en argv ------
+# La contraseña de auditoría solo puede venir de un secreto montado
+# del sandbox (/run/secrets/...): -w/--password en argv se rechaza.
+SECRETO_LDAP_PERMITIDO = "/run/secrets/optimus-ldap-password"
+SECRETO_SMB_PERMITIDO = "/run/secrets/optimus-smb-credentials"
+_RE_DN = re.compile(r"^[A-Za-z0-9_@. ,=+-]{1,256}$")
+_RE_FILTRO_LDAP = re.compile(r"^[A-Za-z0-9_@. ,=()|&!*<>~:+-]{1,512}$")
+_RE_ATRIBUTO_LDAP = re.compile(r"^[A-Za-z][A-Za-z0-9-]{0,63}$")
+
+
+def _objetivo_ldapsearch(args: list[str]) -> tuple[str, int | None]:
+    url = None
+    usuario = secreto = False
+    posicionales: list[str] = []
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        if arg in ("-x", "-LLL", "-ZZ"):
+            i += 1
+        elif arg in ("-H", "-D", "-y", "-b", "-s", "-o", "-z", "-l"):
+            if i + 1 >= len(args):
+                raise ArgvRechazado(f"ldapsearch {arg} sin valor")
+            valor = args[i + 1]
+            if arg == "-H":
+                url = valor
+            elif arg == "-D":
+                if not _RE_DN.match(valor):
+                    raise ArgvRechazado("ldapsearch -D no válido")
+                usuario = True
+            elif arg == "-y":
+                if valor != SECRETO_LDAP_PERMITIDO:
+                    raise ArgvRechazado(
+                        "ldapsearch -y solo el secreto montado "
+                        + SECRETO_LDAP_PERMITIDO)
+                secreto = True
+            elif arg == "-b":
+                if valor and not _RE_DN.match(valor):
+                    raise ArgvRechazado("ldapsearch -b DN no válido")
+            elif arg == "-s":
+                if valor not in ("base", "one", "sub"):
+                    raise ArgvRechazado("ldapsearch -s base|one|sub")
+            elif arg == "-o":
+                if valor != "nettimeout=5":
+                    raise ArgvRechazado(
+                        "ldapsearch -o solo nettimeout=5")
+            elif arg in ("-z", "-l"):
+                _entero_en_rango(valor, 1, 1000, f"ldapsearch {arg}")
+            i += 2
+        elif arg in ("-w", "--password") or arg.startswith("-w"):
+            raise ArgvRechazado(
+                "ldapsearch: contraseña en argv prohibida; usa el "
+                "secreto montado con -y")
+        elif arg.startswith("-"):
+            raise ArgvRechazado(f"flag de ldapsearch no permitida: {arg}")
+        else:
+            posicionales.append(arg)
+            i += 1
+    if url is None:
+        raise ArgvRechazado("ldapsearch exige -H ldap(s)://objetivo")
+    parsed = urlparse(url)
+    if parsed.scheme not in ("ldap", "ldaps") or not parsed.hostname \
+            or parsed.username or parsed.password or parsed.path not in ("", "/"):
+        raise ArgvRechazado(f"URL LDAP no válida: {url!r}")
+    if usuario != secreto:
+        raise ArgvRechazado(
+            "ldapsearch autenticado exige -D y -y secreto montado")
+    for pos in posicionales:
+        if pos.startswith("("):
+            if not _RE_FILTRO_LDAP.match(pos):
+                raise ArgvRechazado("filtro LDAP no válido")
+        elif not _RE_ATRIBUTO_LDAP.match(pos):
+            raise ArgvRechazado(f"atributo LDAP no válido: {pos!r}")
+    puerto = parsed.port or (636 if parsed.scheme == "ldaps" else 389)
+    return _validar_host(parsed.hostname), puerto
+
+
+def _objetivo_smbclient(args: list[str]) -> tuple[str, int | None]:
+    host = None
+    anonimo = secreto = False
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        if arg == "-N":
+            anonimo = True
+            i += 1
+        elif arg == "-g":
+            i += 1
+        elif arg in ("-A", "-L"):
+            if i + 1 >= len(args):
+                raise ArgvRechazado(f"smbclient {arg} sin valor")
+            valor = args[i + 1]
+            if arg == "-A":
+                if valor != SECRETO_SMB_PERMITIDO:
+                    raise ArgvRechazado(
+                        "smbclient -A solo el secreto montado "
+                        + SECRETO_SMB_PERMITIDO)
+                secreto = True
+            else:
+                host = valor
+            i += 2
+        elif arg in ("-U", "--user") or arg.startswith("-U"):
+            raise ArgvRechazado(
+                "smbclient: credenciales en argv prohibidas; usa "
+                "-N anónimo o -A secreto montado")
+        elif arg.startswith("-") or arg.startswith("//"):
+            raise ArgvRechazado(
+                f"smbclient solo listado -L de solo lectura: {arg}")
+        else:
+            raise ArgvRechazado(
+                f"argumento de smbclient no permitido: {arg}")
+    if host is None or anonimo == secreto:
+        raise ArgvRechazado(
+            "smbclient exige -L objetivo y -N o -A secreto montado")
+    return _validar_host(host), 445
+
+
+_EXTRACTORES.update({
+    "ldapsearch": _objetivo_ldapsearch,
+    "smbclient": _objetivo_smbclient,
+})
+
+
 def validar_argv(argv: object, accion: str | None = None) -> ObjetivoArgv:
     """Valida el argv contra la lista blanca y extrae el objetivo.
 
@@ -952,7 +1077,10 @@ def validar_argv(argv: object, accion: str | None = None) -> ObjetivoArgv:
     «aproximado»: si no se puede extraer con certeza, se rechaza.
     """
     if not isinstance(argv, (list, tuple)) or not argv \
-            or any(not isinstance(a, str) or not a for a in argv):
+            or any(not isinstance(a, str) or (not a and not (
+                i > 0 and argv[0] == "ldapsearch"
+                and argv[i - 1] == "-b"))
+                   for i, a in enumerate(argv)):
         raise ArgvRechazado("argv debe ser una lista de textos no vacía")
     argv = list(argv)
     for i, arg in enumerate(argv):
@@ -960,6 +1088,11 @@ def validar_argv(argv: object, accion: str | None = None) -> ObjetivoArgv:
             "-d", "--data", "--data-raw", "--data-binary", "--json")
         if es_cuerpo:
             rechazado = not _cuerpo_curl_valido(arg)
+        elif argv[0] == "ldapsearch" and arg.startswith("("):
+            # Filtro LDAP: | & ! son operadores del filtro, no shell
+            # (sin shell libre el argv nunca se interpreta); el
+            # validador LDAP revisa el filtro completo después.
+            rechazado = bool(re.search(r"[;&`$<>\n\r\x00]", arg))
         else:
             rechazado = bool(_METACARACTERES.search(arg))
         if rechazado:

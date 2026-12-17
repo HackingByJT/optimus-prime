@@ -204,7 +204,7 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   322/322 pruebas, rutas 2–13 ms. Detalle en
   [`fase-w3-pulido-visual.md`](fase-w3-pulido-visual.md).
 
-## Fase L1.2 — Lanzador de un comando ✅ (actual)
+## Fase L1.2 — Lanzador de un comando ✅
 
 - Sobre `5a8aaeb` (diseño Claude intacto). En el VPS, `optimus-abrir`
   actualiza con `git pull --ff-only` sin pisar cambios locales, detiene
@@ -225,3 +225,27 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   lanzador tolera que su propio archivo difiera solo en el modo.
 - 333 pruebas automatizadas en verde. Detalle en
   [`fase-l1-lanzador-un-comando.md`](fase-l1-lanzador-un-comando.md).
+
+## Fase 12 — Red interna / AD ✅ (actual)
+
+- Sobre `7398574` (L1.2). Inventario solo de rangos del contrato:
+  expansión CIDR con tope duro (256 defecto, 1024 máximo, truncado
+  declarado), nmap seguro por host (DNS/Kerberos/LDAP/SMB/LDAPS/GC/
+  RDP/WinRM, scripts `smb-security-mode`/`ldap-rootdse`) y DNS SRV
+  de AD. `ldapsearch`/`smbclient` de solo lectura en la lista blanca
+  del sandbox; credenciales solo en secreto montado, nunca en argv.
+- Detectores: firma SMB, SMBv1, LDAP anónimo/simple sin TLS,
+  SPN/Kerberoast y AS-REP sin solicitar hashes, delegación no
+  restringida/restringida/transición, RBCD, cuentas privilegiadas y
+  de servicio, GPO/ACEs peligrosas, derechos DCSync, confianza sin
+  filtrado SID, RDP/WinRM, DNS recursivo.
+- Importación BloodHound/SharpHound JSON, LDIF y nmap (texto/XML)
+  con grafo AD (usuario/grupo/equipo/GPO/OU/dominio) y rutas más
+  cortas a Domain Admins por BFS; registro en encargo sin duplicar.
+  CLI bilingüe `red plan/analizar` y sección web `/red-ad`.
+- Frontera: detección, validación segura y rutas. Sin relay,
+  coerción, DCSync ni explotación destructiva automática; evidencia
+  redactada sin hashes completos.
+- 342 pruebas automatizadas en verde (fixtures sintéticos; sin
+  laboratorio AD real en el VPS todavía). Detalle en
+  [`fase-12-red-interna-ad.md`](fase-12-red-interna-ad.md).
