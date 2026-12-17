@@ -366,7 +366,7 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
 - 404 pruebas automatizadas en verde. Detalle en
   [`fase-ad-lab.md`](fase-ad-lab.md).
 
-## Fase W6 — Diseño S+ del panel ✅ (actual)
+## Fase W6 — Diseño S+ del panel ✅
 
 - Sobre `689adaf` (AD-Lab.5): solo presentación en `optimus/web.py`.
   Incluye:
@@ -385,13 +385,22 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   398 pruebas automatizadas en verde. Detalle en
   [`fase-w6-diseno-s-plus.md`](fase-w6-diseno-s-plus.md).
 
+## Fase W7 — Más idiomas en el panel ✅ (actual)
+
+- Interfaz web en español, inglés, **chino simplificado (zh-CN)**,
+  portugués de Brasil, francés y alemán, con paridad completa de
+  claves y marcadores.
+- Selector de idioma en la cabecera y en el acceso; severidades,
+  paginación y rótulos fijos traducidos sin cambiar los valores
+  guardados.
+- La CLI y los informes siguen en ES/EN. Detalle en
+  [`fase-w7-idiomas.md`](fase-w7-idiomas.md).
+
 ## Pendientes explícitos
 
-- **Ampliar idiomas de Optimus** (pedido de Enmanuel, 2026-12-17):
-  hoy ES/EN; añadir más idiomas, incluido **chino simplificado
-  (zh-CN)**, con paridad de claves i18n y revisión de la interfaz y
-  los informes. Pendiente de fase propia; no se implementa en
-  AD-Lab.5.
+- **Ampliar idiomas de Optimus** ✅ hecho en el panel web (Fase W7:
+  zh-CN, pt-BR, fr, de). Queda pendiente llevar los idiomas nuevos a
+  la CLI y a los informes.
 - **Guía de instalación limpia para terceros** ✅ hecha:
   [`guia-instalacion.md`](guia-instalacion.md), paso a paso completo
   —requisitos de Python/Docker, clonación, clave API propia, sandbox,

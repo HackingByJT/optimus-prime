@@ -16,6 +16,7 @@ pasa por la misma puerta y topes del CLI/MCP.
 
 from __future__ import annotations
 
+import contextvars
 import copy
 import gzip
 import hashlib
@@ -739,6 +740,39 @@ _TEXTOS = {
     },
 }
 
+# W7: más idiomas (zh-CN, pt-BR, fr, de) con paridad de claves.
+from .web_idiomas import IDIOMAS, registrar as _registrar_idiomas  # noqa: E402
+
+_registrar_idiomas(_TEXTOS)
+
+# Idioma de la petición en curso, para rótulos que se pintan lejos de
+# donde se conoce ``lang`` (severidades). Solo presentación.
+_IDIOMA_ACTUAL: contextvars.ContextVar[str] = contextvars.ContextVar(
+    "idioma_actual", default="es")
+
+
+def _sev(severidad: str) -> str:
+    """Nombre visible de una severidad en el idioma de la petición; el
+    valor guardado (clases, filtros, URLs) no cambia."""
+    textos = _TEXTOS.get(_IDIOMA_ACTUAL.get(), _TEXTOS["es"])
+    return textos.get(f"sev_{severidad}", severidad)
+
+
+def _selector_idioma(lang: str, accion: str, clase: str = "idiomas",
+                     ident: str = "sel-idioma") -> str:
+    """Selector de idioma: GET al propio panel, sin JS obligatorio."""
+    t = _TEXTOS[lang]
+    opciones = "".join(
+        f'<option value="{codigo}" lang="{codigo}"'
+        f'{" selected" if codigo == lang else ""}>{_esc(nombre)}</option>'
+        for codigo, nombre in IDIOMAS)
+    return (f'<form class="{clase}" method="get" action="{_esc(accion)}">'
+            f'<label class="solo-lector" for="{ident}">'
+            f'{_esc(t["idioma_cambiar"])}</label>'
+            f'<select id="{ident}" name="lang" data-idioma'
+            f' title="{_esc(t["idioma_cambiar"])}">{opciones}</select>'
+            f'<noscript><button type="submit">OK</button></noscript></form>')
+
 # Iconos SVG propios (trazo, currentColor), sin recursos externos.
 _ICONOS = {
     "resumen": '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
@@ -809,7 +843,7 @@ _CSS = """
 --critica:#dc2626;--alta:#ea580c;--media:#ca8a04;--baja:#2563eb;--informativa:#71717a;
 --radio:12px;--sombra:0 1px 2px rgba(0,0,0,.05);--sombra2:0 1px 3px rgba(0,0,0,.08),0 1px 2px -1px rgba(0,0,0,.06);
 --cristal:rgba(250,250,250,.82);--grafo-fondo:#fcfcfd;--grafo-punto:rgba(113,113,122,.22);
---fuente:"Geist","Geist Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+--fuente:"Geist","Geist Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC","Noto Sans SC",sans-serif;
 --mono:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
 color-scheme:light}
 html.oscuro{--fondo:#09090b;--lienzo:#09090b;--panel:#111113;--panel2:#18181b;--panel3:#27272a;
@@ -1762,6 +1796,16 @@ nav.menu a{height:2.75rem}
 button,.boton{min-height:2.5rem}
 .toasts{left:1rem;right:1rem;max-width:none}}
 @media(prefers-reduced-motion:reduce){main,.toast,.paleta,.informe-cuerpo{animation:none}.paso:hover,.paso:hover>svg{transform:none}}
+
+/* W7 · selector de idioma */
+.solo-lector{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+form.idiomas{margin:0;padding:0;border:0;background:none;display:flex;align-items:center}
+form.idiomas select{height:2.25rem;width:auto;max-width:11rem;margin:0;padding:0 1.9rem 0 .7rem;font-size:.8125rem;font-weight:500;border:1px solid var(--borde);border-radius:9px;background-color:var(--panel);color:var(--texto);cursor:pointer}
+form.idiomas select:focus-visible{outline:2px solid var(--foco,#3b82f6);outline-offset:2px}
+form.idiomas-acceso{position:absolute;top:1.25rem;right:1.25rem;z-index:3}
+@media(max-width:900px){form.idiomas-acceso{top:.75rem;right:.75rem}}
+@media(max-width:640px){.barra-superior form.idiomas{display:none}}
+:lang(zh-CN) body,:lang(zh-CN) .numero{letter-spacing:0}
 """
 
 
@@ -2776,7 +2820,7 @@ def _paginacion_html(ruta: str, consulta: dict, pagina: int,
         if k not in ("pagina", "por_pagina"))
     return f"""
 <div class="paginacion"><span>{total} {_esc(t['tabla_resultados'])} ·
-{_esc(t['tabla_pagina'])} {pagina} {_esc(t['tabla_de'])} {paginas}</span>
+{_esc(t['tabla_pagina_de'].format(p=pagina, n=paginas))}</span>
 {anterior}{siguiente}
 <form method="get" action="{ruta}">{ocultos}
 <label>{_esc(t['tabla_por_pagina'])}
@@ -2846,11 +2890,7 @@ def _pagina(app: AplicacionWeb, lang: str, titulo: str, cuerpo: str,
     sistema = app.estado_sistema()
     evidencia_ok = sistema["evidencia"]["ok"]
     punto = "punto" if evidencia_ok is not False else "punto malo"
-    idiomas = "".join(
-        f'<a href="{_esc(activa)}?lang={codigo}"'
-        f' class="{"activo" if codigo == lang else ""}"'
-        f' hreflang="{codigo}">{nombre}</a>'
-        for codigo, nombre in (("es", "ES"), ("en", "EN")))
+    idiomas = _selector_idioma(lang, activa)
     documento = f"""<!DOCTYPE html>
 <html lang="{lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -2895,7 +2935,7 @@ def _pagina(app: AplicacionWeb, lang: str, titulo: str, cuerpo: str,
 <a class="estado-pill" href="/evidencia" title="{_esc(t['estado_sistema'])}"><span class="{punto}"></span>
 <span class="texto">{_esc(t['estado_sistema'])}</span></a>
 <span class="separador" aria-hidden="true"></span>
-<nav class="idiomas" aria-label="{_esc(t['idioma'])}">{idiomas}</nav>
+{idiomas}
 {_selector_tema(lang)}
 <button type="button" class="icono-btn" data-tema-alternar
  aria-pressed="false" title="{_esc(t['tema'])}"
@@ -3025,7 +3065,9 @@ _JS_ACCESO_INICIO = (
     "try{if(localStorage.getItem('op-acceso-anim')==='no')"
     "document.documentElement.classList.add('sin-animacion');}catch(e){}")
 _JS_ACCESO = (
-    "(function(){var b=document.querySelector('[data-saltar]');"
+    "(function(){document.querySelectorAll('select[data-idioma]').forEach("
+    "function(s){s.addEventListener('change',function(){s.form.submit();});});"
+    "var b=document.querySelector('[data-saltar]');"
     "var d=document.documentElement;"
     "var v=document.querySelector('[data-ver-token]');"
     "var c=document.getElementById('token');"
@@ -3149,6 +3191,7 @@ def _login(app: AplicacionWeb, lang: str, error: str = "") -> bytes:
 <link rel="icon" href="/assets/logo.svg">
 <style>{_CSS}{_CSS_ACCESO}</style></head><body class="pagina-acceso{" con-error" if error else ""}">
 <main class="acceso-robot">
+{_selector_idioma(lang, "/", "idiomas idiomas-acceso", "sel-idioma-acceso")}
 <div class="acceso-arte">
 {_robot_svg()}
 <p class="acceso-estado" aria-hidden="true"><i></i>{_esc(t['acceso_estado'])}</p>
@@ -3376,7 +3419,7 @@ def _medidor(valor: float | None, color: str = "#3b82f6") -> str:
 
 def _insignia_sev(severidad: str) -> str:
     return (f'<span class="insignia sev-{_esc(severidad)}">'
-            f'{_esc(severidad)}</span>')
+            f'{_esc(_sev(severidad))}</span>')
 
 
 def _insignia_estado(estado: str) -> str:
@@ -3396,7 +3439,7 @@ def _insignia_estado(estado: str) -> str:
 
 def _chips_severidad(conteo: dict) -> str:
     return " ".join(
-        f'<span class="insignia sev-{s}">{s} {conteo.get(s, 0)}</span>'
+        f'<span class="insignia sev-{s}">{_esc(_sev(s))} {conteo.get(s, 0)}</span>'
         for s in SEVERIDADES if conteo.get(s))
 
 
@@ -3547,12 +3590,12 @@ def _barra_severidad(por_severidad: dict, lang: str) -> str:
         if n:
             segmentos.append(
                 f'<i class="sev-{sev}" style="flex:{n} 1 0"'
-                f' title="{_esc(sev)}: {n} ({pct:.0f}%)"></i>')
+                f' title="{_esc(_sev(sev))}: {n} ({pct:.0f}%)"></i>')
         leyenda.append(
-            f'<li class="sev-{sev}"><i></i><span>{_esc(sev)}</span>'
+            f'<li class="sev-{sev}"><i></i><span>{_esc(_sev(sev))}</span>'
             f'<b>{n}</b><em>{pct:.0f}%</em></li>')
     return (f'<div class="segmentos" role="img" aria-label="'
-            + _esc(", ".join(f"{s} {por_severidad.get(s, 0)}"
+            + _esc(", ".join(f"{_sev(s)} {por_severidad.get(s, 0)}"
                              for s in SEVERIDADES))
             + f'">{"".join(segmentos)}</div>'
             f'<ul class="segmentos-leyenda">{"".join(leyenda)}</ul>')
@@ -3658,7 +3701,7 @@ def _resumen(app: AplicacionWeb, lang: str, mensaje: str = "",
     costos = [g / n for g, n in por_encargo if n]
     nodos_serie = [g["total_nodos"] for g in app.grafos()]
     donut_sev = _grafico_donut(
-        [(s, kpis["por_severidad"][s], _COLORES_SEV[s]) for s in SEVERIDADES],
+        [(_sev(s), kpis["por_severidad"][s], _COLORES_SEV[s]) for s in SEVERIDADES],
         str(kpis["hallazgos_total"]), t["total"])
     colores_clase = ["#3b82f6", "#10b981", "#8b5cf6", "#22d3ee",
                      "#f59e0b", "#f97316", "#ec4899", "#84cc16"]
@@ -3767,7 +3810,7 @@ def _formulario_nuevo_encargo(app: AplicacionWeb, lang: str) -> str:
 <input type="hidden" name="csrf" value="{app.csrf()}">
 <label for="archivo">{_esc(t['subir'])}</label>
 <input id="archivo" type="file" accept=".json,application/json">
-<label for="contrato">Contrato JSON</label>
+<label for="contrato">{_esc(t['lbl_contrato_json'])}</label>
 <textarea id="contrato" name="contrato" required
  placeholder='{{"nombre": "...", "autorizacion": {{...}}, "objetivos": [...]}}'></textarea>
 <div class="fila-form"><div>
@@ -4160,7 +4203,7 @@ def _hallazgos(app: AplicacionWeb, lang: str, consulta: dict) -> bytes:
         for d in filtrados) or (
         f'<tr><td class="suave" colspan="6">{_esc(t["sin_hallazgos"])}</td></tr>')
     donut = _grafico_donut(
-        [(s, conteo.get(s, 0), _COLORES_SEV[s]) for s in SEVERIDADES],
+        [(_sev(s), conteo.get(s, 0), _COLORES_SEV[s]) for s in SEVERIDADES],
         str(total_filtrados), t["hallazgos"].lower())
     cuerpo = f"""
 <div class="rejilla dos-uno">
@@ -6296,7 +6339,7 @@ def _grafo_svg(grafo: dict, lang: str = "es",
         leyenda += "".join(
             f'<span class="item"><span class="punto-tipo" '
             f'style="background:{_COLORES_SEV[sev]}"></span>'
-            f'{_esc(sev)} ({conteo_sev[sev]})</span>'
+            f'{_esc(_sev(sev))} ({conteo_sev[sev]})</span>'
             for sev in SEVERIDADES if conteo_sev.get(sev))
     filtros_tipo = "".join(
         f'<label><input type="checkbox" data-filtro-tipo '
@@ -6308,7 +6351,7 @@ def _grafo_svg(grafo: dict, lang: str = "es",
     if conteo_sev:
         cajas = "".join(
             f'<label><input type="checkbox" data-filtro-severidad '
-            f'value="{sev}" checked>{sev} ({conteo_sev[sev]})</label>'
+            f'value="{sev}" checked>{_esc(_sev(sev))} ({conteo_sev[sev]})</label>'
             for sev in SEVERIDADES if conteo_sev.get(sev))
         filtros_sev = (f'<fieldset><legend>{_esc(t["severidad"])}'
                        f'</legend>{cajas}</fieldset>')
@@ -6505,7 +6548,7 @@ def _benchmark(app: AplicacionWeb, lang: str) -> bytes:
     if ultima:
         sev = ultima["por_severidad"]
         grafico = _grafico_donut(
-            [(s, sev.get(s, 0), _COLORES_SEV.get(s, "#94a3b8"))
+            [(_sev(s), sev.get(s, 0), _COLORES_SEV.get(s, "#94a3b8"))
              for s in ("critica", "alta", "media", "baja", "info")],
             str(ultima["total"]), t["hallazgos"].lower())
         clases = "".join(
@@ -6776,7 +6819,7 @@ def _host(app: AplicacionWeb, lang: str) -> bytes:
              "hallazgos", "rojo"),
     ))
     donut = _grafico_donut(
-        [(s, conteo.get(s, 0), _COLORES_SEV[s]) for s in SEVERIDADES],
+        [(_sev(s), conteo.get(s, 0), _COLORES_SEV[s]) for s in SEVERIDADES],
         str(len(hallazgos_host)), t["hallazgos"].lower())
     cuerpo = f"""
 <div class="aviso" role="note">{_icono('alerta')}<span>{_esc(t['host_nota'])}</span></div>
@@ -6825,7 +6868,7 @@ def _red_ad(app: AplicacionWeb, lang: str) -> bytes:
              "activos", "ambar"),
     ))
     donut = _grafico_donut(
-        [(s, conteo.get(s, 0), _COLORES_SEV[s]) for s in SEVERIDADES],
+        [(_sev(s), conteo.get(s, 0), _COLORES_SEV[s]) for s in SEVERIDADES],
         str(len(hallazgos)), t["hallazgos"].lower())
     cuerpo = f"""
 <div class="aviso" role="note">{_icono('alerta')}<span>{_esc(t['red_ad_nota'])}</span></div>
@@ -6929,8 +6972,7 @@ def _ajustes(app: AplicacionWeb, lang: str, mensaje: str = "",
 <tr><td>{_esc(t['clave_modelo'])}</td>
 <td>{_esc(t['presente'] if sistema['clave_presente'] else t['ausente'])}</td></tr>
 <tr><td>{_esc(t['idioma'])}</td>
-<td><a href="/ajustes?lang=es">Español</a> ·
-<a href="/ajustes?lang=en">English</a></td></tr>
+<td>{" · ".join(f'<a href="/ajustes?lang={c}" lang="{c}">{_esc(n)}</a>' for c, n in IDIOMAS)}</td></tr>
 </table></div></section>
 <section class="tarjeta"><h3>{_esc(t['seguridad'])}</h3>
 <p class="suave">{_esc(t['seguridad_nota'])}</p>
@@ -7078,14 +7120,14 @@ def _detalle(app: AplicacionWeb, lang: str, encargo_id: int,
 <div><label>Modo</label><select name="modo">
 <option value="simulacion">{_esc(t['simulacion'])}</option>
 <option value="real">{_esc(t['real'])}</option></select></div>
-<div><label>Iteraciones</label>
+<div><label>{_esc(t['lbl_iteraciones'])}</label>
 <input name="iteraciones" type="number" min="1" max="10" value="3"></div>
-<div><label>Concurrencia</label>
+<div><label>{_esc(t['lbl_concurrencia'])}</label>
 <input name="concurrencia" type="number" min="1" max="8" value="2"></div>
 </div>
 <div class="fila-acciones" style="justify-content:space-between">
 <label><input type="checkbox" name="distribuidor" value="1" checked
- style="width:auto;margin:0 .4rem 0 0;vertical-align:middle"> Distribuidor</label>
+ style="width:auto;margin:0 .4rem 0 0;vertical-align:middle"> {_esc(t['lbl_distribuidor'])}</label>
 <button class="exito" type="submit">{_icono('rayo')} {_esc(t['lanzar'])}</button>
 </div></form></section>
 </div>
@@ -7099,11 +7141,11 @@ def _detalle(app: AplicacionWeb, lang: str, encargo_id: int,
 <div class="rejilla ancha">
 <section class="tarjeta"><h3>{_esc(t['objetivos'])}</h3>
 <div class="tabla-envoltura"><table>
-<tr><th>Objetivo</th><th>{_esc(t['tipo'])}</th><th>Puertos</th>
+<tr><th>{_esc(t['lbl_objetivo'])}</th><th>{_esc(t['tipo'])}</th><th>{_esc(t['lbl_puertos'])}</th>
 <th>{_esc(t['estado'])}</th></tr>{objetivos_html}</table></div></section>
 <section class="tarjeta"><h3>{_esc(t['tareas'])}</h3>
 <div class="tabla-envoltura feed-scroll"><table>
-<tr><th>#</th><th>Fase</th><th>Tarea</th><th>{_esc(t['estado'])}</th></tr>
+<tr><th>#</th><th>{_esc(t['lbl_fase'])}</th><th>{_esc(t['lbl_tarea'])}</th><th>{_esc(t['estado'])}</th></tr>
 {tareas_html}</table></div></section>
 </div>
 <section class="tarjeta"><h3>{_esc(t['denegaciones'])}
@@ -7224,6 +7266,9 @@ _JS_FEED = r"""
 # W6: microinteracciones globales (sin innerHTML ni recursos externos).
 _JS_W6 = r"""
 (function () {
+  document.querySelectorAll('select[data-idioma]').forEach(function (s) {
+    s.addEventListener('change', function () { s.form.submit(); });
+  });
   document.querySelectorAll('[data-abrir-paleta]').forEach(function (b) {
     b.addEventListener('click', function () {
       document.dispatchEvent(new KeyboardEvent('keydown', {key: 'k', ctrlKey: true}));
@@ -7583,6 +7628,7 @@ class _Manejador(BaseHTTPRequestHandler):
         url = urlparse(self.path)
         consulta = parse_qs(url.query)
         lang = self._idioma(consulta)
+        _IDIOMA_ACTUAL.set(lang)
         ruta = url.path.rstrip("/") or "/"
         cabeceras = {}
         if (consulta.get("lang") or [None])[0] in _TEXTOS:
@@ -7718,6 +7764,7 @@ class _Manejador(BaseHTTPRequestHandler):
         url = urlparse(self.path)
         ruta = url.path.rstrip("/") or "/"
         lang = self._idioma(parse_qs(url.query))
+        _IDIOMA_ACTUAL.set(lang)
         try:
             formulario = self._formulario()
         except ValueError as exc:
