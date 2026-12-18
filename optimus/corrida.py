@@ -37,6 +37,8 @@ from .descubrimiento_web import (extraer_superficie,
 from .grafo import sincronizar_grafo
 from .distribuidor import Distribuidor, Trabajo, acciones_seguimiento
 from .egress import EgressError, aplicar_egress_sandbox
+from .placeholders import (mensaje_placeholders,
+                           placeholders_sin_confirmar)
 from .ejecutor_sandbox import EjecutorSandbox, _proceso_docker
 from .especialistas import (ESPECIALISTAS_API, ESPECIALISTAS_OWASP,
                             Reporte, Web, acciones_recon_base)
@@ -927,16 +929,30 @@ class Corrida:
             raise ValueError(
                 "encargo detenido por parada global; reanúdalo antes "
                 "de correr")
+        placeholders = placeholders_sin_confirmar(
+            self.orquestador.contrato_de(encargo_id))
+        if placeholders and not simulacion:
+            # Guardarraíl W10: real con datos de ejemplo solo puede
+            # abortar o tocar lo que no es; se bloquea sin gasto.
+            mensaje = mensaje_placeholders(placeholders)
+            self.orquestador.registrar_evento(
+                encargo_id, "corrida_abortada_placeholders", mensaje,
+                {"placeholders_sin_sustituir": placeholders})
+            raise ValueError(mensaje)
         self.orquestador.generar_plan(encargo_id)
         self.orquestador.registrar_evento(
             encargo_id, "corrida_inicio",
             "Corrida " + ("en simulación" if simulacion
                           else "real en sandbox")
-            + f" del encargo {encargo_id}",
+            + f" del encargo {encargo_id}" + (
+                " [SIMULACIÓN con datos de ejemplo sin sustituir: "
+                + ", ".join(x["valor"] for x in placeholders) + "]"
+                if placeholders else ""),
             {"simulacion": simulacion, "iteraciones": iteraciones,
              "max_acciones_total": max_acciones_total,
              "distribuidor": distribuidor,
-             "concurrencia": concurrencia})
+             "concurrencia": concurrencia,
+             "placeholders_sin_sustituir": placeholders})
         tareas = [t for t in self.estado.listar_tareas(encargo_id)
                   if t.estado in ("pendiente", "en_curso")
                   and t.fase in ("recon", "web")]

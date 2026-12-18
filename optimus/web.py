@@ -46,6 +46,8 @@ from .benchmark import (MANIFIESTO_DEFECTO, HallazgoBench, Resultado,
                         puntuar)
 from .contrato import ContratoInvalido, validar_contrato
 from .corrida import Corrida
+from .placeholders import (mensaje_placeholders,
+                           placeholders_sin_confirmar)
 from .defensa import clase_defensa, paquete_defensa
 from .ejecutor_sandbox import CONTENEDOR_DEFECTO, EjecutorSandbox
 from .especialistas import Reporte
@@ -2758,6 +2760,12 @@ class AplicacionWeb:
                        iteraciones: int = 3, concurrencia: int = 2,
                        distribuidor: bool = True) -> dict:
         self.encargo_de_empresa(encargo_id)
+        placeholders = placeholders_sin_confirmar(
+            self.orquestador.contrato_de(encargo_id))
+        if placeholders and not simulacion:
+            # Mismo guardarraíl que Corrida, pero síncrono: el panel
+            # muestra qué sustituir sin crear una corrida fallida.
+            raise ValueError(mensaje_placeholders(placeholders))
         with self._lock_corridas:
             actual = self._corridas.get(encargo_id)
             if actual and actual["estado"] == "en_curso":
@@ -2767,6 +2775,7 @@ class AplicacionWeb:
             registro = {
                 "estado": "en_curso",
                 "modo": "simulacion" if simulacion else "real",
+                "placeholders_sin_sustituir": placeholders,
                 "inicio": time.time(), "fin": None,
                 "resumen": None, "error": None,
             }

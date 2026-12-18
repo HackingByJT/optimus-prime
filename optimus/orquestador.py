@@ -25,6 +25,7 @@ from .modelos import (NIVEL_POR_FASE, ClienteModelo, Presupuesto,
                       PresupuestoAgotado, RespuestaModelo, degradar)
 from .estado import Aprobacion, Estado, Tarea
 from .evidencia import registrar as registrar_evidencia
+from .placeholders import placeholders_sin_confirmar
 from .puerta import Decision, PuertaSeguridad
 
 FASES = ("recon", "wifi", "web", "reporte")
@@ -70,6 +71,12 @@ class Orquestador:
         if isinstance(contrato, dict):
             contrato = validar_contrato(contrato)
         datos = contrato.datos_crudos or self._contrato_a_dict(contrato)
+        placeholders = placeholders_sin_confirmar(contrato)
+        if placeholders:
+            # Crear y simular está permitido, pero queda marcado:
+            # la corrida real se bloquea hasta sustituir/confirmar.
+            configuracion = dict(configuracion or {})
+            configuracion["placeholders_sin_sustituir"] = placeholders
         encargo = self.estado.crear_encargo(
             (nombre or contrato.nombre)[:160], datos,
             empresa_id=empresa_id, descripcion=descripcion,
@@ -83,11 +90,16 @@ class Orquestador:
             self._puertas[encargo.id] = PuertaSeguridad(contrato)
         self.registrar_evento(
             encargo.id, "encargo_creado",
-            f"Encargo creado: {contrato.nombre}",
+            f"Encargo creado: {contrato.nombre}" + (
+                " [datos de ejemplo sin sustituir: "
+                + ", ".join(x["valor"] for x in placeholders)
+                + "; solo simulación hasta sustituirlos o "
+                  "confirmarlos]" if placeholders else ""),
             {"autorizacion": contrato.autorizacion_referencia,
              "objetivos": [o.valor for o in contrato.objetivos],
              "descripcion": descripcion,
-             "configuracion": configuracion or {}},
+             "configuracion": configuracion or {},
+             "placeholders_sin_sustituir": placeholders},
         )
         self.generar_plan(encargo.id)
         return encargo.id

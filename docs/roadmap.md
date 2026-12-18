@@ -519,3 +519,12 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   detenido, esperan a que responda como `operador` (salud) y solo
   entonces aplican el egress del contrato; si no arranca o no
   queda sano, aborta con gasto cero. Versión 0.21.0, 460 pruebas.
+- **Guardarraíl de placeholders** ✅: crear un encargo desde una
+  plantilla ejemplo sin sustituir (`ejemplo.invalid`,
+  `RED-EJEMPLO`, BSSID de ejemplo, IP/CIDR de laboratorio,
+  autorización de ejemplo) queda marcado y la simulación está
+  permitida y marcada; la corrida real se bloquea antes de
+  gastar modelo con el mensaje de qué sustituir por qué
+  (evento `corrida_abortada_placeholders`). Un laboratorio real
+  con esos valores se confirma en el contrato con
+  `"placeholders_confirmados": true`. Versión 0.21.1, 469 pruebas.

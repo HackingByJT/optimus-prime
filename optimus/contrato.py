@@ -213,6 +213,10 @@ def validar_contrato(datos: object) -> ContratoAlcance:
         errores.append("limites.max_peticiones_por_segundo: entero positivo obligatorio")
         ritmo = 0
 
+    confirmados = datos.get("placeholders_confirmados")
+    if confirmados is not None and not isinstance(confirmados, bool):
+        errores.append("placeholders_confirmados: debe ser true o false")
+
     if errores:
         raise ContratoInvalido(errores)
 
