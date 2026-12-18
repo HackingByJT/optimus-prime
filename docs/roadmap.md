@@ -537,3 +537,5 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   [`galeria.en.md`](galeria.en.md). Versión 0.22.1, 479 pruebas.
 
 - Informe Pulso (encargo 21): hallazgos equivalentes agrupados (HTTP/CSP), «cómo se ataca/corrige» específico por hallazgo, sin diagnóstico NoSQL/SSRF de Juice Shop cuando no aplica y aviso si la intensidad fue suave pese a contrato intenso. Versión 0.22.2, 482 pruebas.
+
+- Fase 15 agente local WiFi/LAN: corre en la PC dentro de la red autorizada (Windows netsh / Linux nmcli, pasivo sin desautenticación), LAN acotada al CIDR/IP del contrato (máx. 256 hosts), JSON importable al encargo/panel/informe, guía PowerShell en `docs/agente-local-wifi-lan.md`. Versión 0.23.0, 486 pruebas.

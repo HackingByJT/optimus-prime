@@ -30,6 +30,9 @@ from .orquestador import Orquestador
 from .plantillas import listar_plantillas
 from .web import PUERTO_DEFECTO, servir_web
 from .wifi import EspecialistaWiFi
+from .agente_local import (ErrorAgenteLocal, importar as importar_agente_local,
+                           recolectar as recolectar_agente_local,
+                           registrar as registrar_agente_local)
 from .host import analizar_nmap, importar_agente, recolectar_local
 from .aplicaciones import (ErrorAplicacion, analizar_escritorio,
                            analizar_movil, informe_markdown)
@@ -536,6 +539,62 @@ def _cmd_wifi_analizar(args: argparse.Namespace) -> int:
                 severidad=hallazgo["severidad"],
                 titulo=hallazgo["titulo"],
                 evidencia=hallazgo["evidencia"]))
+    return 0
+
+
+def _cmd_agente_recolectar(args: argparse.Namespace) -> int:
+    try:
+        contrato = cargar_contrato(args.contrato)
+        datos = recolectar_agente_local(
+            contrato, lan=not args.sin_lan, wifi=not args.sin_wifi)
+    except FileNotFoundError:
+        print(t(args.lang, "file_not_found", archivo=args.contrato),
+              file=sys.stderr)
+        return 2
+    except (ContratoInvalido, ErrorAgenteLocal) as exc:
+        print(t(args.lang, "agente_error", error=exc), file=sys.stderr)
+        return 1
+    Path(args.salida).write_text(
+        json.dumps(datos, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(t(args.lang, "agente_resumen", hosts=datos["resumen"]["hosts"],
+            aps=datos["resumen"]["aps_propios"],
+            hallazgos=datos["resumen"]["hallazgos"], ruta=args.salida))
+    for hallazgo in datos["hallazgos"]:
+        print(t(args.lang, "wifi_finding_line",
+                severidad=hallazgo["severidad"],
+                titulo=hallazgo["titulo"],
+                evidencia=hallazgo["evidencia"]))
+    return 0
+
+
+def _cmd_agente_importar(args: argparse.Namespace) -> int:
+    try:
+        datos = json.loads(Path(args.archivo).read_text(encoding="utf-8"))
+        contrato = cargar_contrato(args.contrato) if args.contrato else None
+        datos = importar_agente_local(datos, contrato)
+    except FileNotFoundError as exc:
+        print(t(args.lang, "file_not_found", archivo=exc.filename),
+              file=sys.stderr)
+        return 2
+    except (json.JSONDecodeError, ContratoInvalido,
+            ErrorAgenteLocal) as exc:
+        print(t(args.lang, "agente_error", error=exc), file=sys.stderr)
+        return 1
+    print(t(args.lang, "agente_resumen",
+            hosts=len(datos.get("hosts", [])),
+            aps=len(datos.get("aps_propios", [])),
+            hallazgos=len(datos["hallazgos"]), ruta=args.archivo))
+    if args.encargo_id is not None:
+        with Estado(args.db) as estado:
+            try:
+                registro = registrar_agente_local(
+                    estado, args.encargo_id, datos)
+            except KeyError:
+                print(t(args.lang, "engagement_not_found",
+                        id=args.encargo_id), file=sys.stderr)
+                return 1
+        print(t(args.lang, "agente_registrado", id=args.encargo_id,
+                hallazgos=registro["hallazgos_registrados"]))
     return 0
 
 
@@ -1173,6 +1232,38 @@ def main(argv: list[str] | None = None) -> int:
                                  help=t(lang, "wifi_ssid_help"))
     p_wifi_analizar.add_argument("--bssid", help=t(lang, "wifi_bssid_help"))
     p_wifi_analizar.set_defaults(func=_cmd_wifi_analizar)
+
+    p_agente = sub.add_parser(
+        "agente", aliases=["agent"], parents=[language_parent],
+        help=t(lang, "agente_help"))
+    sub_agente = p_agente.add_subparsers(dest="subcomando", required=True)
+    p_agente_rec = sub_agente.add_parser(
+        "recolectar", aliases=["collect"], parents=[language_parent],
+        help=t(lang, "agente_recolectar_help"))
+    p_agente_rec.add_argument("contrato",
+                              help=t(lang, "agente_contrato_help"))
+    p_agente_rec.add_argument(
+        "--salida", "--output", dest="salida",
+        default="optimus-agente-local.json",
+        help=t(lang, "agente_salida_help"))
+    p_agente_rec.add_argument("--sin-lan", dest="sin_lan",
+                              action="store_true",
+                              help=t(lang, "agente_sin_lan_help"))
+    p_agente_rec.add_argument("--sin-wifi", dest="sin_wifi",
+                              action="store_true",
+                              help=t(lang, "agente_sin_wifi_help"))
+    p_agente_rec.set_defaults(func=_cmd_agente_recolectar)
+    p_agente_imp = sub_agente.add_parser(
+        "importar", aliases=["import"], parents=[language_parent],
+        help=t(lang, "agente_importar_help"))
+    p_agente_imp.add_argument("archivo", help=t(lang, "agente_archivo_help"))
+    p_agente_imp.add_argument("--contrato", "--contract", dest="contrato",
+                              help=t(lang, "agente_contrato_help"))
+    p_agente_imp.add_argument("--encargo", "--engagement",
+                              dest="encargo_id", type=int,
+                              help=t(lang, "agente_encargo_help"))
+    _opciones_estado(p_agente_imp)
+    p_agente_imp.set_defaults(func=_cmd_agente_importar)
 
     p_host = sub.add_parser(
         "host", parents=[language_parent], help=t(lang, "host_help"))
