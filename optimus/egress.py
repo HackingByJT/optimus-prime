@@ -61,8 +61,21 @@ def generar_plan(contrato: ContratoAlcance, resolver: Resolver | None = None) ->
     return PlanEgress(unicas, tuple(sin_resolver), necesita_dns=bool(sin_resolver))
 
 
+def _familia(destino: str) -> int:
+    return ipaddress.ip_network(destino, strict=False).version
+
+
 def render_iptables(plan: PlanEgress, cadena: str = "OPTIMUS-EGRESS") -> str:
-    """Script iptables idempotente. Por defecto solo imprime (dry-run)."""
+    """Script iptables+ip6tables idempotente. Dry-run por defecto.
+
+    IPv4 va a iptables e IPv6 a ip6tables (un dominio con A+AAAA
+    antes pasaba la AAAA a iptables v4 y abortaba). Ambas familias
+    quedan con allowlist + DROP final: sin reglas v6, ip6tables
+    bloquea todo IPv6; si el contenedor no tiene stack IPv6
+    (/proc/net/if_inet6 ausente) no hay fuga posible y se avisa,
+    pero con destinos v6 en el contrato ip6tables es obligatorio.
+    """
+    reglas_v6 = [r for r in plan.reglas if _familia(r.destino) == 6]
     lineas = [
         "#!/usr/bin/env bash",
         "# Generado por Optimus Prime desde el contrato de alcance.",
@@ -72,41 +85,71 @@ def render_iptables(plan: PlanEgress, cadena: str = "OPTIMUS-EGRESS") -> str:
         "set -euo pipefail",
         'APLICAR=0; [ "${1:-}" = "--aplicar" ] && APLICAR=1',
         'run() { if [ "$APLICAR" = 1 ]; then "$@"; else echo "[simulación] $*"; fi; }',
-        f"run iptables -N {cadena} 2>/dev/null || true",
-        f"run iptables -F {cadena}",
-        f"run iptables -A {cadena} -o lo -j ACCEPT",
-        f"run iptables -A {cadena} -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT",
     ]
-    if plan.necesita_dns:
-        lineas.append(
-            f"run iptables -A {cadena} -p udp --dport 53 -j ACCEPT "
-            "# DNS para resolver dominios del contrato"
-        )
-        lineas.append(f"run iptables -A {cadena} -p tcp --dport 53 -j ACCEPT")
-    for r in plan.reglas:
-        if r.puertos:
-            puertos = ",".join(str(p) for p in r.puertos)
-            lineas.append(
-                f"run iptables -A {cadena} -d {r.destino} -p tcp "
-                f"-m multiport --dports {puertos} -j ACCEPT # {r.comentario}"
-            )
-            lineas.append(
-                f"run iptables -A {cadena} -d {r.destino} -p udp "
-                f"-m multiport --dports {puertos} -j ACCEPT # {r.comentario}"
-            )
+    for binario, version in (("iptables", 4), ("ip6tables", 6)):
+        reglas = [r for r in plan.reglas if _familia(r.destino) == version]
+        cuerpo = [
+            f"run {binario} -F {cadena}",
+            f"run {binario} -A {cadena} -o lo -j ACCEPT",
+            f"run {binario} -A {cadena} -m conntrack "
+            "--ctstate ESTABLISHED,RELATED -j ACCEPT",
+        ]
+        if plan.necesita_dns:
+            cuerpo.append(
+                f"run {binario} -A {cadena} -p udp --dport 53 -j ACCEPT "
+                "# DNS para resolver dominios del contrato")
+            cuerpo.append(
+                f"run {binario} -A {cadena} -p tcp --dport 53 -j ACCEPT")
+        for r in reglas:
+            if r.puertos:
+                puertos = ",".join(str(p) for p in r.puertos)
+                for proto in ("tcp", "udp"):
+                    cuerpo.append(
+                        f"run {binario} -A {cadena} -d {r.destino} "
+                        f"-p {proto} -m multiport --dports {puertos} "
+                        f"-j ACCEPT # {r.comentario}")
+            else:
+                cuerpo.append(
+                    f"run {binario} -A {cadena} -d {r.destino} "
+                    f"-j ACCEPT # {r.comentario}")
+        cuerpo += [
+            f"run {binario} -A {cadena} -j DROP",
+            f"run {binario} -C OUTPUT -j {cadena} 2>/dev/null || "
+            f"run {binario} -A OUTPUT -j {cadena}",
+        ]
+        if version == 4:
+            lineas.append(f"run {binario} -N {cadena} 2>/dev/null || true")
+            lineas += cuerpo
         else:
+            # ip6tables puede no existir si el contenedor no tiene
+            # stack IPv6: sin stack no hay salida v6 que filtrar.
             lineas.append(
-                f"run iptables -A {cadena} -d {r.destino} -j ACCEPT # {r.comentario}"
-            )
+                f"if run {binario} -N {cadena} 2>/dev/null || "
+                f"run {binario} -S {cadena} >/dev/null 2>&1; then")
+            lineas += ["  " + c for c in cuerpo]
+            lineas.append("else")
+            if reglas_v6:
+                lineas.append(
+                    '  echo "ERROR: el contrato tiene destinos IPv6 '
+                    'pero ip6tables no responde en el sandbox" >&2')
+                lineas.append("  exit 1")
+            else:
+                lineas.append(
+                    "  if [ -e /proc/net/if_inet6 ]; then")
+                lineas.append(
+                    '    echo "ERROR: hay stack IPv6 pero ip6tables '
+                    'no responde; egress no seguro" >&2')
+                lineas.append("    exit 1")
+                lineas.append("  fi")
+                lineas.append(
+                    '  echo "Aviso: sin stack IPv6 en el sandbox; '
+                    'nada que bloquear en v6."')
+            lineas.append("fi")
     for d in plan.dominios_sin_resolver:
         lineas.append(f"# AVISO: dominio sin resolver al generar: {d} "
                       "(resuélvelo y regenera antes de aplicar)")
-    lineas += [
-        f"run iptables -A {cadena} -j DROP",
-        f"run iptables -C OUTPUT -j {cadena} 2>/dev/null || "
-        f"run iptables -A OUTPUT -j {cadena}",
-        'echo "Egress: solo destinos del contrato; todo lo demás, denegado."',
-    ]
+    lineas.append(
+        'echo "Egress: solo destinos del contrato; todo lo demás, denegado."')
     return "\n".join(lineas) + "\n"
 
 
@@ -271,27 +314,55 @@ def aplicar_egress_sandbox(contrato: ContratoAlcance,
         raise EgressError(
             f"aplicar egress en {contenedor} falló (código {codigo}): "
             f"{salida.strip()[:300]}")
-    codigo, salida = correr(
-        ["docker", "exec", "-u", "root", contenedor,
-         "iptables", "-C", "OUTPUT", "-j", "OPTIMUS-EGRESS"])
-    if codigo != 0:
-        raise EgressError(
-            "verificación de egress falló: la cadena OPTIMUS-EGRESS "
-            "no quedó enganchada a OUTPUT del sandbox")
-    codigo, salida = correr(
-        ["docker", "exec", "-u", "root", contenedor,
-         "iptables", "-S", "OPTIMUS-EGRESS"])
-    if codigo != 0 or "-j DROP" not in salida:
-        raise EgressError(
-            "verificación de egress falló: sin DROP final en la "
-            f"cadena OPTIMUS-EGRESS ({salida.strip()[:200]})")
-    faltan = [r.destino for r in plan.reglas if r.destino not in salida]
-    if faltan:
-        raise EgressError(
-            "verificación de egress falló: destinos del contrato "
-            f"ausentes en la cadena: {', '.join(faltan)}")
+    familias = {}
+    for binario, version in (("iptables", 4), ("ip6tables", 6)):
+        reglas_fam = [r for r in plan.reglas
+                      if _familia(r.destino) == version]
+        codigo, salida = correr(
+            ["docker", "exec", "-u", "root", contenedor,
+             binario, "-C", "OUTPUT", "-j", "OPTIMUS-EGRESS"])
+        if codigo != 0 and version == 6 and not reglas_fam:
+            # Sin destinos v6: vale si tampoco hay stack IPv6.
+            codigo_stack, _ = correr(
+                ["docker", "exec", contenedor,
+                 "test", "-e", "/proc/net/if_inet6"])
+            if codigo_stack != 0:
+                familias["ipv6"] = "sin-stack"
+                continue
+        if codigo != 0:
+            raise EgressError(
+                f"verificación de egress falló: la cadena "
+                f"OPTIMUS-EGRESS no quedó enganchada a OUTPUT "
+                f"({binario}) del sandbox")
+        codigo, salida = correr(
+            ["docker", "exec", "-u", "root", contenedor,
+             binario, "-S", "OPTIMUS-EGRESS"])
+        if codigo != 0 or "-j DROP" not in salida:
+            raise EgressError(
+                f"verificación de egress falló: sin DROP final en "
+                f"la cadena OPTIMUS-EGRESS ({binario}) "
+                f"({salida.strip()[:200]})")
+        presentes = set()
+        tokens = salida.replace(",", " ").split()
+        for i, tok in enumerate(tokens[:-1]):
+            if tok == "-d":
+                try:
+                    presentes.add(str(ipaddress.ip_network(
+                        tokens[i + 1], strict=False)))
+                except ValueError:
+                    pass
+        faltan = [r.destino for r in reglas_fam
+                  if str(ipaddress.ip_network(r.destino, strict=False))
+                  not in presentes]
+        if faltan:
+            raise EgressError(
+                "verificación de egress falló: destinos del "
+                f"contrato ausentes en la cadena ({binario}): "
+                f"{', '.join(faltan)}")
+        familias[f"ipv{version}"] = "aplicado"
     return {"estado": "aplicado", "contenedor": contenedor,
             "sandbox": sandbox,
             "reglas": len(plan.reglas),
             "destinos": [r.destino for r in plan.reglas],
+            "familias": familias,
             "verificado": True}

@@ -57,6 +57,34 @@ class TestEgress(unittest.TestCase):
         self.assertIn("-d 192.0.2.5 -j ACCEPT", render_iptables(plan))
 
 
+    def test_dominio_a_y_aaaa_separados_por_familia(self):
+        plan = generar_plan(
+            contrato([{"tipo": "dominio", "valor": "pulso.example",
+                       "puertos": [80, 443]}]),
+            resolver=lambda d: ["203.0.113.10",
+                                "2606:4700:3033::6815:9d9"])
+        script = render_iptables(plan)
+        # La AAAA nunca va a iptables v4 (el fallo de Pulso).
+        for linea in script.splitlines():
+            if "2606:" in linea:
+                self.assertIn("ip6tables", linea)
+            if "203.0.113.10" in linea:
+                self.assertIn("iptables", linea)
+                self.assertNotIn("ip6tables", linea)
+        self.assertIn("ip6tables -A OPTIMUS-EGRESS -j DROP", script)
+        self.assertIn("iptables -A OPTIMUS-EGRESS -j DROP", script)
+        subprocess.run(["bash", "-n"], input=script, text=True,
+                       check=True)
+
+    def test_sin_ipv6_en_contrato_bloquea_v6(self):
+        plan = generar_plan(contrato([{"tipo": "ip",
+                                       "valor": "10.77.0.1",
+                                       "puertos": [3000]}]))
+        script = render_iptables(plan)
+        self.assertIn("ip6tables -A OPTIMUS-EGRESS -j DROP", script)
+        self.assertIn("/proc/net/if_inet6", script)
+
+
 RAIZ = Path(__file__).resolve().parent.parent
 
 

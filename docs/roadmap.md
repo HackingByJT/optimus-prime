@@ -527,4 +527,4 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   gastar modelo con el mensaje de qué sustituir por qué
   (evento `corrida_abortada_placeholders`). Un laboratorio real
   con esos valores se confirma en el contrato con
-  `"placeholders_confirmados": true`. Versión 0.21.1, 469 pruebas.
+  `"placeholders_confirmados": true`. Versión 0.21.2, 472 pruebas.

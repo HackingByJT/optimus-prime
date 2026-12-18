@@ -36,11 +36,13 @@ def _proceso_docker_falso(llamadas, *, corriendo=True, drop=True):
             return (0, "true\n") if corriendo else (1, "No such object")
         if argv[-2:] == ["--", "--aplicar"]:
             return 0, "Egress: solo destinos del contrato"
-        if "iptables" in argv and "-C" in argv:
+        if ("iptables" in argv or "ip6tables" in argv) and "-C" in argv:
             return 0, ""
-        if "iptables" in argv and "-S" in argv:
+        if ("iptables" in argv or "ip6tables" in argv) and "-S" in argv:
             destino = _contrato().objetivos[0].valor
-            return 0, (f"-A OPTIMUS-EGRESS -d {destino} -j ACCEPT\n"
+            linea = (f"-A OPTIMUS-EGRESS -d {destino} -j ACCEPT\n"
+                     if "iptables" in argv else "")
+            return 0, (linea
                        + ("-A OPTIMUS-EGRESS -j DROP\n" if drop else ""))
         return 0, "ok"
     return proceso
@@ -112,6 +114,40 @@ class TestAplicarEgressSandbox(unittest.TestCase):
             aplicar_egress_sandbox(
                 _contrato(),
                 proceso=_proceso_docker_falso([], drop=False))
+
+    def test_dominio_a_y_aaaa_verifica_ambas_familias(self):
+        contrato = contrato_prueba()
+        contrato["objetivos"] = [{
+            "tipo": "dominio", "valor": "pulso.example",
+            "puertos": [80, 443]}]
+        llamadas = []
+
+        def proceso(argv, timeout, stdin=None):
+            llamadas.append((argv, stdin))
+            if argv[1] == "inspect":
+                return 0, "true\n"
+            if argv[-2:] == ["--", "--aplicar"]:
+                return 0, "ok"
+            if "-C" in argv:
+                return 0, ""
+            if "-S" in argv and "ip6tables" in argv:
+                return 0, ("-A OPTIMUS-EGRESS -d "
+                           "2606:4700:3033::6815:9d9/128 -p tcp "
+                           "-j ACCEPT\n-A OPTIMUS-EGRESS -j DROP\n")
+            if "-S" in argv:
+                return 0, ("-A OPTIMUS-EGRESS -d 203.0.113.10/32 "
+                           "-p tcp -j ACCEPT\n"
+                           "-A OPTIMUS-EGRESS -j DROP\n")
+            return 0, "ok"
+
+        resultado = aplicar_egress_sandbox(
+            validar_contrato(contrato), proceso=proceso,
+            resolver=lambda d: ["203.0.113.10",
+                                "2606:4700:3033::6815:9d9"])
+        self.assertEqual(resultado["familias"],
+                         {"ipv4": "aplicado", "ipv6": "aplicado"})
+        script = next(s for a, s in llamadas if "--aplicar" in a)
+        self.assertIn("ip6tables -A OPTIMUS-EGRESS -d 2606:", script)
 
     def test_dominio_sin_resolver_lanza(self):
         contrato = contrato_prueba()
