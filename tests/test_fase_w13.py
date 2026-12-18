@@ -23,6 +23,7 @@ from optimus.modelos import ClienteModelo
 from optimus.orquestador import Orquestador
 from optimus.placeholders import detectar_placeholders
 from optimus.plantillas_ejemplo import plantilla_ejemplo
+from tests import test_fase9 as _f9
 
 RAIZ = Path(__file__).resolve().parents[1]
 HASH = "3f1a9c0e7b2d4856af01c93e6d5b8724e0fa1c3d9b6072845ef13ac29d4b6e18"
@@ -274,6 +275,78 @@ class TestPlantillaMovilEjemplo(unittest.TestCase):
         pl = plantilla_ejemplo("movil")
         self.assertIn("dos", pl.contrato["acciones_prohibidas"])
         self.assertIn("exfiltracion", pl.contrato["acciones_prohibidas"])
+
+
+class TestAsistenteAceptaMovil(unittest.TestCase):
+    """Regresión del bug: el validador del panel rechazaba tipo movil."""
+
+    setUp = _f9.TestWebProfesional.setUp
+    tearDown = _f9.TestWebProfesional.tearDown
+    _pedir = _f9.TestWebProfesional._pedir
+
+    def _textos(self, texto):
+        import re
+        m = re.search(
+            r'<script type="application/json" id="asis-textos">(.*?)</script>',
+            texto, re.S)
+        self.assertIsNotNone(m, "falta el bloque asis-textos")
+        return json.loads(m.group(1).replace("<\\/", "</"))
+
+    def test_textos_traen_tipos_del_servidor_y_errores_movil(self):
+        estado, texto, _ = self._pedir("/encargos?ejemplo=movil")
+        self.assertEqual(estado, 200)
+        T = self._textos(texto)
+        self.assertIn("movil", T["tipos_objetivo"])
+        self.assertEqual(sorted(T["plataformas_movil"]),
+                         ["android", "ios"])
+        for clave in ("err_paquete", "err_plataforma", "err_hash",
+                      "err_backend", "err_backend_host",
+                      "err_backend_puerto"):
+            self.assertTrue(T.get(clave), clave)
+        # El mensaje de tipo ya no excluye movil.
+        self.assertIn("movil", T["err_tipo"])
+
+    def test_js_no_codifica_lista_de_tipos(self):
+        from optimus import web
+        self.assertNotIn("['ip', 'cidr', 'dominio', 'wifi']",
+                         web._JS_ASISTENTE)
+        self.assertIn("T.tipos_objetivo", web._JS_ASISTENTE)
+
+
+class TestSimularTodasLasPlantillas(unittest.TestCase):
+    """Cada plantilla ejemplo se crea y simula sin error (incl. movil)."""
+
+    def test_crear_y_simular_cada_ejemplo(self):
+        from optimus.plantillas_ejemplo import CLAVES_EJEMPLO, plantilla_ejemplo
+
+        def transporte(url, payload, headers, timeout):
+            return {"choices": [{"message": {"content": '{"acciones": []}'}}],
+                    "usage": {"prompt_tokens": 5, "completion_tokens": 2}}
+
+        for clave in CLAVES_EJEMPLO:
+            with self.subTest(ejemplo=clave):
+                cliente = ClienteModelo(
+                    transporte=transporte, reintentos=0, espera_s=0,
+                    entorno={"DEEPSEEK_API_KEY": "x"})
+                est = Estado(":memory:")
+                est.empresa_activa_defecto()
+                orq = Orquestador(est, cliente_modelo=cliente)
+                pl = plantilla_ejemplo(clave)
+                eid = orq.crear_encargo(validar_contrato(pl.contrato))
+                orq.fijar_presupuesto(eid, pl.presupuesto_usd)
+                ej = EjecutorSandbox(orq, proceso=lambda c, t: (0, ""))
+                with tempfile.TemporaryDirectory() as tmp:
+                    res = Corrida(orq, ej).ejecutar(
+                        eid, simulacion=True, iteraciones=1,
+                        ruta_informe=str(Path(tmp) / "i.md"),
+                        ruta_json=str(Path(tmp) / "s.json"))
+                # Lo esencial: crear + simular no lanza error. wifi corre
+                # por el agente local y no genera tareas de sandbox, así
+                # que puede quedar "creado"; el resto llega a "completado".
+                self.assertFalse(res.get("parcial"), clave)
+                self.assertIn("tareas", res)
+                self.assertNotEqual(
+                    est.obtener_encargo(eid).estado, "error", clave)
 
 
 if __name__ == "__main__":

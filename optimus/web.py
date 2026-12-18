@@ -44,7 +44,8 @@ from .ataque import forma_de_ataque
 from .benchmark import (MANIFIESTO_DEFECTO, HallazgoBench, Resultado,
                         cargar_manifiesto, cargar_resultado, clasificar,
                         puntuar)
-from .contrato import ContratoInvalido, validar_contrato
+from .contrato import (PLATAFORMAS_MOVIL, TIPOS_OBJETIVO, ContratoInvalido,
+                       validar_contrato)
 from .corrida import Corrida
 from .placeholders import (mensaje_placeholders,
                            placeholders_sin_confirmar)
@@ -4766,6 +4767,12 @@ def _formulario_nuevo_encargo(app: AplicacionWeb, lang: str,
         "sin_tope": t["sin_tope"], "lang": lang,
         "precios": precios,
         "modos": {m: t["modo_" + m] for m in _MODOS_ASIS},
+        # Fuente de verdad del servidor (contrato.py) para que el
+        # validador del asistente no duplique la lista de tipos.
+        "tipos_objetivo": list(TIPOS_OBJETIVO),
+        "plataformas_movil": list(PLATAFORMAS_MOVIL),
+        "re_paquete": r"^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*){1,}$",
+        "re_sha256": r"^[0-9a-fA-F]{64}$",
     })
     textos_json = json.dumps(textos_js, ensure_ascii=False).replace("</", "<\\/")
 
@@ -5314,15 +5321,37 @@ _JS_ASISTENTE = r"""
     if (!Array.isArray(obs) || !obs.length) {
       e.push(T.err_objetivos);
     } else {
+      var tipos = T.tipos_objetivo || ['ip', 'cidr', 'dominio', 'wifi', 'movil'];
+      var plataformas = T.plataformas_movil || ['android', 'ios'];
+      var rePaquete = new RegExp(T.re_paquete || '^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*){1,}$');
+      var reSha = new RegExp(T.re_sha256 || '^[0-9a-fA-F]{64}$');
       obs.forEach(function (o, i) {
         var base = 'objetivos[' + i + ']';
         if (!o || typeof o !== 'object') { e.push(fmt(T.err_obligatorio, {campo: base})); return; }
-        if (['ip', 'cidr', 'dominio', 'wifi'].indexOf(o.tipo) < 0)
+        if (tipos.indexOf(o.tipo) < 0)
           e.push(fmt(T.err_tipo, {campo: base + '.tipo'}));
-        if (!texto(o.valor)) e.push(fmt(T.err_obligatorio, {campo: base + '.valor'}));
+        if (!texto(o.valor)) {
+          e.push(fmt(T.err_obligatorio, {campo: base + '.valor'}));
+        } else if (o.tipo === 'movil' && !rePaquete.test(o.valor.trim())) {
+          e.push(fmt(T.err_paquete, {campo: base + '.valor'}));
+        }
         if (o.puertos !== undefined && (!Array.isArray(o.puertos) ||
             o.puertos.some(function (p) { return !entero(p) || p < 1 || p > 65535; })))
           e.push(fmt(T.err_puertos, {campo: base + '.puertos'}));
+        if (o.tipo === 'movil') {
+          if (plataformas.indexOf(o.plataforma) < 0)
+            e.push(fmt(T.err_plataforma, {campo: base + '.plataforma'}));
+          if (!texto(o.binario_sha256) || !reSha.test(o.binario_sha256.trim()))
+            e.push(fmt(T.err_hash, {campo: base + '.binario_sha256'}));
+          var bk = o.backend;
+          if (!bk || typeof bk !== 'object' || Array.isArray(bk)) {
+            e.push(fmt(T.err_backend, {campo: base + '.backend'}));
+          } else {
+            if (!texto(bk.host)) e.push(fmt(T.err_backend_host, {campo: base + '.backend.host'}));
+            if (!entero(bk.puerto) || bk.puerto < 1 || bk.puerto > 65535)
+              e.push(fmt(T.err_backend_puerto, {campo: base + '.backend.puerto'}));
+          }
+        }
       });
     }
     var v = dat.ventana;
