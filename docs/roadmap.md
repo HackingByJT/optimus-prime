@@ -528,3 +528,10 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   (evento `corrida_abortada_placeholders`). Un laboratorio real
   con esos valores se confirma en el contrato con
   `"placeholders_confirmados": true`. Versión 0.21.2, 472 pruebas.
+- **Galería visual** ✅: capturas reales del panel con datos demo
+  sintéticos (login, dashboard, nuevo encargo, grafo, hallazgos y
+  red interna/AD; empresa «Empresa Demo», `ejemplo.invalid`, sin
+  tokens ni datos de cliente), optimizadas en
+  `assets/galeria/`, sección Ejemplos en README ES/EN y galería
+  completa en [`galeria.md`](galeria.md) /
+  [`galeria.en.md`](galeria.en.md). Versión 0.22.1, 479 pruebas.

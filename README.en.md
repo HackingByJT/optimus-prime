@@ -20,7 +20,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache-2.0 license"></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab" alt="Python 3.11 or later">
   <img src="https://img.shields.io/badge/status-Phase%2013%20%C2%B7%20post-exploitation-orange" alt="Status: Phase 13, lab post-exploitation">
-  <img src="https://img.shields.io/badge/tests-476%20OK-brightgreen" alt="Tests: 476 OK">
+  <img src="https://img.shields.io/badge/tests-479%20OK-brightgreen" alt="Tests: 479 OK">
   <img src="https://img.shields.io/badge/languages-Spanish%20%C2%B7%20English-red" alt="Languages: Spanish and English">
 </p>
 
@@ -54,16 +54,30 @@ Spanish (Latin American) by default; English in this README and the CLI (`--lang
 
 ## Current status
 
-**Phase 13 + W10 example templates** (v0.22.0): Website, PC/machine, WiFi and Internal network/AD ready to apply in the wizard, with a valid editable contract. The phase-by-phase detail lives in [`docs/historial.md`](docs/historial.md) and the plan in [`docs/roadmap.md`](docs/roadmap.md) (currently in Spanish).
+**Phase 13 + W10 example templates** (v0.22.1): Website, PC/machine, WiFi and Internal network/AD ready to apply in the wizard, with a valid editable contract. The phase-by-phase detail lives in [`docs/historial.md`](docs/historial.md) and the plan in [`docs/roadmap.md`](docs/roadmap.md) (currently in Spanish).
 
 | Metric | Measured result |
 |---|---|
-| Automated tests | **476/476 OK** |
+| Automated tests | **479/479 OK** |
 | Web benchmark (Juice Shop, run 17) | Index **94.2**, 100 % coverage and evidence, US$0.0218 |
 | ARTEX baseline (same target) | Index 91.2, ~US$1.43 |
 | Real AD lab (AD-Lab phase, Samba) | **15/15 findings (100 %)** on the operator's VPS |
 | End-to-end diagnostic (`optimus diagnostico`) | **10/10**, also on the real VPS |
 | Post-exploitation (Phase 13) | 16 impact chains, synthetic benchmark 16/16 |
+
+## Examples
+
+Real panel screenshots with synthetic demo data (an "Empresa Demo"
+company, the `ejemplo.invalid` target, no tokens or client data).
+Full gallery in [`docs/galeria.en.md`](docs/galeria.en.md).
+
+| Login | Dashboard |
+|---|---|
+| ![Panel login](assets/galeria/login.svg) | ![Panel dashboard](assets/galeria/dashboard.svg) |
+| **New engagement** | **Asset graph** |
+| ![New-engagement wizard](assets/galeria/nuevo-encargo.svg) | ![Asset graph](assets/galeria/grafo.svg) |
+| **Findings** | **Internal network / AD** |
+| ![Findings with filters](assets/galeria/hallazgos.svg) | ![Internal network and Active Directory](assets/galeria/red-ad.svg) |
 
 ## Capabilities
 
@@ -181,6 +195,7 @@ python3 -m unittest discover -s tests
 
 Most documents are currently in Spanish; descriptions are translated, commands and code stay in English.
 
+- [`docs/galeria.en.md`](docs/galeria.en.md) — visual gallery of the panel with safe demo data.
 - [`docs/guia-instalacion.md`](docs/guia-instalacion.md) — clean install for third parties, step by step.
 - [`docs/historial.md`](docs/historial.md) — full phase-by-phase history (the wall that used to live on this front page), in Spanish and English.
 - [`docs/roadmap.md`](docs/roadmap.md) — phases done and next.
