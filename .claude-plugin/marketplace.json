@@ -1,0 +1,13 @@
+{
+  "name": "optimus-prime",
+  "owner": {
+    "name": "Enmanuel Adames"
+  },
+  "plugins": [
+    {
+      "name": "optimus-prime",
+      "source": "./",
+      "description": "Red team autorizado con contrato de alcance, puerta dura, sandbox y evidencia SHA-256. Solo objetivos autorizados."
+    }
+  ]
+}

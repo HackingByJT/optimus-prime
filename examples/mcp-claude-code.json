@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "optimus-prime": {
+      "command": "python3",
+      "args": [
+        "-m",
+        "optimus",
+        "mcp",
+        "--db",
+        "estado.db",
+        "--evidencia",
+        "evidencia.jsonl"
+      ],
+      "env": {
+        "PYTHONPATH": "/ruta/a/optimus-prime"
+      }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+# Copia este bloque en ~/.codex/config.toml y ajusta la ruta.
+# Sin secretos: la clave del modelo va solo en tu entorno (DEEPSEEK_API_KEY).
+[mcp_servers.optimus-prime]
+command = "python3"
+args = ["-m", "optimus", "mcp", "--db", "estado.db", "--evidencia", "evidencia.jsonl"]
+env = { PYTHONPATH = "/ruta/a/optimus-prime" }

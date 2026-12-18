@@ -20,7 +20,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache-2.0 license"></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab" alt="Python 3.11 or later">
   <img src="https://img.shields.io/badge/status-Phase%2013%20%C2%B7%20post-exploitation-orange" alt="Status: Phase 13, lab post-exploitation">
-  <img src="https://img.shields.io/badge/tests-472%20OK-brightgreen" alt="Tests: 472 OK">
+  <img src="https://img.shields.io/badge/tests-476%20OK-brightgreen" alt="Tests: 476 OK">
   <img src="https://img.shields.io/badge/languages-Spanish%20%C2%B7%20English-red" alt="Languages: Spanish and English">
 </p>
 
@@ -54,11 +54,11 @@ Spanish (Latin American) by default; English in this README and the CLI (`--lang
 
 ## Current status
 
-**Phase 13 + W10 example templates** (v0.21.2): Website, PC/machine, WiFi and Internal network/AD ready to apply in the wizard, with a valid editable contract. The phase-by-phase detail lives in [`docs/historial.md`](docs/historial.md) and the plan in [`docs/roadmap.md`](docs/roadmap.md) (currently in Spanish).
+**Phase 13 + W10 example templates** (v0.22.0): Website, PC/machine, WiFi and Internal network/AD ready to apply in the wizard, with a valid editable contract. The phase-by-phase detail lives in [`docs/historial.md`](docs/historial.md) and the plan in [`docs/roadmap.md`](docs/roadmap.md) (currently in Spanish).
 
 | Metric | Measured result |
 |---|---|
-| Automated tests | **472/472 OK** |
+| Automated tests | **476/476 OK** |
 | Web benchmark (Juice Shop, run 17) | Index **94.2**, 100 % coverage and evidence, US$0.0218 |
 | ARTEX baseline (same target) | Index 91.2, ~US$1.43 |
 | Real AD lab (AD-Lab phase, Samba) | **15/15 findings (100 %)** on the operator's VPS |
@@ -190,6 +190,7 @@ Most documents are currently in Spanish; descriptions are translated, commands a
 - [`docs/fase-12-red-interna-ad.md`](docs/fase-12-red-interna-ad.md) · [`docs/fase-ad-lab.md`](docs/fase-ad-lab.md) · [`docs/fase-13-post-explotacion.md`](docs/fase-13-post-explotacion.md) — internal network/AD, real Samba lab, and post-exploitation.
 - [`docs/fase-4-benchmark.md`](docs/fase-4-benchmark.md) — honest A/B/C benchmark and the ARTEX baseline.
 - [`docs/i18n.md`](docs/i18n.md) — languages and how to add a new one.
+- [`docs/claude-codex.en.md`](docs/claude-codex.en.md) — skill and plugin for Claude Code and Codex, with MCP and how-to use.
 - Every other phase has its own document in [`docs/`](docs/).
 
 ## Design principles

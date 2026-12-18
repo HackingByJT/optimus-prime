@@ -20,7 +20,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-Apache--2.0-blue" alt="Licencia Apache-2.0"></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab" alt="Python 3.11 o superior">
   <img src="https://img.shields.io/badge/estado-Fase%2013%20%C2%B7%20post-explotaci%C3%B3n-orange" alt="Estado: Fase 13, post-explotación de laboratorio">
-  <img src="https://img.shields.io/badge/pruebas-472%20OK-brightgreen" alt="Pruebas: 472 OK">
+  <img src="https://img.shields.io/badge/pruebas-476%20OK-brightgreen" alt="Pruebas: 476 OK">
   <img src="https://img.shields.io/badge/idiomas-espa%C3%B1ol%20%C2%B7%20English-red" alt="Idiomas: español e inglés">
 </p>
 
@@ -54,11 +54,11 @@ Español latinoamericano por defecto; inglés en la portada, la CLI (`--lang en`
 
 ## Estado actual
 
-**Fase 13 + plantillas ejemplo W10** (v0.21.2): Website, PC/máquina, WiFi y Redes internas/AD listas para aplicar en el asistente, con contrato válido editable. El detalle fase por fase está en [`docs/historial.md`](docs/historial.md) y el plan en [`docs/roadmap.md`](docs/roadmap.md).
+**Fase 13 + plantillas ejemplo W10** (v0.22.0): Website, PC/máquina, WiFi y Redes internas/AD listas para aplicar en el asistente, con contrato válido editable. El detalle fase por fase está en [`docs/historial.md`](docs/historial.md) y el plan en [`docs/roadmap.md`](docs/roadmap.md).
 
 | Métrica | Resultado medido |
 |---|---|
-| Pruebas automatizadas | **472/472 OK** |
+| Pruebas automatizadas | **476/476 OK** |
 | Benchmark web (Juice Shop, corrida 17) | Índice **94.2**, cobertura y evidencia 100 %, US$0.0218 |
 | Línea base ARTEX (mismo blanco) | Índice 91.2, ~US$1.43 |
 | Laboratorio AD real (Fase AD-Lab, Samba) | **15/15 hallazgos (100 %)** en el VPS del operador |
@@ -188,6 +188,7 @@ python3 -m unittest discover -s tests
 - [`docs/fase-12-red-interna-ad.md`](docs/fase-12-red-interna-ad.md) · [`docs/fase-ad-lab.md`](docs/fase-ad-lab.md) · [`docs/fase-13-post-explotacion.md`](docs/fase-13-post-explotacion.md) — red interna/AD, laboratorio Samba real y post-explotación.
 - [`docs/fase-4-benchmark.md`](docs/fase-4-benchmark.md) — benchmark honesto A/B/C y línea base ARTEX.
 - [`docs/i18n.md`](docs/i18n.md) — idiomas y cómo añadir uno nuevo.
+- [`docs/claude-codex.md`](docs/claude-codex.md) — skill y plugin para Claude Code y Codex, con MCP y how-to use.
 - El resto de fases tiene su documento propio en [`docs/`](docs/).
 
 ## Principios de diseño
