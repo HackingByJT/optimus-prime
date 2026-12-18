@@ -8,4 +8,4 @@ paquete de defensa, detectores deterministas, distribuidor y
 especialistas OWASP/API/WiFi/host.
 """
 
-__version__ = "0.27.0"
+__version__ = "0.28.0"

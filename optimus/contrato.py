@@ -13,7 +13,11 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
-TIPOS_OBJETIVO = ("ip", "cidr", "dominio", "wifi")
+TIPOS_OBJETIVO = ("ip", "cidr", "dominio", "wifi", "movil")
+PLATAFORMAS_MOVIL = ("android", "ios")
+_RE_PAQUETE = re.compile(
+    r"^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*){1,}$")
+_RE_SHA256 = re.compile(r"^[0-9a-fA-F]{64}$")
 _RE_MAC = re.compile(r"^(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$")
 _RE_DOMINIO = re.compile(
     r"^(?=.{1,253}$)([a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)"
@@ -36,6 +40,14 @@ class Objetivo:
     puertos: tuple[int, ...] = ()
     # Solo wifi: BSSID de la red propia/contratada (valor = SSID).
     bssid: str | None = None
+    # Solo movil (valor = paquete/bundle de la app autorizada): la
+    # plataforma, el hash exacto del binario y el backend autorizado al
+    # que la app puede hablar (host/puerto). La app no se instala ni se
+    # ejecuta sin estos datos.
+    plataforma: str | None = None
+    binario_sha256: str | None = None
+    backend_host: str | None = None
+    backend_puerto: int | None = None
 
     def cubre(self, host: str, puerto: int | None = None) -> bool:
         if self.puertos and puerto is not None and puerto not in self.puertos:
@@ -56,6 +68,20 @@ class Objetivo:
             host = host.lower().rstrip(".")
             dominio = self.valor.lower().rstrip(".")
             return host == dominio or host.endswith("." + dominio)
+        if self.tipo == "movil":
+            # El objetivo móvil autoriza el tráfico hacia su backend.
+            if not self.backend_host:
+                return False
+            if self.backend_puerto is not None and puerto is not None \
+                    and puerto != self.backend_puerto:
+                return False
+            destino = host.lower().rstrip(".")
+            backend = self.backend_host.lower().rstrip(".")
+            try:
+                ipaddress.ip_address(backend)
+                return destino == backend
+            except ValueError:
+                return destino == backend or destino.endswith("." + backend)
         return False
 
 
@@ -132,7 +158,8 @@ def validar_contrato(datos: object) -> ContratoAlcance:
         valor = crudo.get("valor")
         if tipo not in TIPOS_OBJETIVO:
             errores.append(
-                f"objetivos[{i}].tipo: debe ser ip, cidr, dominio o wifi")
+                f"objetivos[{i}].tipo: debe ser ip, cidr, dominio, "
+                f"wifi o movil")
             continue
         if not isinstance(valor, str) or not valor.strip():
             errores.append(f"objetivos[{i}].valor: obligatorio")
@@ -148,6 +175,12 @@ def validar_contrato(datos: object) -> ContratoAlcance:
                     errores.append(
                         f"objetivos[{i}].valor: SSID no válido: {valor!r}")
                     continue
+            elif tipo == "movil":
+                if not _RE_PAQUETE.match(valor):
+                    errores.append(
+                        f"objetivos[{i}].valor: paquete/bundle no "
+                        f"válido: {valor!r}")
+                    continue
             elif not _RE_DOMINIO.match(valor):
                 errores.append(f"objetivos[{i}].valor: dominio no válido: {valor!r}")
                 continue
@@ -162,6 +195,61 @@ def validar_contrato(datos: object) -> ContratoAlcance:
                     f"objetivos[{i}].bssid: MAC válida solo en wifi")
                 continue
             bssid = bssid.strip().upper()
+        plataforma = crudo.get("plataforma")
+        binario_sha256 = crudo.get("binario_sha256")
+        backend_host = None
+        backend_puerto = None
+        if tipo == "movil":
+            if plataforma not in PLATAFORMAS_MOVIL:
+                errores.append(
+                    f"objetivos[{i}].plataforma: android o ios "
+                    "obligatoria en un objetivo movil")
+                continue
+            if not isinstance(binario_sha256, str) \
+                    or not _RE_SHA256.match(binario_sha256.strip()):
+                errores.append(
+                    f"objetivos[{i}].binario_sha256: hash SHA-256 "
+                    "(64 hex) del binario obligatorio en movil")
+                continue
+            binario_sha256 = binario_sha256.strip().lower()
+            backend = crudo.get("backend")
+            if not isinstance(backend, dict):
+                errores.append(
+                    f"objetivos[{i}].backend: objeto con host y puerto "
+                    "del backend autorizado obligatorio en movil")
+                continue
+            bh = backend.get("host")
+            bp = backend.get("puerto")
+            es_ip = False
+            if isinstance(bh, str) and bh.strip():
+                bh = bh.strip()
+                try:
+                    ipaddress.ip_address(bh)
+                    es_ip = True
+                except ValueError:
+                    es_ip = False
+                if not es_ip and not _RE_DOMINIO.match(bh):
+                    errores.append(
+                        f"objetivos[{i}].backend.host: ip o dominio "
+                        f"válido: {bh!r}")
+                    continue
+            else:
+                errores.append(
+                    f"objetivos[{i}].backend.host: obligatorio")
+                continue
+            if not isinstance(bp, int) or isinstance(bp, bool) \
+                    or not 1 <= bp <= 65535:
+                errores.append(
+                    f"objetivos[{i}].backend.puerto: entero 1-65535")
+                continue
+            backend_host = bh
+            backend_puerto = bp
+        elif plataforma is not None or binario_sha256 is not None \
+                or crudo.get("backend") is not None:
+            errores.append(
+                f"objetivos[{i}]: plataforma/binario_sha256/backend "
+                "solo en un objetivo movil")
+            continue
         puertos_crudos = crudo.get("puertos", [])
         puertos: list[int] = []
         if puertos_crudos is not None:
@@ -172,8 +260,11 @@ def validar_contrato(datos: object) -> ContratoAlcance:
                 errores.append(f"objetivos[{i}].puertos: enteros entre 1 y 65535")
                 continue
             puertos = puertos_crudos
-        objetivos.append(Objetivo(tipo=tipo, valor=valor,
-                                  puertos=tuple(puertos), bssid=bssid))
+        objetivos.append(Objetivo(
+            tipo=tipo, valor=valor, puertos=tuple(puertos), bssid=bssid,
+            plataforma=plataforma if tipo == "movil" else None,
+            binario_sha256=binario_sha256 if tipo == "movil" else None,
+            backend_host=backend_host, backend_puerto=backend_puerto))
 
     ventana = datos.get("ventana")
     if not isinstance(ventana, dict):

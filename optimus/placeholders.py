@@ -64,6 +64,18 @@ def detectar_placeholders(contrato: ContratoAlcance) -> list[dict]:
             if (objetivo.bssid or "").upper() == _BSSID_EJEMPLO:
                 _anadir(_BSSID_EJEMPLO,
                         "el BSSID real de tu punto de acceso")
+        elif objetivo.tipo == "movil":
+            if "ejemplo" in bajo or "example" in bajo:
+                _anadir(valor, "el paquete/bundle real de la app "
+                               "autorizada")
+            backend = (objetivo.backend_host or "")
+            bbajo = backend.lower()
+            if (bbajo.endswith(".invalid") or backend in _IPS_EJEMPLO
+                    or "ejemplo" in bbajo or "example" in bbajo):
+                _anadir(backend, "el host real del backend autorizado")
+            sha = (objetivo.binario_sha256 or "")
+            if sha and len(set(sha)) <= 1:
+                _anadir(sha, "el hash SHA-256 real del binario autorizado")
     for campo, texto in (
             ("autorizacion.referencia",
              contrato.autorizacion_referencia),

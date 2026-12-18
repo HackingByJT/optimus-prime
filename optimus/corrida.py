@@ -45,6 +45,7 @@ from .especialistas import (ESPECIALISTAS_API, ESPECIALISTAS_OWASP,
 from .modelos import PresupuestoAgotado
 from .navegador import (argv_navegador, hallazgos_navegador,
                         parsear_resultado, resumen_cobertura)
+from . import movil_dinamico
 
 MAX_ACCIONES_POR_TAREA = 6
 ITERACIONES_DEFECTO = 3
@@ -171,6 +172,7 @@ class Corrida:
         self.aplicador_egress = aplicador_egress
         self._diagnostico_cadena: dict = {}
         self._cobertura_web: dict = {}
+        self._cobertura_movil: dict = {}
 
     # -- pasos ------------------------------------------------------------
 
@@ -641,6 +643,126 @@ class Corrida:
             return unidades
         return []
 
+    def _fase_movil(self, encargo_id: int, tarea, simulacion: bool,
+                    presupuesto_acciones: list[int] | None = None) -> dict:
+        """Análisis dinámico móvil (Fase W13) de un objetivo ``movil``.
+
+        Instala y ejecuta la app autorizada dentro del sandbox por el
+        envoltorio cerrado ``optimus-adb``, captura su tráfico hacia el
+        backend autorizado (tabla W11) y confirma fallas dinámicas como
+        hallazgos. La puerta valida el backend y el egress es la
+        frontera; sin emulador/dispositivo degrada con mensaje claro y
+        no inventa corrida. iOS solo con host/dispositivo compatible.
+        """
+        decision = self.orquestador.proponer_accion(
+            encargo_id, tarea.host, tarea.accion, puerto=tarea.puerto)
+        if not decision.permitido:
+            self.estado.actualizar_tarea(
+                tarea.id, estado="denegada",
+                resultado={"motivo": decision.motivo})
+            return {"tarea": tarea.id, "fase": "movil",
+                    "estado": "denegada", "acciones": [], "hallazgos": 0,
+                    "iteraciones": 0}
+        contrato = self.orquestador.contrato_de(encargo_id)
+        objetivo = next(
+            (o for o in contrato.objetivos
+             if o.tipo == "movil" and o.backend_host == tarea.host
+             and o.backend_puerto == tarea.puerto), None)
+        if objetivo is None:
+            self.estado.actualizar_tarea(tarea.id, estado="completada",
+                                         resultado={"motivo": "sin objetivo movil"})
+            return {"tarea": tarea.id, "fase": "movil",
+                    "estado": "sin_objetivo", "acciones": [],
+                    "hallazgos": 0, "iteraciones": 0}
+        self.estado.actualizar_encargo(encargo_id, estado="en_curso")
+        self.estado.actualizar_tarea(tarea.id, estado="en_curso")
+        self.orquestador.registrar_evento(
+            encargo_id, "tarea_inicio",
+            f"Tarea {tarea.id} (movil): {tarea.titulo}"
+            + (" [simulación]" if simulacion else ""),
+            {"tarea": tarea.id, "simulacion": simulacion})
+        if presupuesto_acciones is None:
+            presupuesto_acciones = [MAX_ACCIONES_TOTAL_DEFECTO]
+        argv = movil_dinamico.argv_adb(
+            "dinamico", objetivo.valor, objetivo.backend_host,
+            objetivo.backend_puerto, objetivo.plataforma or "android",
+            objetivo.binario_sha256 or "",
+            contrato.max_peticiones_por_segundo)
+        # Una sola acción de sandbox: gasta una unidad como las demás.
+        if presupuesto_acciones[0] > 0:
+            presupuesto_acciones[0] -= 1
+        r = self.ejecutor.ejecutar(
+            encargo_id, argv, accion="explotacion",
+            tarea_id=tarea.id, simulacion=simulacion)
+        r["especialista"] = "movil-dinamico"
+        r["iteracion"] = 1
+        datos = movil_dinamico.parsear_resultado(str(r.get("salida") or "")) \
+            if r.get("estado") == "ejecutado" else {}
+        cobertura = movil_dinamico.resumen_cobertura(
+            datos, estado=str(r.get("estado") or ""))
+        hallazgos = 0
+        if not datos.get("disponible"):
+            # Degradación honesta: nunca se finge una corrida dinámica.
+            motivo = movil_dinamico.motivo_degradacion(
+                datos, objetivo.plataforma or "android")
+            self.orquestador.registrar_evento(
+                encargo_id, "movil_degradado",
+                "Análisis dinámico móvil no disponible: " + motivo,
+                {"paquete": objetivo.valor,
+                 "plataforma": objetivo.plataforma,
+                 "cobertura": cobertura})
+        else:
+            # Tráfico app→backend como evidencia (W11), ya redactado.
+            for x in movil_dinamico.intercambios(datos):
+                try:
+                    self.estado.registrar_intercambio(
+                        encargo_id, herramienta="optimus-adb",
+                        metodo=x["metodo"], url=x["url"],
+                        host=x.get("host") or objetivo.backend_host,
+                        puerto=x.get("puerto") or objetivo.backend_puerto,
+                        esquema=x.get("esquema", "http"),
+                        req_cabeceras=x["req_cabeceras"],
+                        req_cuerpo=x["req_cuerpo"],
+                        estado_codigo=x.get("estado_codigo"),
+                        resp_cabeceras=x["resp_cabeceras"],
+                        resp_cuerpo=x["resp_cuerpo"],
+                        simulado=False, tarea_id=tarea.id)
+                except Exception:  # la evidencia nunca tumba la corrida
+                    pass
+            previos = {clave_canonica_hallazgo(h.titulo, h.host, h.puerto)
+                       for h in self.estado.listar_hallazgos(encargo_id)}
+            web = Web(self.orquestador)
+            for d in movil_dinamico.hallazgos_movil(
+                    datos, objetivo.valor, objetivo.backend_host,
+                    objetivo.backend_puerto):
+                clave = clave_canonica_hallazgo(
+                    d["titulo"], d["host"], d["puerto"])
+                if clave in previos:
+                    continue
+                if web.registrar_hallazgo(
+                        encargo_id, d["titulo"], d["severidad"], d["host"],
+                        puerto=d["puerto"], descripcion=d["descripcion"],
+                        evidencia=d["evidencia"], cwe=d["cwe"],
+                        tarea_id=tarea.id):
+                    hallazgos += 1
+                    previos.add(clave)
+            self.orquestador.registrar_evento(
+                encargo_id, "movil_dinamico",
+                "Análisis dinámico móvil: "
+                f"{cobertura.get('intercambios')} intercambios, "
+                f"{cobertura.get('confirmadas')} pruebas confirmadas"
+                + (f" ({cobertura.get('plataforma')})"
+                   if cobertura.get("plataforma") else ""),
+                cobertura)
+        self._cobertura_movil = cobertura
+        self.estado.actualizar_tarea(
+            tarea.id, estado="completada",
+            resultado={"cobertura": cobertura, "hallazgos": hallazgos})
+        return {"tarea": tarea.id, "fase": "movil",
+                "estado": r.get("estado", "ejecutado"),
+                "acciones": [r], "hallazgos": hallazgos, "iteraciones": 1,
+                "cobertura": cobertura}
+
     def _ejecutar_tarea(self, encargo_id: int, tarea,
                         simulacion: bool, iteraciones: int = 1,
                         presupuesto_acciones: list[int] | None = None,
@@ -1040,8 +1162,8 @@ class Corrida:
              "placeholders_sin_sustituir": placeholders})
         tareas = [t for t in self.estado.listar_tareas(encargo_id)
                   if t.estado in ("pendiente", "en_curso")
-                  and t.fase in ("recon", "web")]
-        orden = {"recon": 0, "web": 1}
+                  and t.fase in ("recon", "web", "movil")]
+        orden = {"recon": 0, "web": 1, "movil": 2}
         tareas.sort(key=lambda t: (orden[t.fase], t.id))
         egress = None
         if not simulacion and self.aplicador_egress is not None:
@@ -1055,7 +1177,11 @@ class Corrida:
         ejecutadas_global: set = set()
         for tarea in tareas:
             try:
-                if distribuidor:
+                if tarea.fase == "movil":
+                    resultados.append(self._fase_movil(
+                        encargo_id, tarea, simulacion,
+                        presupuesto_acciones=presupuesto_acciones))
+                elif distribuidor:
                     resultados.append(self._ejecutar_tarea_distribuidor(
                         encargo_id, tarea, simulacion,
                         iteraciones=iteraciones,
@@ -1140,6 +1266,7 @@ class Corrida:
                 for h in hallazgos],
             "diagnostico_sondas": diagnostico,
             "cobertura_web": self._cobertura_web,
+            "cobertura_movil": self._cobertura_movil,
             "diagnostico_cadena": self._diagnostico_cadena,
             "grafo": sincronizar_grafo(self.estado, encargo_id),
         }
@@ -1162,6 +1289,7 @@ class Corrida:
             "tareas": resultados,
             "hallazgos": len(hallazgos),
             "cobertura_web": self._cobertura_web,
+            "cobertura_movil": self._cobertura_movil,
             "costo_usd": uso["gastado_usd"],
             "duracion_min": duracion_min,
             "informe": str(informe),

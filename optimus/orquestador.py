@@ -28,11 +28,13 @@ from .evidencia import registrar as registrar_evidencia
 from .placeholders import placeholders_sin_confirmar
 from .puerta import Decision, PuertaSeguridad
 
-FASES = ("recon", "wifi", "web", "reporte")
+FASES = ("recon", "wifi", "web", "movil", "reporte")
 # Acción del contrato que gobierna cada fase del plan.
 _ACCION_FASE = {"recon": "reconocimiento", "wifi": "reconocimiento",
-                "web": "explotacion", "reporte": "reporte"}
+                "web": "explotacion", "movil": "explotacion",
+                "reporte": "reporte"}
 _ESPECIALISTA_FASE = {"recon": "recon", "wifi": "wifi", "web": "web",
+                      "movil": "movil",
                       "reporte": "reporte"}
 
 # Un ejecutor recibe el contexto acotado de la tarea y devuelve un dict
@@ -162,7 +164,7 @@ class Orquestador:
                     "Priorizar el plan según esta meta, sin salir "
                     "del contrato de alcance.")))
         for objetivo in contrato.objetivos:
-            if objetivo.tipo == "wifi":
+            if objetivo.tipo in ("wifi", "movil"):
                 continue
             puerto = objetivo.puertos[0] if objetivo.puertos else None
             tareas.append(self.estado.crear_tarea(
@@ -187,6 +189,23 @@ class Orquestador:
                     host=objetivo.bssid or objetivo.valor, puerto=None,
                 ))
                 continue
+            if objetivo.tipo == "movil":
+                tareas.append(self.estado.crear_tarea(
+                    encargo_id, "movil", "movil",
+                    f"Análisis dinámico móvil autorizado: "
+                    f"{objetivo.valor}",
+                    _ACCION_FASE["movil"],
+                    descripcion=(
+                        "Instalar y ejecutar la app autorizada "
+                        f"({objetivo.plataforma}) en el sandbox, capturar "
+                        "su tráfico hacia el backend autorizado "
+                        f"{objetivo.backend_host}:{objetivo.backend_puerto} "
+                        "y confirmar fallas dinámicas. Sin emulador/"
+                        "dispositivo se degrada al análisis estático."),
+                    host=objetivo.backend_host,
+                    puerto=objetivo.backend_puerto,
+                ))
+                continue
             puerto = objetivo.puertos[0] if objetivo.puertos else None
             tareas.append(self.estado.crear_tarea(
                 encargo_id, "web", "web",
@@ -197,13 +216,20 @@ class Orquestador:
                 host=objetivo.valor, puerto=puerto,
             ))
         primero = contrato.objetivos[0]
+        if primero.tipo == "movil":
+            # El paquete no es un host; el informe apunta al backend
+            # autorizado para que la puerta lo cubra.
+            rep_host = primero.backend_host
+            rep_puerto = primero.backend_puerto
+        else:
+            rep_host = primero.valor
+            rep_puerto = primero.puertos[0] if primero.puertos else None
         tareas.append(self.estado.crear_tarea(
             encargo_id, "reporte", "reporte",
             "Informe del encargo en español",
             _ACCION_FASE["reporte"],
             descripcion="Generar informe.md desde el estado y la evidencia.",
-            host=primero.valor,
-            puerto=primero.puertos[0] if primero.puertos else None,
+            host=rep_host, puerto=rep_puerto,
         ))
         self.registrar_evento(
             encargo_id, "plan_generado",

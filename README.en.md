@@ -20,7 +20,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache-2.0 license"></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab" alt="Python 3.11 or later">
   <img src="https://img.shields.io/badge/status-Phase%2013%20%C2%B7%20post-exploitation-orange" alt="Status: Phase 13, lab post-exploitation">
-  <img src="https://img.shields.io/badge/tests-528%20OK-brightgreen" alt="Tests: 528 OK">
+  <img src="https://img.shields.io/badge/tests-543%20OK-brightgreen" alt="Tests: 543 OK">
   <img src="https://img.shields.io/badge/languages-Spanish%20%C2%B7%20English-red" alt="Languages: Spanish and English">
 </p>
 
@@ -54,11 +54,13 @@ Spanish (Latin American) by default; English in this README and the CLI (`--lang
 
 ## Current status
 
+**Phase W13 dynamic mobile** (v0.28.0): authorized Android dynamic analysis over `adb` inside the sandbox/egress, on top of the Phase 11 static analysis. The contract defines a `movil` target (package, platform, binary hash and backend host/port); the closed `optimus-adb` wrapper installs, launches and observes the app, verifies the hash and captures traffic to the backend, linked to the HTTP traffic table (W11) and to findings (insecure storage, secrets in logs, cleartext, missing pinning, exported components, deep links and WebView). Without an emulator it degrades with a clear message and never fakes a run; iOS stays a documented gap. Guide in [`docs/fase-w13-movil-dinamico.md`](docs/fase-w13-movil-dinamico.md) (Spanish).
+
 **Phase 16 headless browser** (v0.24.0): Chromium inside the sandbox with JavaScript-rendered DOM crawling and DOM XSS confirmed by a harmless marker, only within the contract and its egress; without Chromium it degrades and continues with curl. Guide in [`docs/fase-16-navegador-headless.md`](docs/fase-16-navegador-headless.md) (Spanish). The phase-by-phase detail lives in [`docs/historial.md`](docs/historial.md) and the plan in [`docs/roadmap.md`](docs/roadmap.md) (currently in Spanish).
 
 | Metric | Measured result |
 |---|---|
-| Automated tests | **528/528 OK** |
+| Automated tests | **543/543 OK** |
 | Web benchmark (Juice Shop, run 17) | Index **94.2**, 100 % coverage and evidence, US$0.0218 |
 | ARTEX baseline (same target) | Index 91.2, ~US$1.43 |
 | Real AD lab (AD-Lab phase, Samba) | **15/15 findings (100 %)** on the operator's VPS |

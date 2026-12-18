@@ -16,7 +16,7 @@ from datetime import datetime, timedelta, timezone
 from .contrato import validar_contrato
 from .estado import PlantillaEncargo
 
-CLAVES_EJEMPLO = ("website", "api", "red-ad", "wifi", "pc")
+CLAVES_EJEMPLO = ("website", "api", "red-ad", "wifi", "pc", "movil")
 
 # nombre, categoria, descripcion, objetivo (meta), contrato_nombre,
 # referencia y otorgada_por por idioma. La categoría coincide con los
@@ -96,6 +96,26 @@ _TEXTOS = {
             "EJEMPLO: sustituir por la autorización escrita de la "
             "empresa propietaria de la red",
             "EJEMPLO: nombre de quien autoriza"),
+        "movil": (
+            "Ejemplo · App móvil Android (dinámico)", "Móvil",
+            "Análisis dinámico autorizado de una app Android: se "
+            "instala y ejecuta en un emulador/dispositivo del sandbox, "
+            "se verifica el hash del binario, se captura su tráfico "
+            "hacia el backend autorizado (tabla de tráfico) y se "
+            "confirman fallas en ejecución: almacenamiento local "
+            "inseguro, secretos en logs, cleartext real, pinning "
+            "ausente, componentes exportados invocables, deep links y "
+            "WebView insegura. Sustituye com.ejemplo.app, el backend "
+            "backend.ejemplo.invalid:8443 y el hash por los reales y "
+            "ajusta autorización y ventana. Sin emulador se degrada al "
+            "análisis estático de la Fase 11.",
+            "Confirmar qué fallas dinámicas de la app y de su tráfico "
+            "al backend son explotables dentro del alcance, con "
+            "evidencia redactada y corrección.",
+            "Ejemplo app móvil autorizada",
+            "EJEMPLO: sustituir por la autorización escrita del "
+            "propietario de la app y su backend",
+            "EJEMPLO: nombre de quien autoriza"),
     },
     "en": {
         "website": (
@@ -170,6 +190,25 @@ _TEXTOS = {
             "EXAMPLE: replace with the written authorization of the "
             "company owning the network",
             "EXAMPLE: name of who authorizes"),
+        "movil": (
+            "Example · Android mobile app (dynamic)", "Mobile",
+            "Authorized dynamic analysis of an Android app: it is "
+            "installed and run on a sandbox emulator/device, the "
+            "binary hash is verified, its traffic to the authorized "
+            "backend is captured (traffic table) and runtime flaws are "
+            "confirmed: insecure local storage, secrets in logs, real "
+            "cleartext, missing pinning, invokable exported components, "
+            "deep links and insecure WebView. Replace com.ejemplo.app, "
+            "the backend backend.ejemplo.invalid:8443 and the hash with "
+            "the real ones and adjust authorization and window. Without "
+            "an emulator it degrades to the Phase 11 static analysis.",
+            "Confirm which dynamic flaws of the app and its backend "
+            "traffic are exploitable in scope, with redacted evidence "
+            "and remediation.",
+            "Example authorized mobile app",
+            "EXAMPLE: replace with the written authorization of the app "
+            "and backend owner",
+            "EXAMPLE: name of the authorizer"),
     },
     "zh-CN": {
         "website": (
@@ -221,6 +260,20 @@ _TEXTOS = {
             "衡量内网与 AD 的暴露面、提权路径和优先修复项。",
             "授权内网 / AD 示例",
             "示例：替换为拥有该网络的公司的书面授权",
+            "示例：授权人姓名"),
+        "movil": (
+            "示例 · Android 移动应用（动态）", "移动端",
+            "对 Android 应用的授权动态分析：在沙箱的模拟器/设备上安装并"
+            "运行，校验二进制哈希，捕获其到授权后端的流量（流量表），并"
+            "在运行时确认缺陷：本地存储不安全、日志含密钥、明文传输、缺少"
+            "证书固定、可被调用的导出组件、深链接与不安全的 WebView。请将"
+            " com.ejemplo.app、后端 backend.ejemplo.invalid:8443 和哈希替换"
+            "为真实值，并调整授权与时间窗。没有模拟器时降级为第 11 阶段的"
+            "静态分析。",
+            "在范围内确认该应用及其后端流量中哪些动态缺陷可被利用，并给出"
+            "脱敏证据与修复建议。",
+            "示例 授权移动应用",
+            "示例：替换为应用及其后端所有者的书面授权",
             "示例：授权人姓名"),
     },
     "pt-BR": {
@@ -293,6 +346,26 @@ _TEXTOS = {
             "EXEMPLO: substituir pela autorização escrita da "
             "empresa proprietária da rede",
             "EXEMPLO: nome de quem autoriza"),
+        "movil": (
+            "Exemplo · App móvel Android (dinâmico)", "Móvel",
+            "Análise dinâmica autorizada de um app Android: é instalado "
+            "e executado num emulador/dispositivo do sandbox, o hash do "
+            "binário é verificado, o tráfego para o backend autorizado é "
+            "capturado (tabela de tráfego) e falhas em execução são "
+            "confirmadas: armazenamento local inseguro, segredos em "
+            "logs, cleartext real, pinning ausente, componentes "
+            "exportados invocáveis, deep links e WebView insegura. "
+            "Substitua com.ejemplo.app, o backend "
+            "backend.ejemplo.invalid:8443 e o hash pelos reais e ajuste "
+            "autorização e janela. Sem emulador degrada para a análise "
+            "estática da Fase 11.",
+            "Confirmar quais falhas dinâmicas do app e do seu tráfego ao "
+            "backend são exploráveis no escopo, com evidência redigida e "
+            "correção.",
+            "Exemplo app móvel autorizado",
+            "EXEMPLO: substituir pela autorização escrita do dono do app "
+            "e do backend",
+            "EXEMPLO: nome de quem autoriza"),
     },
     "fr": {
         "website": (
@@ -364,6 +437,26 @@ _TEXTOS = {
             "Exemple de réseau interne / AD autorisé",
             "EXEMPLE : remplacer par l'autorisation écrite de "
             "l'entreprise propriétaire du réseau",
+            "EXEMPLE : nom de la personne qui autorise"),
+        "movil": (
+            "Exemple · App mobile Android (dynamique)", "Mobile",
+            "Analyse dynamique autorisée d'une app Android : elle est "
+            "installée et exécutée sur un émulateur/appareil du sandbox, "
+            "le hash du binaire est vérifié, son trafic vers le backend "
+            "autorisé est capturé (table de trafic) et des failles à "
+            "l'exécution sont confirmées : stockage local non sûr, "
+            "secrets dans les journaux, clair réel, pinning absent, "
+            "composants exportés invocables, deep links et WebView non "
+            "sûre. Remplacez com.ejemplo.app, le backend "
+            "backend.ejemplo.invalid:8443 et le hash par les vrais et "
+            "ajustez autorisation et fenêtre. Sans émulateur, dégrade "
+            "vers l'analyse statique de la Phase 11.",
+            "Confirmer quelles failles dynamiques de l'app et de son "
+            "trafic backend sont exploitables dans le périmètre, avec "
+            "preuve expurgée et correction.",
+            "Exemple app mobile autorisée",
+            "EXEMPLE : remplacer par l'autorisation écrite du "
+            "propriétaire de l'app et du backend",
             "EXEMPLE : nom de la personne qui autorise"),
     },
     "de": {
@@ -440,6 +533,26 @@ _TEXTOS = {
             "BEISPIEL: durch die schriftliche Autorisierung des "
             "netzwerkeigentümers Unternehmens ersetzen",
             "BEISPIEL: Name der autorisierenden Person"),
+        "movil": (
+            "Beispiel · Android-App (dynamisch)", "Mobil",
+            "Autorisierte dynamische Analyse einer Android-App: Sie "
+            "wird auf einem Emulator/Gerät der Sandbox installiert und "
+            "ausgeführt, der Binär-Hash wird geprüft, ihr Verkehr zum "
+            "autorisierten Backend wird erfasst (Verkehrstabelle) und "
+            "Laufzeitfehler werden bestätigt: unsicherer lokaler "
+            "Speicher, Secrets in Logs, echtes Cleartext, fehlendes "
+            "Pinning, aufrufbare exportierte Komponenten, Deep Links und "
+            "unsichere WebView. Ersetze com.ejemplo.app, das Backend "
+            "backend.ejemplo.invalid:8443 und den Hash durch die echten "
+            "und passe Autorisierung und Fenster an. Ohne Emulator "
+            "degradiert es zur statischen Analyse der Phase 11.",
+            "Bestätigen, welche dynamischen Fehler der App und ihres "
+            "Backend-Verkehrs im Rahmen ausnutzbar sind, mit "
+            "redigiertem Nachweis und Korrektur.",
+            "Beispiel autorisierte mobile App",
+            "BEISPIEL: durch die schriftliche Autorisierung des App- und "
+            "Backend-Eigentümers ersetzen",
+            "BEISPIEL: Name der autorisierenden Person"),
     },
 }
 
@@ -509,6 +622,21 @@ _DEFINICIONES = {
                        "salir_del_alcance"],
         "ritmo": 8, "presupuesto": 1.50, "concurrencia": 3,
         "iteraciones": 4, "tiempo": 150, "modo": "cobertura",
+        "cobertura": 100, "intensidad": "intenso",
+    },
+    "movil": {
+        "objetivos": [{
+            "tipo": "movil", "valor": "com.ejemplo.app",
+            "plataforma": "android",
+            "binario_sha256": "0" * 64,
+            "backend": {"host": "backend.ejemplo.invalid", "puerto": 8443},
+        }],
+        "permitidas": ["reconocimiento", "explotacion", "reporte"],
+        "prohibidas": ["dos", "fuerza_bruta", "exfiltracion",
+                       "destruccion_datos", "persistencia",
+                       "salir_del_alcance"],
+        "ritmo": 5, "presupuesto": 1.00, "concurrencia": 1,
+        "iteraciones": 3, "tiempo": 90, "modo": "cobertura",
         "cobertura": 100, "intensidad": "intenso",
     },
 }

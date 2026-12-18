@@ -15,9 +15,10 @@ from tests import test_fase9 as _f9
 
 
 class TestPlantillasEjemploUnidad(unittest.TestCase):
-    def test_cinco_ejemplos_con_contrato_valido_y_vigente(self):
+    def test_seis_ejemplos_con_contrato_valido_y_vigente(self):
         self.assertEqual(CLAVES_EJEMPLO,
-                         ("website", "api", "red-ad", "wifi", "pc"))
+                         ("website", "api", "red-ad", "wifi", "pc",
+                          "movil"))
         for ejemplo in plantillas_ejemplo("es"):
             contrato = validar_contrato(ejemplo.contrato)
             self.assertTrue(contrato.vigente(), ejemplo.nombre)
@@ -49,7 +50,7 @@ class TestPlantillasEjemploUnidad(unittest.TestCase):
     def test_seis_idiomas_y_clave_invalida(self):
         for lang in ("es", "en", "zh-CN", "pt-BR", "fr", "de"):
             ejemplos = plantillas_ejemplo(lang)
-            self.assertEqual(len(ejemplos), 5, lang)
+            self.assertEqual(len(ejemplos), 6, lang)
             for ejemplo in ejemplos:
                 validar_contrato(ejemplo.contrato)
                 self.assertTrue(ejemplo.nombre, lang)

@@ -20,7 +20,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-Apache--2.0-blue" alt="Licencia Apache-2.0"></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab" alt="Python 3.11 o superior">
   <img src="https://img.shields.io/badge/estado-Fase%2013%20%C2%B7%20post-explotaci%C3%B3n-orange" alt="Estado: Fase 13, post-explotación de laboratorio">
-  <img src="https://img.shields.io/badge/pruebas-528%20OK-brightgreen" alt="Pruebas: 528 OK">
+  <img src="https://img.shields.io/badge/pruebas-543%20OK-brightgreen" alt="Pruebas: 543 OK">
   <img src="https://img.shields.io/badge/idiomas-espa%C3%B1ol%20%C2%B7%20English-red" alt="Idiomas: español e inglés">
 </p>
 
@@ -54,11 +54,13 @@ Español latinoamericano por defecto; inglés en la portada, la CLI (`--lang en`
 
 ## Estado actual
 
+**Fase W13 móvil dinámico** (v0.28.0): análisis dinámico Android autorizado por `adb` dentro del sandbox/egress sobre el análisis estático de la Fase 11. El contrato define el objetivo `movil` (paquete, plataforma, hash del binario y backend host/puerto); el envoltorio cerrado `optimus-adb` instala, arranca y observa la app, verifica el hash y captura el tráfico al backend, enlazado a la tabla de tráfico (W11) y a los hallazgos (almacenamiento inseguro, logs con secretos, cleartext, pinning ausente, componentes exportados, deep links y WebView). Sin emulador degrada con mensaje claro y nunca finge corrida; iOS queda como hueco documentado. Guía en [`docs/fase-w13-movil-dinamico.md`](docs/fase-w13-movil-dinamico.md).
+
 **Fase 16 navegador headless** (v0.24.0): Chromium dentro del sandbox con crawl del DOM renderizado por JavaScript y DOM XSS confirmado con marcador inocuo, solo dentro del contrato y su egress; sin Chromium degrada y sigue con curl. Guía en [`docs/fase-16-navegador-headless.md`](docs/fase-16-navegador-headless.md). El detalle fase por fase está en [`docs/historial.md`](docs/historial.md) y el plan en [`docs/roadmap.md`](docs/roadmap.md).
 
 | Métrica | Resultado medido |
 |---|---|
-| Pruebas automatizadas | **528/528 OK** |
+| Pruebas automatizadas | **543/543 OK** |
 | Benchmark web (Juice Shop, corrida 17) | Índice **94.2**, cobertura y evidencia 100 %, US$0.0218 |
 | Línea base ARTEX (mismo blanco) | Índice 91.2, ~US$1.43 |
 | Laboratorio AD real (Fase AD-Lab, Samba) | **15/15 hallazgos (100 %)** en el VPS del operador |

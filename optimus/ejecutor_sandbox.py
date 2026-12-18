@@ -27,7 +27,7 @@ BINARIOS_PERMITIDOS = ("curl", "nmap", "dig", "nc", "whatweb",
                        "nikto", "sqlmap", "gobuster", "hydra", "ffuf",
                        "testssl.sh", "airodump-ng", "aircrack-ng",
                        "wash", "iw", "iwconfig", "ldapsearch",
-                       "smbclient", "optimus-navegador")
+                       "smbclient", "optimus-navegador", "optimus-adb")
 CONTENEDOR_DEFECTO = "optimus-sandbox"
 MAX_SALIDA_DEFECTO = 8000
 TIMEOUT_DEFECTO = 60.0
@@ -96,6 +96,8 @@ _ACCION_BINARIO = {
     "ldapsearch": "reconocimiento", "smbclient": "reconocimiento",
     # Fase 16: crawl renderizado + sondas DOM XSS = explotación.
     "optimus-navegador": "explotacion",
+    # Fase W13: instalar/ejecutar la app autorizada = explotación.
+    "optimus-adb": "explotacion",
 }
 
 # Scripts NSE seguros permitidos (lista cerrada, Fase 6). Nada de
@@ -1111,6 +1113,59 @@ def _objetivo_navegador(args: list[str]) -> tuple[str, int | None]:
 _EXTRACTORES.update({"optimus-navegador": _objetivo_navegador})
 
 
+_RE_PAQUETE_ADB = re.compile(
+    r"^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*){1,}$")
+_RE_SHA256_ADB = re.compile(r"^[0-9a-fA-F]{64}$")
+
+
+def _objetivo_adb(args: list[str]) -> tuple[str, int | None]:
+    """Envoltorio adb cerrado (Fase W13): sin flags libres.
+
+    Solo el paquete autorizado, el backend del contrato (host/puerto),
+    la plataforma, el hash exacto del binario y el ritmo. Devuelve el
+    backend como objetivo para que la puerta lo valide; el paquete no
+    es un host de red y nunca sale al egress.
+    """
+    valores: dict[str, str] = {}
+    flags = {"--fase", "--paquete", "--plataforma", "--backend-host",
+             "--backend-puerto", "--ritmo", "--binario-sha256"}
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        if arg not in flags:
+            raise ArgvRechazado(f"flag de optimus-adb no permitida: {arg}")
+        if i + 1 >= len(args):
+            raise ArgvRechazado(f"optimus-adb {arg} sin valor")
+        if arg in valores:
+            raise ArgvRechazado(f"optimus-adb {arg} repetida")
+        valores[arg] = args[i + 1]
+        i += 2
+    if valores.get("--fase") not in ("disponible", "dinamico"):
+        raise ArgvRechazado("optimus-adb --fase debe ser disponible o "
+                            "dinamico")
+    if valores.get("--plataforma") not in ("android", "ios"):
+        raise ArgvRechazado("optimus-adb --plataforma debe ser android o "
+                            "ios")
+    paquete = valores.get("--paquete", "")
+    if not _RE_PAQUETE_ADB.match(paquete):
+        raise ArgvRechazado(
+            f"optimus-adb --paquete no válido: {paquete!r}")
+    if "--binario-sha256" in valores and not _RE_SHA256_ADB.match(
+            valores["--binario-sha256"]):
+        raise ArgvRechazado("optimus-adb --binario-sha256 debe ser 64 hex")
+    _entero_en_rango(valores.get("--ritmo", "1"), 1, 20,
+                     "optimus-adb --ritmo")
+    host = valores.get("--backend-host")
+    puerto = valores.get("--backend-puerto")
+    if not host or puerto is None:
+        raise ArgvRechazado("optimus-adb exige --backend-host y "
+                            "--backend-puerto del contrato")
+    return _validar_host(host), _validar_puerto(puerto)
+
+
+_EXTRACTORES.update({"optimus-adb": _objetivo_adb})
+
+
 def validar_argv(argv: object, accion: str | None = None) -> ObjetivoArgv:
     """Valida el argv contra la lista blanca y extrae el objetivo.
 
@@ -1313,7 +1368,8 @@ class EjecutorSandbox:
             encargo_id).max_peticiones_por_segundo
         for flag in ("-t", "-rate", "--ritmo"):
             if objetivo.binario in ("hydra", "ffuf",
-                                    "optimus-navegador") and flag in argv:
+                                    "optimus-navegador",
+                                    "optimus-adb") and flag in argv:
                 try:
                     valor = int(argv[argv.index(flag) + 1])
                 except (ValueError, IndexError):
