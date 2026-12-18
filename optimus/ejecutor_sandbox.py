@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from urllib.parse import unquote_plus, urlparse
@@ -1168,6 +1169,67 @@ def _proceso_docker(argv: list[str], timeout: float,
 USUARIO_SANDBOX = "operador"
 
 
+# W11: herramientas cuyo intercambio HTTP se registra como evidencia.
+HERRAMIENTAS_HTTP = frozenset({
+    "curl", "whatweb", "nikto", "sqlmap", "gobuster", "ffuf",
+    "testssl", "optimus-navegador"})
+_FLAGS_CUERPO_CURL = ("-d", "--data", "--data-raw", "--data-binary",
+                      "--json")
+
+
+def _estado_http(salida: str) -> int | None:
+    """Primer código de estado HTTP que aparezca en la salida."""
+    m = re.search(r"HTTP/\d(?:\.\d)?\s+(\d{3})", salida)
+    return int(m.group(1)) if m else None
+
+
+def _partir_respuesta(salida: str) -> tuple[str, str]:
+    """Separa cabeceras y cuerpo de una respuesta ``curl -i``.
+
+    Devuelve (cabeceras, cuerpo). Si no hay bloque de cabeceras claro,
+    todo se trata como cuerpo.
+    """
+    if not re.match(r"HTTP/\d", salida.lstrip()[:16]):
+        return "", salida
+    # Salta posibles respuestas intermedias (100, 30x con -L).
+    partes = re.split(r"\r?\n\r?\n", salida, maxsplit=1)
+    if len(partes) == 2:
+        return partes[0].strip(), partes[1]
+    return salida.strip(), ""
+
+
+def _intercambio_desde_curl(argv: list[str], salida: str) -> dict:
+    """Extrae petición/respuesta de un ``curl`` ya validado."""
+    url = next((a for a in argv
+                if a.startswith(("http://", "https://"))), "")
+    cabeceras_req, cuerpo_req, metodo = [], "", ""
+    i = 1
+    while i < len(argv):
+        arg = argv[i]
+        if arg in ("-H", "--header") and i + 1 < len(argv):
+            cabeceras_req.append(argv[i + 1])
+            i += 2
+            continue
+        if arg in ("-X", "--request") and i + 1 < len(argv):
+            metodo = argv[i + 1]
+            i += 2
+            continue
+        if arg in _FLAGS_CUERPO_CURL and i + 1 < len(argv):
+            cuerpo_req = argv[i + 1]
+            i += 2
+            continue
+        i += 1
+    if not metodo:
+        metodo = "POST" if cuerpo_req else "GET"
+    cab_resp, cuerpo_resp = _partir_respuesta(salida)
+    return {
+        "metodo": metodo, "url": url,
+        "req_cabeceras": "\n".join(cabeceras_req),
+        "req_cuerpo": cuerpo_req,
+        "resp_cabeceras": cab_resp, "resp_cuerpo": cuerpo_resp,
+        "estado_codigo": _estado_http(salida)}
+
+
 class EjecutorSandbox:
     """Ejecuta acciones autorizadas dentro del contenedor sandbox."""
 
@@ -1187,6 +1249,45 @@ class EjecutorSandbox:
         if len(salida) <= self.max_salida:
             return salida, False
         return salida[:self.max_salida] + "\n[... salida truncada ...]", True
+
+    def _registrar_intercambio(self, encargo_id, objetivo, argv, salida,
+                               duracion_ms, tarea_id, simulado):
+        """Guarda el intercambio HTTP como evidencia (W11), sin romper la
+        corrida si algo falla. Para ``curl`` extrae petición y respuesta
+        completas; para las demás herramientas HTTP, objetivo + salida."""
+        if objetivo.binario not in HERRAMIENTAS_HTTP:
+            return
+        estado = getattr(self.orquestador, "estado", None)
+        if estado is None or not hasattr(estado, "registrar_intercambio"):
+            return
+        esquema = "https" if objetivo.puerto == 443 else "http"
+        try:
+            if objetivo.binario == "curl":
+                campos = _intercambio_desde_curl(list(argv), salida or "")
+                url = campos["url"] or f"{esquema}://{objetivo.host}"
+                esquema = (urlparse(url).scheme or esquema)
+            else:
+                puerto = f":{objetivo.puerto}" if objetivo.puerto else ""
+                campos = {
+                    "metodo": "GET",
+                    "url": f"{esquema}://{objetivo.host}{puerto}",
+                    "req_cabeceras": "", "req_cuerpo": "",
+                    "resp_cabeceras": "", "resp_cuerpo": salida or "",
+                    "estado_codigo": _estado_http(salida or "")}
+            estado.registrar_intercambio(
+                encargo_id, herramienta=objetivo.binario,
+                metodo=campos["metodo"], url=campos["url"],
+                host=objetivo.host, puerto=objetivo.puerto,
+                esquema=esquema, req_cabeceras=campos["req_cabeceras"],
+                req_cuerpo=campos["req_cuerpo"],
+                estado_codigo=campos["estado_codigo"],
+                resp_cabeceras=campos["resp_cabeceras"],
+                resp_cuerpo=campos["resp_cuerpo"],
+                duracion_ms=duracion_ms,
+                tam_bytes=len((salida or "").encode("utf-8")),
+                simulado=simulado, tarea_id=tarea_id)
+        except Exception:  # la evidencia nunca tumba la corrida
+            pass
 
     def ejecutar(self, encargo_id: int, argv: list[str],
                  accion: str | None = None,
@@ -1249,11 +1350,16 @@ class EjecutorSandbox:
                 f"[simulación] {' '.join(redactar_argv(comando))}",
                 {"argv": redactar_argv(argv), "host": objetivo.host,
                  "puerto": objetivo.puerto, "tarea": tarea_id})
+            self._registrar_intercambio(
+                encargo_id, objetivo, argv, "", None, tarea_id,
+                simulado=True)
             return {"estado": "simulado", "argv": list(argv),
                     "comando": comando, "host": objetivo.host,
                     "puerto": objetivo.puerto, "codigo": None,
                     "salida": ""}
+        _inicio = time.perf_counter()
         bruto = self.proceso(comando, self.timeout_s)
+        _duracion_ms = int((time.perf_counter() - _inicio) * 1000)
         if isinstance(bruto, dict):
             codigo = int(bruto.get("codigo", 0))
             salida = str(bruto.get("salida", ""))
@@ -1269,6 +1375,9 @@ class EjecutorSandbox:
             {"argv": redactar_argv(argv), "host": objetivo.host,
              "puerto": objetivo.puerto, "codigo": codigo,
              "salida": redactar(salida), "truncada": truncada, "tarea": tarea_id})
+        self._registrar_intercambio(
+            encargo_id, objetivo, argv, salida, _duracion_ms, tarea_id,
+            simulado=False)
         return {"estado": "ejecutado", "argv": list(argv),
                 "comando": comando, "host": objetivo.host,
                 "puerto": objetivo.puerto, "codigo": codigo,

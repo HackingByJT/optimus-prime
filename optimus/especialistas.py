@@ -403,6 +403,7 @@ class Reporte:
                     lineas += ["", hallazgo.descripcion]
                 if hallazgo.evidencia:
                     lineas += ["", f"**Evidencia:** {hallazgo.evidencia}"]
+                lineas += _cita_intercambio(self.estado, hallazgo.id)
                 from .ataque import forma_de_ataque
                 forma = forma_de_ataque({
                     "titulo": hallazgo.titulo, "cwe": hallazgo.cwe,
@@ -556,6 +557,33 @@ class Reporte:
 # objetivo del contrato. Las acciones base usan solo argv de la lista
 # blanca del ejecutor sandbox; la puerta decide antes de ejecutar. Los
 # payloads van codificados en URL para no usar metacaracteres de shell.
+
+def _cita_intercambio(estado, hallazgo_id: int) -> list[str]:
+    """Cita el intercambio HTTP probatorio y su curl de reproducción (W11).
+
+    Secretos ya redactados en la base; el curl se reproduce volviendo a
+    poner el token real."""
+    try:
+        filas = estado.listar_intercambios(limite=1,
+                                            hallazgo_id=hallazgo_id)
+    except Exception:
+        return []
+    if not filas:
+        return []
+    x = filas[0]
+    codigo = f" → HTTP {x.estado_codigo}" if x.estado_codigo else ""
+    partes = ["curl", "-i", "-X", x.metodo]
+    for cab in (x.req_cabeceras or "").splitlines():
+        if cab.strip():
+            partes += ["-H", f"'{cab.strip()}'"]
+    if x.req_cuerpo:
+        partes += ["--data", f"'{x.req_cuerpo.splitlines()[0][:200]}'"]
+    partes.append(f"'{x.url}'")
+    return ["", f"**Intercambio probatorio:** `{x.metodo} {x.url}{codigo}` "
+            f"(vía {x.herramienta})",
+            "", "Reproducción (vuelve a poner tu token; secretos "
+            "redactados):", "", f"```\n{' '.join(partes)}\n```"]
+
 
 def _base_url(host: str, puerto: int | None) -> str:
     puerto = puerto or 80

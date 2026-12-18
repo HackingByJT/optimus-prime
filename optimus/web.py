@@ -352,6 +352,20 @@ _TEXTOS = {
         "cargando": "Cargando…", "trafico_ayuda": "Intercambios y evidencia registrados por la corrida, enlazados al hallazgo cuando existe. Secretos redactados.",
         "hash_evidencia": "Hash de evidencia", "ver_hallazgo": "Ver hallazgo",
         "sin_trafico": "Sin tráfico ni evidencia registrados todavía.",
+        "tr_intercambios": "Intercambios HTTP",
+        "tr_sin_intercambios": "Sin intercambios HTTP registrados todavía.",
+        "tr_peticion": "Petición", "tr_respuesta": "Respuesta",
+        "tr_cabeceras": "Cabeceras", "tr_cuerpo": "Cuerpo",
+        "tr_f_metodo": "Método", "tr_f_estado": "Estado",
+        "tr_f_host": "Host", "tr_f_texto": "Buscar en URL o cuerpo",
+        "tr_todos": "Todos", "tr_copiar_curl": "Copiar como curl",
+        "tr_copiado": "Copiado", "tr_simulado": "simulado",
+        "tr_herramienta": "Herramienta", "tr_duracion": "Duración",
+        "tr_tam": "Tamaño", "tr_estado_col": "Estado",
+        "tr_curl_nota": "curl con secretos redactados; vuelve a poner tu "
+        "token antes de reproducir.",
+        "tr_sel_ayuda": "Elige un intercambio para ver petición y "
+        "respuesta.",
         "conexion_vivo": "Conectado en vivo", "conexion_pausa": "Reconectando…",
         "aprobaciones": "Aprobaciones",
         "aprobaciones_ayuda": "Acciones dentro del contrato que esperan tu decisión. Aprobar nunca amplía el alcance: la puerta se revalida al solicitar, al resolver y al consumir, y cada aprobación es de un solo uso y expira.",
@@ -699,6 +713,19 @@ _TEXTOS = {
         "cargando": "Loading…", "trafico_ayuda": "Exchanges and evidence recorded by the run, linked to the finding when one exists. Secrets redacted.",
         "hash_evidencia": "Evidence hash", "ver_hallazgo": "View finding",
         "sin_trafico": "No traffic or evidence recorded yet.",
+        "tr_intercambios": "HTTP exchanges",
+        "tr_sin_intercambios": "No HTTP exchanges recorded yet.",
+        "tr_peticion": "Request", "tr_respuesta": "Response",
+        "tr_cabeceras": "Headers", "tr_cuerpo": "Body",
+        "tr_f_metodo": "Method", "tr_f_estado": "Status",
+        "tr_f_host": "Host", "tr_f_texto": "Search URL or body",
+        "tr_todos": "All", "tr_copiar_curl": "Copy as curl",
+        "tr_copiado": "Copied", "tr_simulado": "simulated",
+        "tr_herramienta": "Tool", "tr_duracion": "Duration",
+        "tr_tam": "Size", "tr_estado_col": "Status",
+        "tr_curl_nota": "curl with secrets redacted; put your token back "
+        "before replaying.",
+        "tr_sel_ayuda": "Pick an exchange to see request and response.",
         "conexion_vivo": "Live connected", "conexion_pausa": "Reconnecting…",
         "aprobaciones": "Approvals",
         "aprobaciones_ayuda": "In-contract actions waiting for your decision. Approving never widens scope: the gate is revalidated when requesting, resolving and consuming, and each approval is single-use and expires.",
@@ -1402,6 +1429,30 @@ main{padding:1rem 1rem 2rem}.rejilla.ancha{grid-template-columns:1fr}}
 @keyframes esqueleto{to{background-position:-200% 0}}
 kbd{font-family:var(--mono);font-size:.72rem;border:1px solid var(--borde3);border-bottom-width:2px;border-radius:5px;padding:.05rem .35rem;color:var(--suave)}
 .trafico-item{border-top:1px solid var(--borde);padding:.7rem 0}.trafico-item pre{white-space:pre-wrap;word-break:break-word}
+/* W11: intercambios HTTP */
+.tr-filtros{display:flex;flex-wrap:wrap;gap:.6rem;margin:.4rem 0 .8rem}
+.tr-filtros label{display:flex;flex-direction:column;font-size:.74rem;color:var(--tenue);gap:.2rem}
+.tr-filtros input,.tr-filtros select{min-height:40px;padding:.3rem .5rem;border:1px solid var(--borde);border-radius:var(--r-s);background:var(--fondo);color:var(--texto)}
+.tr-filtros .tr-buscar{flex:1 1 12rem}.tr-filtros .tr-buscar input{width:100%}
+.tr-cuerpo{display:grid;grid-template-columns:minmax(0,22rem) minmax(0,1fr);gap:1rem;align-items:start}
+.tr-lista{list-style:none;margin:0;padding:0;max-height:30rem;overflow:auto;border:1px solid var(--borde);border-radius:var(--r-m)}
+.tr-item{display:grid;grid-template-columns:auto auto 1fr;grid-template-areas:"met cod url" "meta meta meta";gap:.2rem .5rem;padding:.5rem .6rem;border-bottom:1px solid var(--borde);cursor:pointer;align-items:center}
+.tr-item:last-child{border-bottom:0}.tr-item:hover,.tr-item.sel{background:var(--fondo-2)}
+.tr-item.sel{box-shadow:inset 3px 0 0 var(--energia)}
+.tr-met{grid-area:met;font-weight:600;font-size:.72rem;padding:.1rem .4rem;border-radius:999px;background:var(--fondo-2);border:1px solid var(--borde)}
+.tr-cod{grid-area:cod;font-variant-numeric:tabular-nums;font-weight:600;font-size:.78rem}
+.tr-cod.e-2xx{color:var(--verde)}.tr-cod.e-3xx{color:var(--energia)}
+.tr-cod.e-4xx{color:var(--ambar,#b7791f)}.tr-cod.e-5xx{color:var(--critica)}.tr-cod.e-na{color:var(--tenue)}
+.tr-url{grid-area:url;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.82rem}
+.tr-meta{grid-area:meta;color:var(--tenue);font-size:.72rem}
+.tr-detalle{border:1px solid var(--borde);border-radius:var(--r-m);padding:.8rem;min-height:8rem}
+.tr-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.tr-col h4{margin:.1rem 0 .3rem}.tr-col h5{margin:.5rem 0 .2rem;font-size:.76rem;color:var(--tenue)}
+.tr-col pre{white-space:pre-wrap;word-break:break-word;background:var(--fondo-2);border:1px solid var(--borde);border-radius:var(--r-s);padding:.4rem .5rem;max-height:16rem;overflow:auto;font-size:.8rem}
+.tr-linea{font-family:var(--mono,monospace);font-size:.8rem;word-break:break-all}
+.tr-acc{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap;margin-top:.7rem}
+.tr-acc .suave{font-size:.76rem;max-width:40ch}
+@media(max-width:860px){.tr-cuerpo{grid-template-columns:1fr}.tr-cols{grid-template-columns:1fr}}
 /* ---- Fase W2: temas, tablas profesionales, aprobaciones, perfiles ---- */
 html[data-tema="medianoche"]{--fondo:#070b1a;--lienzo:#070b1a;--panel:#0d1430;--panel2:#131c42;--panel3:#1b2760;
 --lateral:#0a1028;--borde:rgba(147,197,253,.16);--borde2:rgba(147,197,253,.22);--borde3:rgba(147,197,253,.38);
@@ -2437,6 +2488,35 @@ class AplicacionWeb:
         items.sort(key=lambda d: d["creado"], reverse=True)
         return items[:limite]
 
+    def intercambios_http(self, encargo_id: int,
+                          limite: int = 100) -> list[dict]:
+        """Intercambios HTTP del encargo (W11), ya redactados, para el
+        panel. Respeta el aislamiento por empresa."""
+        self.encargo_de_empresa(encargo_id)
+        filas = self.estado.listar_intercambios(
+            encargo_id, limite=limite, empresa_id=self.empresa_activa_id)
+        return [{
+            "id": x.id, "herramienta": x.herramienta, "metodo": x.metodo,
+            "url": x.url, "host": x.host, "puerto": x.puerto,
+            "esquema": x.esquema, "estado": x.estado_codigo,
+            "req_cabeceras": x.req_cabeceras, "req_cuerpo": x.req_cuerpo,
+            "resp_cabeceras": x.resp_cabeceras,
+            "resp_cuerpo": x.resp_cuerpo, "duracion_ms": x.duracion_ms,
+            "tam_bytes": x.tam_bytes, "simulado": x.simulado,
+            "hallazgo_id": x.hallazgo_id, "creado": x.creado}
+            for x in filas]
+
+    def intercambio_de_hallazgo(self, hallazgo_id: int) -> dict | None:
+        """Primer intercambio HTTP probatorio de un hallazgo, o None."""
+        filas = self.estado.listar_intercambios(
+            limite=1, hallazgo_id=hallazgo_id,
+            empresa_id=self.empresa_activa_id)
+        if not filas:
+            return None
+        x = filas[0]
+        return {"id": x.id, "metodo": x.metodo, "url": x.url,
+                "estado": x.estado_codigo}
+
     def grafo_encargo(self, encargo_id: int,
                       sincronizar: bool = True) -> dict:
         """Grafo del encargo; sincroniza solo si cambió su huella.
@@ -3366,6 +3446,7 @@ def _pagina(app: AplicacionWeb, lang: str, titulo: str, cuerpo: str,
 <script>{_JS_W1}</script>
 <script>{_JS_W6}</script>
 <script>{_JS_CONTADOR}</script>
+<script>{_JS_TRAFICO}</script>
 {scripts}
 </body></html>"""
     return documento.encode("utf-8")
@@ -5730,9 +5811,30 @@ def _detalle_hallazgo(app: AplicacionWeb, lang: str, dato: dict) -> str:
 · {_esc(defensa['prioridad']['plazo_sugerido'])}</p>
 <h5>{_esc(t['deteccion'])}</h5>
 <pre>{_esc(defensa['regla_deteccion'])}</pre></section>
+{_intercambio_hallazgo_html(app, lang, h)}
 {_aprobar_prueba_html(app, lang, h)}
 </div>
 </details>"""
+
+
+def _intercambio_hallazgo_html(app: AplicacionWeb, lang: str, h) -> str:
+    """Cita el intercambio HTTP probatorio del hallazgo (W11)."""
+    try:
+        ix = app.intercambio_de_hallazgo(h.id)
+    except Exception:
+        ix = None
+    if not ix:
+        return ""
+    t = _TEXTOS[lang]
+    codigo = f" → HTTP {ix['estado']}" if ix["estado"] is not None else ""
+    return (
+        f'<section class="informe-intercambio"><h4>'
+        f'{_esc(t["tr_intercambios"])}</h4>'
+        f'<p><code>{_esc(ix["metodo"])} {_esc(_redactar(ix["url"], 300))}'
+        f'{_esc(codigo)}</code></p>'
+        f'<button type="button" class="sec" data-ir-intercambio="{ix["id"]}">'
+        f'{_esc(t["tr_peticion"])} / {_esc(t["tr_respuesta"])}</button>'
+        f'</section>')
 
 
 def _aprobar_prueba_html(app: AplicacionWeb, lang: str, h) -> str:
@@ -8672,6 +8774,62 @@ def _contador_corrida(app: AplicacionWeb, lang: str, encargo_id: int,
         f'</div>')
 
 
+def _intercambios_html(lang: str, intercambios: list[dict]) -> str:
+    """Sección de intercambios HTTP: filtros, lista y detalle lado a lado.
+
+    Los datos van ya redactados en un JSON embebido (acotado) y el JS los
+    filtra y muestra sin recargar. No hay secretos que exponer."""
+    t = _TEXTOS[lang]
+    if not intercambios:
+        return (f'<p class="suave">{_esc(t["tr_sin_intercambios"])}</p>')
+    metodos = sorted({x["metodo"] for x in intercambios})
+    # Acota los cuerpos embebidos para no inflar la página (la base
+    # guarda más); el detalle sigue siendo representativo.
+    def _corto(texto):
+        texto = texto or ""
+        return texto if len(texto) <= 4000 else texto[:4000] + "\n…"
+    datos = [{
+        "id": x["id"], "metodo": x["metodo"], "url": x["url"],
+        "host": x["host"], "puerto": x["puerto"], "esquema": x["esquema"],
+        "estado": x["estado"], "herramienta": x["herramienta"],
+        "duracion_ms": x["duracion_ms"], "tam_bytes": x["tam_bytes"],
+        "simulado": x["simulado"], "hallazgo_id": x["hallazgo_id"],
+        "creado": x["creado"],
+        "req_cabeceras": _corto(x["req_cabeceras"]),
+        "req_cuerpo": _corto(x["req_cuerpo"]),
+        "resp_cabeceras": _corto(x["resp_cabeceras"]),
+        "resp_cuerpo": _corto(x["resp_cuerpo"])} for x in intercambios]
+    payload = json.dumps(datos, ensure_ascii=False).replace("</", "<\\/")
+    opciones_metodo = "".join(
+        f'<option value="{_esc(m)}">{_esc(m)}</option>' for m in metodos)
+    textos_js = json.dumps({
+        k: t[k] for k in (
+            "tr_peticion", "tr_respuesta", "tr_cabeceras", "tr_cuerpo",
+            "tr_copiar_curl", "tr_copiado", "tr_simulado", "tr_duracion",
+            "tr_tam", "tr_herramienta", "tr_estado_col", "tr_curl_nota",
+            "tr_sel_ayuda", "ver_hallazgo")}, ensure_ascii=False
+    ).replace("</", "<\\/")
+    return f"""
+<div class="tr-filtros">
+<label>{_esc(t['tr_f_metodo'])}
+<select data-tr-metodo><option value="">{_esc(t['tr_todos'])}</option>
+{opciones_metodo}</select></label>
+<label>{_esc(t['tr_f_estado'])}
+<input type="text" inputmode="numeric" data-tr-estado placeholder="2xx…"></label>
+<label>{_esc(t['tr_f_host'])}
+<input type="text" data-tr-host></label>
+<label class="tr-buscar">{_esc(t['tr_f_texto'])}
+<input type="search" data-tr-texto></label>
+</div>
+<div class="tr-cuerpo">
+<ul class="tr-lista" data-tr-lista role="listbox" aria-label="{_esc(t['tr_intercambios'])}"></ul>
+<div class="tr-detalle" data-tr-detalle>
+<p class="suave">{_esc(t['tr_sel_ayuda'])}</p></div>
+</div>
+<script type="application/json" data-intercambios>{payload}</script>
+<script type="application/json" data-intercambios-textos>{textos_js}</script>"""
+
+
 def _detalle(app: AplicacionWeb, lang: str, encargo_id: int,
              mensaje: str = "", error: str = "") -> bytes:
     t = _TEXTOS[lang]
@@ -8731,6 +8889,8 @@ def _detalle(app: AplicacionWeb, lang: str, encargo_id: int,
             + "</p>")
     contador_html = _contador_corrida(
         app, lang, encargo_id, app.estado_corrida(encargo_id))
+    intercambios = app.intercambios_http(encargo_id, limite=100)
+    intercambios_html = _intercambios_html(lang, intercambios)
     trafico = app.trafico_evidencia(encargo_id, limite=50)
     trafico_html = "".join(
         f'<article class="trafico-item"><span class="chip">'
@@ -8859,8 +9019,11 @@ def _detalle(app: AplicacionWeb, lang: str, encargo_id: int,
 {f'<p><a href="/hallazgos?encargo={encargo_id}">{_esc(t["ver_todo"])} ({total_hallazgos})</a></p>' if total_hallazgos > len(hallazgos) else ''}
 </section></div>
 <div data-panel="trafico" role="tabpanel" hidden>
-<section class="tarjeta"><h3>{_esc(t['tab_trafico'])}</h3>
+<section class="tarjeta"><h3>{_esc(t['tr_intercambios'])}</h3>
 <p class="suave">{_esc(t['trafico_ayuda'])}</p>
+{intercambios_html}
+</section>
+<section class="tarjeta"><h3>{_esc(t['hash_evidencia'])}</h3>
 {trafico_html or f'<p class="suave">{_esc(t["sin_trafico"])}</p>'}
 </section></div>
 <div data-panel="activos" role="tabpanel" hidden>
@@ -8957,6 +9120,162 @@ _JS_CONTADOR = r"""
   setInterval(pintarReloj, 1000);
   consultar();
   setInterval(consultar, 5000);
+})();
+"""
+
+# W11: filtra y muestra los intercambios HTTP (datos ya redactados en un
+# JSON embebido). Construye el DOM con textContent, nunca innerHTML.
+_JS_TRAFICO = r"""
+(function () {
+  var fuente = document.querySelector('[data-intercambios]');
+  var lista = document.querySelector('[data-tr-lista]');
+  var detalle = document.querySelector('[data-tr-detalle]');
+  if (!fuente || !lista || !detalle) return;
+  var datos, T;
+  try {
+    datos = JSON.parse(fuente.textContent);
+    T = JSON.parse(document.querySelector(
+      '[data-intercambios-textos]').textContent);
+  } catch (e) { return; }
+  var fMet = document.querySelector('[data-tr-metodo]');
+  var fEst = document.querySelector('[data-tr-estado]');
+  var fHost = document.querySelector('[data-tr-host]');
+  var fTxt = document.querySelector('[data-tr-texto]');
+  var seleccionado = null;
+  function claseEstado(c) {
+    if (!c) return 'e-na';
+    return 'e-' + Math.floor(c / 100) + 'xx';
+  }
+  function coincide(x) {
+    if (fMet && fMet.value && x.metodo !== fMet.value) return false;
+    if (fEst && fEst.value) {
+      var v = fEst.value.trim().toLowerCase();
+      var c = String(x.estado || '');
+      if (/^\d$/.test(v)) { if (c.charAt(0) !== v) return false; }
+      else if (/^\dxx$/.test(v)) { if (c.charAt(0) !== v.charAt(0)) return false; }
+      else if (c !== v) return false;
+    }
+    if (fHost && fHost.value &&
+        (x.host || '').toLowerCase().indexOf(
+          fHost.value.toLowerCase()) < 0) return false;
+    if (fTxt && fTxt.value) {
+      var q = fTxt.value.toLowerCase();
+      var heno = ((x.url || '') + ' ' + (x.req_cuerpo || '') + ' ' +
+                  (x.resp_cuerpo || '')).toLowerCase();
+      if (heno.indexOf(q) < 0) return false;
+    }
+    return true;
+  }
+  function crear(tag, clase, texto) {
+    var el = document.createElement(tag);
+    if (clase) el.className = clase;
+    if (texto != null) el.textContent = texto;
+    return el;
+  }
+  function curlDe(x) {
+    var p = ['curl', '-i', '-X', x.metodo];
+    var cabs = (x.req_cabeceras || '').split('\n');
+    for (var i = 0; i < cabs.length; i++) {
+      if (cabs[i].trim()) { p.push('-H'); p.push("'" + cabs[i].trim() + "'"); }
+    }
+    if (x.req_cuerpo) { p.push('--data'); p.push("'" + x.req_cuerpo + "'"); }
+    p.push("'" + x.url + "'");
+    return p.join(' ');
+  }
+  function columna(titulo, lineas, cabeceras, cuerpo) {
+    var col = crear('div', 'tr-col');
+    col.appendChild(crear('h4', null, titulo));
+    if (lineas) col.appendChild(crear('p', 'tr-linea', lineas));
+    if (cabeceras) {
+      col.appendChild(crear('h5', null, T.tr_cabeceras));
+      col.appendChild(crear('pre', null, cabeceras));
+    }
+    col.appendChild(crear('h5', null, T.tr_cuerpo));
+    col.appendChild(crear('pre', null, cuerpo || '—'));
+    return col;
+  }
+  function seleccionar(x) {
+    seleccionado = x.id;
+    while (detalle.firstChild) detalle.removeChild(detalle.firstChild);
+    var cols = crear('div', 'tr-cols');
+    cols.appendChild(columna(T.tr_peticion, x.metodo + ' ' + x.url,
+      x.req_cabeceras, x.req_cuerpo));
+    cols.appendChild(columna(T.tr_respuesta,
+      (x.estado != null ? 'HTTP ' + x.estado : '—'),
+      x.resp_cabeceras, x.resp_cuerpo));
+    detalle.appendChild(cols);
+    var acc = crear('div', 'tr-acc');
+    var btn = crear('button', 'sec', T.tr_copiar_curl);
+    btn.type = 'button';
+    btn.addEventListener('click', function () {
+      var txt = curlDe(x);
+      var ok = function () { btn.textContent = T.tr_copiado;
+        setTimeout(function () { btn.textContent = T.tr_copiar_curl; }, 1500); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(ok, ok);
+      } else { ok(); }
+    });
+    acc.appendChild(btn);
+    acc.appendChild(crear('span', 'suave', T.tr_curl_nota));
+    if (x.hallazgo_id) {
+      var a = document.createElement('a');
+      a.href = '#h-' + x.hallazgo_id;
+      a.textContent = T.ver_hallazgo + ' #' + x.hallazgo_id;
+      a.addEventListener('click', function () {
+        var tab = document.querySelector('[data-pestana="hallazgos"]');
+        if (tab) tab.click();
+      });
+      acc.appendChild(a);
+    }
+    detalle.appendChild(acc);
+    pintarLista();
+  }
+  function pintarLista() {
+    while (lista.firstChild) lista.removeChild(lista.firstChild);
+    var visibles = datos.filter(coincide);
+    for (var i = 0; i < visibles.length; i++) {
+      (function (x) {
+        var li = crear('li', 'tr-item' +
+          (x.id === seleccionado ? ' sel' : ''));
+        li.setAttribute('role', 'option');
+        li.tabIndex = 0;
+        li.appendChild(crear('span', 'tr-met m-' + x.metodo, x.metodo));
+        li.appendChild(crear('span', 'tr-cod ' + claseEstado(x.estado),
+          x.estado != null ? String(x.estado) : '—'));
+        var u = crear('span', 'tr-url', x.url);
+        li.appendChild(u);
+        var meta = crear('span', 'tr-meta',
+          x.herramienta +
+          (x.duracion_ms != null ? ' · ' + x.duracion_ms + ' ms' : '') +
+          (x.tam_bytes != null ? ' · ' + x.tam_bytes + ' B' : '') +
+          (x.simulado ? ' · ' + T.tr_simulado : ''));
+        li.appendChild(meta);
+        li.addEventListener('click', function () { seleccionar(x); });
+        li.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Enter' || ev.key === ' ') {
+            ev.preventDefault(); seleccionar(x);
+          }
+        });
+        lista.appendChild(li);
+      })(visibles[i]);
+    }
+  }
+  [fMet, fEst, fHost, fTxt].forEach(function (el) {
+    if (el) el.addEventListener('input', pintarLista);
+  });
+  // Desde un hallazgo: abre la pestaña Tráfico y selecciona el intercambio.
+  document.querySelectorAll('[data-ir-intercambio]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var id = parseInt(b.getAttribute('data-ir-intercambio'), 10);
+      var x = datos.filter(function (d) { return d.id === id; })[0];
+      if (!x) return;
+      var tab = document.querySelector('[data-pestana="trafico"]');
+      if (tab) tab.click();
+      seleccionar(x);
+      detalle.scrollIntoView({ block: 'nearest' });
+    });
+  });
+  pintarLista();
 })();
 """
 

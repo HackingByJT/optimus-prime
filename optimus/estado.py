@@ -154,8 +154,34 @@ CREATE TABLE IF NOT EXISTS grafo_aristas (
     datos_json TEXT NOT NULL DEFAULT '{}',
     UNIQUE(encargo_id, origen_id, destino_id, relacion)
 );
+CREATE TABLE IF NOT EXISTS intercambios_http (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    encargo_id INTEGER NOT NULL REFERENCES encargos(id),
+    tarea_id INTEGER,
+    hallazgo_id INTEGER REFERENCES hallazgos(id),
+    herramienta TEXT NOT NULL,
+    metodo TEXT NOT NULL DEFAULT 'GET',
+    url TEXT NOT NULL,
+    host TEXT NOT NULL DEFAULT '',
+    puerto INTEGER,
+    esquema TEXT NOT NULL DEFAULT 'http',
+    req_cabeceras TEXT NOT NULL DEFAULT '',
+    req_cuerpo TEXT NOT NULL DEFAULT '',
+    estado_codigo INTEGER,
+    resp_cabeceras TEXT NOT NULL DEFAULT '',
+    resp_cuerpo TEXT NOT NULL DEFAULT '',
+    duracion_ms INTEGER,
+    tam_bytes INTEGER,
+    simulado INTEGER NOT NULL DEFAULT 0,
+    hash_evidencia TEXT,
+    creado TEXT NOT NULL
+);
 CREATE INDEX IF NOT EXISTS idx_hallazgos_encargo_sev
     ON hallazgos(encargo_id, severidad, id);
+CREATE INDEX IF NOT EXISTS idx_intercambios_encargo
+    ON intercambios_http(encargo_id, id);
+CREATE INDEX IF NOT EXISTS idx_intercambios_hallazgo
+    ON intercambios_http(hallazgo_id);
 CREATE INDEX IF NOT EXISTS idx_eventos_encargo_id
     ON eventos(encargo_id, id);
 CREATE INDEX IF NOT EXISTS idx_eventos_tipo_id
@@ -311,6 +337,43 @@ class Evento:
     datos: dict
     hash_evidencia: str | None
     creado: str
+
+
+@dataclass
+class IntercambioHTTP:
+    """Intercambio petición/respuesta HTTP como evidencia (W11).
+
+    Cabeceras y cuerpos quedan redactados y acotados antes de
+    persistir; nunca guarda Authorization, Cookie, tokens ni claves en
+    claro. ``simulado`` marca lo que no generó tráfico real.
+    """
+
+    id: int
+    encargo_id: int
+    tarea_id: int | None
+    hallazgo_id: int | None
+    herramienta: str
+    metodo: str
+    url: str
+    host: str
+    puerto: int | None
+    esquema: str
+    req_cabeceras: str
+    req_cuerpo: str
+    estado_codigo: int | None
+    resp_cabeceras: str
+    resp_cuerpo: str
+    duracion_ms: int | None
+    tam_bytes: int | None
+    simulado: bool
+    hash_evidencia: str | None
+    creado: str
+
+
+# W11: retención acotada para no inflar la base. Topes por encargo y por
+# cuerpo (bytes). Se pueden ajustar sin tocar el esquema.
+MAX_INTERCAMBIOS_POR_ENCARGO = 500
+MAX_BYTES_CUERPO_INTERCAMBIO = 8192
 
 
 class Estado:
@@ -936,6 +999,13 @@ class Estado:
              puerto, redactar(descripcion), redactar(evidencia), estado,
              _ahora()),
         )
+        # W11: enlaza el tráfico probatorio de la misma tarea que aún no
+        # tiene hallazgo, para citarlo desde el hallazgo y el informe.
+        if tarea_id is not None:
+            self._db.execute(
+                "UPDATE intercambios_http SET hallazgo_id = ? WHERE"
+                " encargo_id = ? AND tarea_id = ? AND hallazgo_id IS NULL",
+                (cur.lastrowid, encargo_id, tarea_id))
         self._db.commit()
         return self.obtener_hallazgo(cur.lastrowid)
 
@@ -1365,6 +1435,146 @@ class Estado:
             if f["severidad"] in por:
                 por[f["severidad"]] = f["n"]
         return {"total": sum(por.values()), "por_severidad": por}
+
+    # -- intercambios HTTP (W11) -----------------------------------------
+
+    @staticmethod
+    def _acotar_cuerpo(texto: str) -> str:
+        """Redacta secretos y acota el cuerpo al tope de bytes."""
+        texto = redactar(str(texto or ""))
+        crudo = texto.encode("utf-8")
+        if len(crudo) <= MAX_BYTES_CUERPO_INTERCAMBIO:
+            return texto
+        recortado = crudo[:MAX_BYTES_CUERPO_INTERCAMBIO].decode(
+            "utf-8", "ignore")
+        return recortado + "\n…[recortado]"
+
+    @staticmethod
+    def _intercambio(fila: sqlite3.Row) -> "IntercambioHTTP":
+        return IntercambioHTTP(
+            id=fila["id"], encargo_id=fila["encargo_id"],
+            tarea_id=fila["tarea_id"], hallazgo_id=fila["hallazgo_id"],
+            herramienta=fila["herramienta"], metodo=fila["metodo"],
+            url=fila["url"], host=fila["host"], puerto=fila["puerto"],
+            esquema=fila["esquema"], req_cabeceras=fila["req_cabeceras"],
+            req_cuerpo=fila["req_cuerpo"],
+            estado_codigo=fila["estado_codigo"],
+            resp_cabeceras=fila["resp_cabeceras"],
+            resp_cuerpo=fila["resp_cuerpo"],
+            duracion_ms=fila["duracion_ms"], tam_bytes=fila["tam_bytes"],
+            simulado=bool(fila["simulado"]),
+            hash_evidencia=fila["hash_evidencia"], creado=fila["creado"])
+
+    def registrar_intercambio(
+            self, encargo_id: int, *, herramienta: str, url: str,
+            metodo: str = "GET", host: str = "", puerto: int | None = None,
+            esquema: str = "http", req_cabeceras: str = "",
+            req_cuerpo: str = "", estado_codigo: int | None = None,
+            resp_cabeceras: str = "", resp_cuerpo: str = "",
+            duracion_ms: int | None = None, tam_bytes: int | None = None,
+            simulado: bool = False, tarea_id: int | None = None,
+            hallazgo_id: int | None = None,
+            hash_evidencia: str | None = None) -> IntercambioHTTP:
+        """Guarda un intercambio HTTP ya redactado y acotado.
+
+        Mantiene la retención por encargo (borra los más antiguos que
+        excedan el tope). Nunca persiste secretos en claro: cabeceras y
+        cuerpos pasan por ``redactar`` y el tope de bytes.
+        """
+        cur = self._db.execute(
+            "INSERT INTO intercambios_http (encargo_id, tarea_id,"
+            " hallazgo_id, herramienta, metodo, url, host, puerto,"
+            " esquema, req_cabeceras, req_cuerpo, estado_codigo,"
+            " resp_cabeceras, resp_cuerpo, duracion_ms, tam_bytes,"
+            " simulado, hash_evidencia, creado) VALUES"
+            " (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (encargo_id, tarea_id, hallazgo_id, herramienta[:40],
+             (metodo or "GET")[:12].upper(), redactar(url)[:2048],
+             redactar(host)[:255], puerto, (esquema or "http")[:8],
+             self._acotar_cuerpo(req_cabeceras),
+             self._acotar_cuerpo(req_cuerpo), estado_codigo,
+             self._acotar_cuerpo(resp_cabeceras),
+             self._acotar_cuerpo(resp_cuerpo), duracion_ms, tam_bytes,
+             1 if simulado else 0, hash_evidencia, _ahora()))
+        self._db.execute(
+            "DELETE FROM intercambios_http WHERE encargo_id = ? AND id NOT"
+            " IN (SELECT id FROM intercambios_http WHERE encargo_id = ?"
+            " ORDER BY id DESC LIMIT ?)",
+            (encargo_id, encargo_id, MAX_INTERCAMBIOS_POR_ENCARGO))
+        self._db.commit()
+        return self._intercambio(self._db.execute(
+            "SELECT * FROM intercambios_http WHERE id = ?",
+            (cur.lastrowid,)).fetchone())
+
+    def vincular_intercambio_hallazgo(self, intercambio_id: int,
+                                      hallazgo_id: int) -> None:
+        self._db.execute(
+            "UPDATE intercambios_http SET hallazgo_id = ? WHERE id = ?",
+            (hallazgo_id, intercambio_id))
+        self._db.commit()
+
+    def obtener_intercambio(self, intercambio_id: int) -> IntercambioHTTP:
+        fila = self._db.execute(
+            "SELECT * FROM intercambios_http WHERE id = ?",
+            (intercambio_id,)).fetchone()
+        if fila is None:
+            raise KeyError(f"intercambio no existe: {intercambio_id}")
+        return self._intercambio(fila)
+
+    def listar_intercambios(
+            self, encargo_id: int | None = None, *, limite: int = 100,
+            metodo: str | None = None, estado: int | None = None,
+            host: str | None = None, texto: str | None = None,
+            hallazgo_id: int | None = None,
+            empresa_id: int | None = None) -> list[IntercambioHTTP]:
+        """Intercambios recientes con filtros y aislamiento por empresa."""
+        condiciones, valores = [], []
+        if empresa_id is not None:
+            condiciones.append("e.empresa_id = ?")
+            valores.append(empresa_id)
+        if encargo_id is not None:
+            condiciones.append("ix.encargo_id = ?")
+            valores.append(encargo_id)
+        if metodo:
+            condiciones.append("ix.metodo = ?")
+            valores.append(metodo.upper())
+        if estado is not None:
+            condiciones.append("ix.estado_codigo = ?")
+            valores.append(int(estado))
+        if host:
+            condiciones.append("ix.host LIKE ?")
+            valores.append(f"%{host}%")
+        if hallazgo_id is not None:
+            condiciones.append("ix.hallazgo_id = ?")
+            valores.append(hallazgo_id)
+        if texto:
+            condiciones.append(
+                "(ix.url LIKE ? OR ix.req_cuerpo LIKE ?"
+                " OR ix.resp_cuerpo LIKE ?)")
+            valores.extend([f"%{texto}%"] * 3)
+        consulta = ("SELECT ix.* FROM intercambios_http ix"
+                    " JOIN encargos e ON e.id = ix.encargo_id")
+        if condiciones:
+            consulta += " WHERE " + " AND ".join(condiciones)
+        consulta += " ORDER BY ix.id DESC LIMIT ?"
+        valores.append(max(1, int(limite)))
+        return [self._intercambio(f)
+                for f in self._db.execute(consulta, valores).fetchall()]
+
+    def contar_intercambios(self, encargo_id: int | None = None,
+                            empresa_id: int | None = None) -> int:
+        condiciones, valores = [], []
+        if empresa_id is not None:
+            condiciones.append("e.empresa_id = ?")
+            valores.append(empresa_id)
+        if encargo_id is not None:
+            condiciones.append("ix.encargo_id = ?")
+            valores.append(encargo_id)
+        consulta = ("SELECT COUNT(*) AS n FROM intercambios_http ix"
+                    " JOIN encargos e ON e.id = ix.encargo_id")
+        if condiciones:
+            consulta += " WHERE " + " AND ".join(condiciones)
+        return int(self._db.execute(consulta, valores).fetchone()["n"])
 
     def eventos_recientes(self, limite: int = 60,
                           encargo_id: int | None = None,
