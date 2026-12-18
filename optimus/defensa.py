@@ -16,7 +16,7 @@ from __future__ import annotations
 import re
 import unicodedata
 
-from .ataque import _clase
+from .ataque import _clase, _clase_especifica
 
 # Prioridad base por severidad; la clase puede subirla un nivel.
 _PRIORIDAD_SEVERIDAD = {
@@ -79,6 +79,25 @@ _PATRONES: dict[str, tuple[str, str, list[str]]] = {
                ["4625", "4768", "4769", "4771", "4662", "5136",
                 "2889", "LDAP unsigned bind", "SMB signing not required",
                 "DCSync", "GenericAll", "WriteDacl"]),
+    "http_claro": ("proxy/waf", "respuesta",
+                   ["HTTP 200 sin Location a HTTPS",
+                    "contenido servido por puerto 80"]),
+    "csp": ("proxy/waf", "respuesta",
+            ["sin Content-Security-Policy",
+             "script-src 'unsafe-inline'"]),
+    "nosniff": ("proxy/waf", "respuesta",
+                ["sin X-Content-Type-Options"]),
+    "clickjacking": ("proxy/waf", "respuesta",
+                     ["sin X-Frame-Options",
+                      "sin frame-ancestors"]),
+    "hsts": ("proxy/waf", "respuesta",
+             ["sin Strict-Transport-Security"]),
+    "cookie": ("proxy/waf", "Set-Cookie",
+               ["cookie sin HttpOnly", "cookie sin Secure",
+                "cookie sin SameSite"]),
+    "security_txt": ("proxy/waf", "ruta",
+                     ["/.well-known/security.txt",
+                      "Contact con correo personal"]),
     "generico": ("aplicacion", "ruta",
                  ["patrón de la evidencia del hallazgo"]),
 }
@@ -105,7 +124,7 @@ def clase_defensa(titulo: str, cwe: str | None = None) -> str:
     for clase, claves in _CLASES_FINAS:
         if any(clave in texto for clave in claves):
             return clase
-    return _clase(titulo, cwe)
+    return _clase_especifica(titulo) or _clase(titulo, cwe)
 
 
 def prioridad_correccion(severidad: str, clase: str) -> dict:

@@ -535,3 +535,5 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
   `assets/galeria/`, sección Ejemplos en README ES/EN y galería
   completa en [`galeria.md`](galeria.md) /
   [`galeria.en.md`](galeria.en.md). Versión 0.22.1, 479 pruebas.
+
+- Informe Pulso (encargo 21): hallazgos equivalentes agrupados (HTTP/CSP), «cómo se ataca/corrige» específico por hallazgo, sin diagnóstico NoSQL/SSRF de Juice Shop cuando no aplica y aviso si la intensidad fue suave pese a contrato intenso. Versión 0.22.2, 482 pruebas.

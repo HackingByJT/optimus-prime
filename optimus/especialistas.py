@@ -247,6 +247,52 @@ class Web:
         return {"comprobaciones": hechas, "hallazgos": hallazgos}
 
 
+
+def _agrupar_hallazgos(hallazgos):
+    """Agrupa hallazgos equivalentes (misma clave canónica).
+
+    Conserva el de mayor severidad (y descripción más larga) y
+    anexa las evidencias/títulos de los duplicados, para que el
+    informe no cuente dos veces el mismo problema (HTTP en claro
+    del modelo + detector, CSP débil + ausente en un CSS).
+    """
+    from dataclasses import replace
+
+    from .ataque import clave_canonica_hallazgo
+
+    grupos: dict = {}
+    orden: list = []
+    for h in hallazgos:
+        clave = clave_canonica_hallazgo(h.titulo, h.host, h.puerto)
+        if clave not in grupos:
+            grupos[clave] = h
+            orden.append(clave)
+            continue
+        previo = grupos[clave]
+        mejor, otro = (h, previo) if (
+            ORDEN_SEVERIDAD[h.severidad]
+            < ORDEN_SEVERIDAD[previo.severidad]) else (previo, h)
+        evidencias = [e for e in (mejor.evidencia, otro.evidencia)
+                      if e and e not in mejor.evidencia]
+        descripcion = mejor.descripcion
+        nota = (f"Hallazgo equivalente agrupado: «{otro.titulo}» "
+                f"({otro.severidad}).")
+        if nota not in descripcion:
+            descripcion = (descripcion + "\n\n" + nota).strip()
+        grupos[clave] = replace(
+            mejor, descripcion=descripcion,
+            evidencia=" | ".join(evidencias) or mejor.evidencia)
+    return [grupos[c] for c in orden]
+
+
+def _conteo_severidades(hallazgos) -> dict:
+    conteo: dict = {}
+    for h in hallazgos:
+        conteo[h.severidad] = conteo.get(h.severidad, 0) + 1
+    return dict(sorted(conteo.items(),
+                       key=lambda kv: ORDEN_SEVERIDAD[kv[0]]))
+
+
 # -- reporte ---------------------------------------------------------------
 
 
@@ -263,7 +309,8 @@ class Reporte:
         resumen = self.estado.resumen(encargo_id)
         objetivos = self.estado.listar_objetivos(encargo_id)
         tareas = self.estado.listar_tareas(encargo_id)
-        hallazgos = self.estado.listar_hallazgos(encargo_id)
+        hallazgos = _agrupar_hallazgos(
+            self.estado.listar_hallazgos(encargo_id))
         denegaciones = self.estado.listar_eventos(encargo_id, "denegacion")
 
         lineas: list[str] = [
@@ -299,9 +346,10 @@ class Reporte:
             ) or "- Tareas: ninguna",
             "- Hallazgos por severidad: " + ", ".join(
                 f"{severidad} {cantidad}"
-                for severidad, cantidad in resumen["hallazgos"].items()
-                if cantidad
-            ) if any(resumen["hallazgos"].values())
+                for severidad, cantidad in
+                _conteo_severidades(hallazgos).items() if cantidad
+            ) + " (equivalentes agrupados)"
+            if hallazgos
             else "- Hallazgos: ninguno registrado",
             f"- Denegaciones de la puerta: {resumen['denegaciones']}",
             "",
@@ -358,7 +406,8 @@ class Reporte:
                 from .ataque import forma_de_ataque
                 forma = forma_de_ataque({
                     "titulo": hallazgo.titulo, "cwe": hallazgo.cwe,
-                    "host": hallazgo.host, "puerto": hallazgo.puerto})
+                    "host": hallazgo.host, "puerto": hallazgo.puerto,
+                    "evidencia": hallazgo.evidencia})
                 lineas += ["", "**Cómo se ataca** (reproducible en el "
                            "laboratorio autorizado):", ""]
                 lineas += [f"{i}. {paso}" for i, paso in
@@ -408,10 +457,17 @@ class Reporte:
                 f"- **Acciones:** {c.get('acciones_ejecutadas')} ejecutadas, {c.get('acciones_simuladas')} simuladas",
                 f"- **Juice Shop detectado:** {c.get('juice_shop_detectado')} (sin huella no se lanzan sus rutas)",
                 f"- **Post-explotación permitida por contrato:** {c.get('post_explotacion_permitida')}"]
+            if c.get("aviso_intensidad"):
+                lineas.append(
+                    f"- **Aviso:** {c['aviso_intensidad']}")
         # Fase 10.2: diagnóstico de sondas NoSQL/SSRF.
         diagnosticos = self.estado.listar_eventos(
             encargo_id, "diagnostico_sondas")
-        if diagnosticos:
+        cobertura = (coberturas[-1].datos or {}) if coberturas else {}
+        aplica_juice = (cobertura.get("juice_shop_detectado")
+                        or cobertura.get("modo") == "simulacion"
+                        or not coberturas)
+        if diagnosticos and aplica_juice:
             datos = diagnosticos[-1].datos or {}
             cadena = datos.get("cadena") or {}
             lineas += ["", "## Diagnóstico de sondas NoSQL/SSRF", "",

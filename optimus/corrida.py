@@ -20,7 +20,7 @@ import re
 import time
 from pathlib import Path
 
-from .ataque import forma_de_ataque
+from .ataque import clave_canonica_hallazgo, forma_de_ataque
 from .cadena import (accion_captcha, accion_crear_resena_lab,
                      accion_listar_resenas_lab, accion_login,
                      accion_registro, accion_whoami,
@@ -213,13 +213,15 @@ class Corrida:
             ])
         web = Web(self.orquestador)
         titulos_previos = {
-            h.titulo.strip().lower()
+            clave_canonica_hallazgo(h.titulo, h.host, h.puerto)
             for h in self.estado.listar_hallazgos(encargo_id)}
         registrados = 0
         for datos in _parsear_json(respuesta.texto).get("hallazgos", []):
             if not isinstance(datos, dict) or not datos.get("titulo"):
                 continue
-            if str(datos["titulo"]).strip().lower() in titulos_previos:
+            if clave_canonica_hallazgo(str(datos["titulo"]),
+                                       tarea.host,
+                                       tarea.puerto) in titulos_previos:
                 continue  # ya registrado en una iteración anterior
             try:
                 hallazgo = web.registrar_hallazgo(
@@ -233,7 +235,8 @@ class Corrida:
                 continue  # severidad/CWE inválidos: no se registra
             if hallazgo is not None:
                 registrados += 1
-                titulos_previos.add(hallazgo.titulo.strip().lower())
+                titulos_previos.add(clave_canonica_hallazgo(
+                    hallazgo.titulo, hallazgo.host, hallazgo.puerto))
         return registrados
 
     def _registrar_detectores(self, encargo_id: int, tarea,
@@ -250,12 +253,12 @@ class Corrida:
         if not detectados:
             return 0
         web = Web(self.orquestador)
-        previos = {(h.titulo.strip().lower(), h.host, h.puerto)
+        previos = {clave_canonica_hallazgo(h.titulo, h.host, h.puerto)
                    for h in self.estado.listar_hallazgos(encargo_id)}
         registrados = 0
         for datos in detectados:
-            clave = (datos["titulo"].strip().lower(),
-                     datos["host"], datos["puerto"])
+            clave = clave_canonica_hallazgo(
+                datos["titulo"], datos["host"], datos["puerto"])
             if clave in previos:
                 continue
             forma = datos["forma_ataque"]
@@ -334,16 +337,19 @@ class Corrida:
         hallazgos = 0
         if not simulacion and resultados:
             # Detectores genéricos + existentes sobre salidas reales.
-            previos = {(h.titulo.strip().lower(), h.host, h.puerto)
+            previos = {clave_canonica_hallazgo(h.titulo, h.host, h.puerto)
                        for h in self.estado.listar_hallazgos(encargo_id)}
             web = Web(self.orquestador)
             for d in hallazgos_superficie(resultados, tarea.host, tarea.puerto):
-                if (d["titulo"].lower(), tarea.host, tarea.puerto) in previos:
+                clave = clave_canonica_hallazgo(
+                    d["titulo"], tarea.host, tarea.puerto)
+                if clave in previos:
                     continue
                 if web.registrar_hallazgo(encargo_id, d["titulo"], d["severidad"],
                         tarea.host, puerto=tarea.puerto, descripcion=d["descripcion"],
                         evidencia=d["evidencia"], cwe=d["cwe"], tarea_id=tarea.id):
                     hallazgos += 1
+                    previos.add(clave)
             hallazgos += self._registrar_detectores(encargo_id, tarea, resultados)
         self._cobertura_web = {
             "modo": "simulacion" if simulacion else "real",
@@ -359,6 +365,17 @@ class Corrida:
             "juice_shop_detectado": bool(es_juice),
             "post_explotacion_permitida": "post_explotacion" in contrato.acciones_permitidas,
             "dos": "prohibido siempre; el ritmo lo fija el contrato",
+            "aviso_intensidad": (
+                "La corrida fue en intensidad suave aunque el "
+                "contrato permite explotación"
+                + (" y post-explotación" if
+                   "post_explotacion" in contrato.acciones_permitidas
+                   else "")
+                + f" a {contrato.max_peticiones_por_segundo}/s: "
+                "elige intensidad Intenso para el perfil completo."
+                if not intenso and not simulacion
+                and "explotacion" in contrato.acciones_permitidas
+                else None),
         }
         self.orquestador.registrar_evento(encargo_id, "cobertura_web",
             f"Descubrimiento web {self._cobertura_web['modo']}: "
@@ -996,13 +1013,19 @@ class Corrida:
                 break
         # Fase 10.2: diagnóstico de sondas NoSQL/SSRF en informe/JSON.
         todas = [a for r in resultados for a in r.get("acciones", [])]
-        diagnostico = diagnostico_sondas(todas)
-        self.orquestador.registrar_evento(
-            encargo_id, "diagnostico_sondas",
-            "Diagnóstico de sondas NoSQL/SSRF (Fase 10.2): "
-            f"{len(diagnostico)} entradas",
-            {"sondas": diagnostico,
-             "cadena": self._diagnostico_cadena})
+        # Sin huella Juice Shop el diagnóstico NoSQL/SSRF de la
+        # cadena de laboratorio no aplica: no se emite (informe
+        # de Pulso Deportivo, encargo 21).
+        aplica_juice = simulacion or bool(
+            self._cobertura_web.get("juice_shop_detectado"))
+        diagnostico = diagnostico_sondas(todas) if aplica_juice else []
+        if aplica_juice:
+            self.orquestador.registrar_evento(
+                encargo_id, "diagnostico_sondas",
+                "Diagnóstico de sondas NoSQL/SSRF (Fase 10.2): "
+                f"{len(diagnostico)} entradas",
+                {"sondas": diagnostico,
+                 "cadena": self._diagnostico_cadena})
         # Reporte: informe + JSON propio, también en simulación.
         informe = Reporte(self.orquestador).guardar_informe(
             encargo_id, ruta_informe)
@@ -1041,7 +1064,8 @@ class Corrida:
                  "con_evidencia": bool(h.evidencia.strip()),
                  "forma_ataque": forma_de_ataque({
                      "titulo": h.titulo, "cwe": h.cwe,
-                     "host": h.host, "puerto": h.puerto}),
+                     "host": h.host, "puerto": h.puerto,
+                     "evidencia": h.evidencia}),
                  "defensa": paquete_defensa({
                      "titulo": h.titulo, "severidad": h.severidad,
                      "cwe": h.cwe})}

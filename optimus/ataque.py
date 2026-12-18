@@ -9,6 +9,9 @@ fuera del contrato.
 
 from __future__ import annotations
 
+import re
+import unicodedata
+
 from .especialistas import _JWT_ALG_NONE, _base_url
 
 
@@ -34,7 +37,8 @@ def _clase(titulo: str, cwe: str | None) -> str:
                   "autorización", "autorizacion")),
         ("ssrf", ("ssrf",)),
         ("subida", ("subida", "upload", "archivo")),
-        ("redirect", ("redirect", "redirección", "redireccion")),
+        ("redirect", ("open redirect", "redirección abierta",
+                  "redireccion abierta", "redirect")),
         ("cors", ("cors",)),
         ("movil", ("móvil", "movil", "android", "ios ", "apk", "ipa",
                    "permiso", "deep link", "ats", "cleartext",
@@ -66,6 +70,67 @@ def _clase(titulo: str, cwe: str | None) -> str:
     return por_cwe.get((cwe or "").upper(), "generico")
 
 
+def _normalizar(texto: str) -> str:
+    normal = unicodedata.normalize("NFKD", texto.lower())
+    return "".join(c for c in normal if not unicodedata.combining(c))
+
+
+def clave_canonica_hallazgo(titulo: str, host=None, puerto=None) -> tuple:
+    """Clave semántica para deduplicar hallazgos equivalentes.
+
+    El mismo problema detectado por el modelo y por un detector
+    determinista (p. ej. HTTP en claro) o en dos recursos (CSP
+    débil en la portada y ausente en un CSS) cuenta una sola vez
+    por objetivo.
+    """
+    t = _normalizar(str(titulo))
+    if ("http" in t and ("sin redireccion" in t or "en claro" in t
+                         or "texto claro" in t)) or "cwe-319" in t:
+        familia = "http-sin-https"
+    elif "content-security-policy" in t or (
+            "csp" in t and "cabeceras" not in t):
+        # No fusionar el paquete «Cabeceras de seguridad ausentes
+        # (CSP y configuración)» del detector con el hallazgo CSP.
+        familia = "csp"
+    elif "x-content-type-options" in t or "nosniff" in t:
+        familia = "nosniff"
+    elif "clickjacking" in t or "x-frame-options" in t \
+            or "frame-ancestors" in t:
+        familia = "clickjacking"
+    elif "security.txt" in t:
+        familia = "security-txt"
+    elif "hsts" in t or "strict-transport-security" in t:
+        familia = "hsts"
+    else:
+        familia = re.sub(r"[^a-z0-9]+", "-", t).strip("-")
+    return (familia, host, puerto)
+
+
+def _clase_especifica(titulo: str) -> str | None:
+    t = _normalizar(titulo)
+    if "security.txt" in t:
+        return "security_txt"
+    if "http" in t and ("sin redireccion" in t or "en claro" in t):
+        return "http_claro"
+    if "content-security-policy" in t or "csp" in t:
+        return "csp"
+    if "x-content-type-options" in t or "nosniff" in t:
+        return "nosniff"
+    if "clickjacking" in t or "x-frame-options" in t:
+        return "clickjacking"
+    if "hsts" in t or "strict-transport-security" in t:
+        return "hsts"
+    if "cookie" in t and ("bandera" in t or "httponly" in t
+                          or "samesite" in t):
+        return "cookie"
+    return None
+
+
+def _url_evidencia(hallazgo: dict, base: str) -> str:
+    m = re.search(r"https?://[^\s'\")]+", str(hallazgo.get("evidencia") or ""))
+    return m.group(0).rstrip(".,;") if m else base + "/"
+
+
 def forma_de_ataque(hallazgo: dict) -> dict:
     """«Cómo se ataca» + «Cómo se corrige» para un hallazgo.
 
@@ -76,7 +141,8 @@ def forma_de_ataque(hallazgo: dict) -> dict:
     host = str(hallazgo.get("host") or "10.77.0.1")
     puerto = hallazgo.get("puerto") or 3000
     base = _base_url(host, puerto) if ":" not in host else f"http://{host}"
-    clase = _clase(titulo, hallazgo.get("cwe"))
+    clase = _clase_especifica(titulo) or _clase(titulo, hallazgo.get("cwe"))
+    url_ev = _url_evidencia(hallazgo, base)
     if "nosql" in titulo.lower():
         clase = "nosql"
 
@@ -272,7 +338,7 @@ def forma_de_ataque(hallazgo: dict) -> dict:
                 "Pedir sin autenticación la ruta sensible indicada.",
                 "Registrar qué responde y si contiene datos/configuración.",
             ],
-            "comando": f"curl -s -i {base}/ftp",
+            "comando": f"curl -s -i {url_ev}",
             "confirmacion": "HTTP 200 con contenido sensible sin sesión.",
             "correccion": [
                 "Retirar del despliegue o exigir autenticación y "
@@ -440,6 +506,111 @@ def forma_de_ataque(hallazgo: dict) -> dict:
                 "Delegación restringida mínima, sin no restringida "
                 "salvo DC; revisar ACEs/GPO/RBCD y retirar derechos "
                 "peligrosos (GenericAll, WriteDacl, DCSync).",
+            ],
+        },
+        "http_claro": {
+            "pasos": [
+                "Pedir la portada por HTTP sin seguir redirecciones "
+                "y leer el código y la cabecera Location.",
+                "Si responde 200 con el HTML completo, la primera "
+                "petición viaja en texto claro antes de que HSTS "
+                "pueda protegerla.",
+            ],
+            "comando": f"curl -s -i http://{host}:{puerto}/",
+            "confirmacion": "HTTP 200 sin 301/302 ni Location hacia "
+                            "HTTPS.",
+            "correccion": [
+                "Redirigir todo HTTP a HTTPS (301) en servidor o "
+                "proxy/CDN, sin servir contenido por el puerto 80.",
+                "Mantener HSTS con includeSubDomains tras verificar "
+                "que HTTPS funciona en todo el host.",
+            ],
+        },
+        "csp": {
+            "pasos": [
+                "Pedir las cabeceras del recurso de la evidencia y "
+                "leer Content-Security-Policy.",
+                "Comprobar si falta o si script-src permite "
+                "'unsafe-inline', que anula la protección principal "
+                "frente a XSS.",
+            ],
+            "comando": f"curl -s -I {url_ev}",
+            "confirmacion": "Sin CSP, o CSP con script-src "
+                            "'unsafe-inline' (o comodines amplios).",
+            "correccion": [
+                "CSP restrictiva en todas las respuestas: "
+                "script-src 'self' con nonce/hash para lo inline "
+                "imprescindible, sin 'unsafe-inline'.",
+                "Acotar img-src/connect-src a orígenes concretos y "
+                "verificar con la misma petición.",
+            ],
+        },
+        "nosniff": {
+            "pasos": [
+                "Pedir las cabeceras del recurso de la evidencia y "
+                "buscar X-Content-Type-Options.",
+            ],
+            "comando": f"curl -s -I {url_ev}",
+            "confirmacion": "Respuesta 200 sin "
+                            "X-Content-Type-Options: nosniff.",
+            "correccion": [
+                "Añadir X-Content-Type-Options: nosniff en "
+                "servidor/proxy para todas las respuestas.",
+            ],
+        },
+        "clickjacking": {
+            "pasos": [
+                "Pedir las cabeceras y buscar X-Frame-Options o "
+                "frame-ancestors en la CSP.",
+                "Sin ninguna, la página puede enmarcarse en un sitio "
+                "ajeno para clickjacking.",
+            ],
+            "comando": f"curl -s -I {url_ev}",
+            "confirmacion": "Sin X-Frame-Options ni frame-ancestors.",
+            "correccion": [
+                "frame-ancestors 'self' en la CSP (y "
+                "X-Frame-Options: SAMEORIGIN como respaldo).",
+            ],
+        },
+        "hsts": {
+            "pasos": [
+                "Pedir la portada por HTTPS y buscar "
+                "Strict-Transport-Security.",
+            ],
+            "comando": f"curl -s -I https://{host}/",
+            "confirmacion": "Respuesta HTTPS sin HSTS.",
+            "correccion": [
+                "Strict-Transport-Security: max-age=31536000; "
+                "includeSubDomains tras verificar HTTPS completo.",
+            ],
+        },
+        "cookie": {
+            "pasos": [
+                "Pedir la respuesta que emite la cookie y revisar "
+                "HttpOnly, Secure y SameSite en Set-Cookie.",
+            ],
+            "comando": f"curl -s -i {url_ev}",
+            "confirmacion": "Set-Cookie sin alguna bandera segura.",
+            "correccion": [
+                "Cookies de sesión con HttpOnly, Secure y "
+                "SameSite=Lax o Strict según el flujo.",
+            ],
+        },
+        "security_txt": {
+            "pasos": [
+                "Pedir /.well-known/security.txt sin autenticación "
+                "y revisar Contact, Policy y Acknowledgments.",
+                "Un correo personal publicado lo expone a "
+                "recolectores de spam y phishing dirigido.",
+            ],
+            "comando": f"curl -s -i {base}/.well-known/security.txt",
+            "confirmacion": "Contact con correo personal o campos "
+                            "Policy/Acknowledgments ausentes.",
+            "correccion": [
+                "Usar una dirección de rol (security@dominio) o un "
+                "formulario dedicado, no un correo personal.",
+                "Añadir Policy y Acknowledgments según RFC 9116 y "
+                "mantener Expires vigente.",
             ],
         },
         "generico": {
