@@ -219,13 +219,16 @@ def forma_de_ataque(hallazgo: dict) -> dict:
                 "el captcha de la propia API.",
                 "Leer el listado y comprobar si el marcador persiste "
                 "sin codificar; revisar CSP/X-Content-Type-Options.",
-                "El XSS DOM puro exige navegador: sin él solo se "
-                "analiza el JS servido (sumideros HTML).",
+                "El XSS DOM se confirma con Chromium headless en el "
+                "sandbox: el marcador inocuo solo escribe "
+                "data-optimus-dom en el propio <html> si se ejecuta.",
             ],
             "comando": f"curl -s -i {base}/rest/products/1/reviews",
             "confirmacion": "El marcador aparece sin codificar en "
-                            "el listado tras guardarlo (persistido) o "
-                            "reflejado en la respuesta.",
+                            "el listado tras guardarlo (persistido), "
+                            "reflejado en la respuesta, o el atributo "
+                            "data-optimus-dom aparece en el <html> "
+                            "renderizado por Chromium (DOM XSS).",
             "correccion": [
                 "Codificar la salida según contexto; evitar innerHTML "
                 "con datos del usuario.",

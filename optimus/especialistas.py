@@ -457,6 +457,22 @@ class Reporte:
                 f"- **Acciones:** {c.get('acciones_ejecutadas')} ejecutadas, {c.get('acciones_simuladas')} simuladas",
                 f"- **Juice Shop detectado:** {c.get('juice_shop_detectado')} (sin huella no se lanzan sus rutas)",
                 f"- **Post-explotación permitida por contrato:** {c.get('post_explotacion_permitida')}"]
+            nav = c.get("navegador") or {}
+            if nav:
+                if nav.get("disponible"):
+                    lineas.append(
+                        "- **Navegador headless:** "
+                        f"{nav.get('paginas')} páginas renderizadas, "
+                        f"{nav.get('enlaces_renderizados')} enlaces JS, "
+                        f"{nav.get('sondas')} sondas DOM XSS, "
+                        f"{nav.get('confirmadas')} confirmadas")
+                else:
+                    lineas.append(
+                        "- **Navegador headless:** no disponible "
+                        f"({nav.get('estado')})"
+                        + (f" — {nav['motivo']}"
+                           if nav.get("motivo") else "")
+                        + "; la corrida siguió con sondas curl")
             if c.get("aviso_intensidad"):
                 lineas.append(
                     f"- **Aviso:** {c['aviso_intensidad']}")

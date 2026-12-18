@@ -43,6 +43,8 @@ from .ejecutor_sandbox import EjecutorSandbox, _proceso_docker
 from .especialistas import (ESPECIALISTAS_API, ESPECIALISTAS_OWASP,
                             Reporte, Web, acciones_recon_base)
 from .modelos import PresupuestoAgotado
+from .navegador import (argv_navegador, hallazgos_navegador,
+                        parsear_resultado, resumen_cobertura)
 
 MAX_ACCIONES_POR_TAREA = 6
 ITERACIONES_DEFECTO = 3
@@ -323,8 +325,58 @@ class Corrida:
             for enlace in superficie["enlaces"]:
                 if enlace not in visitadas and enlace not in cola:
                     cola.append(enlace)
+        # Fase 16: navegador headless en el sandbox (DOM renderizado
+        # + DOM XSS confirmado). Solo real, solo si el contrato
+        # permite explotación; la puerta y el egress ya están
+        # aplicados. Sin Chromium degrada y sigue con curl.
+        navegador = {"estado": "simulacion" if simulacion
+                     else "sin_explotacion_en_contrato",
+                     "disponible": False, "paginas": 0, "sondas": 0,
+                     "confirmadas": 0}
+        hallazgos_nav: list[dict] = []
+        urls_renderizadas: list[str] = []
+        if not simulacion and "explotacion" in \
+                contrato.acciones_permitidas and presupuesto[0] > 0:
+            argv_nav = argv_navegador(
+                base + "/", contrato.max_peticiones_por_segundo,
+                intenso=intenso)
+            if tuple(argv_nav) not in ejecutadas:
+                ejecutadas.add(tuple(argv_nav))
+                presupuesto[0] -= min(presupuesto[0],
+                                      10 if intenso else 5)
+                r = self.ejecutor.ejecutar(
+                    encargo_id, argv_nav, accion="explotacion",
+                    tarea_id=tarea.id, simulacion=False)
+                r["especialista"] = "navegador-headless"
+                r["iteracion"] = 1
+                resultados.append(r)
+                datos_nav = parsear_resultado(
+                    str(r.get("salida") or "")) \
+                    if r.get("estado") == "ejecutado" else {}
+                navegador = resumen_cobertura(
+                    datos_nav, estado=str(r.get("estado") or ""))
+                hallazgos_nav = hallazgos_navegador(
+                    datos_nav, tarea.host, tarea.puerto)
+                for pagina in datos_nav.get("paginas") or []:
+                    for enlace in [pagina.get("url")] + \
+                            list(pagina.get("enlaces") or []):
+                        if enlace and enlace not in urls_renderizadas:
+                            urls_renderizadas.append(enlace)
+                for form in datos_nav.get("formularios") or []:
+                    if form not in formularios:
+                        formularios.append(form)
+                self.orquestador.registrar_evento(
+                    encargo_id, "navegador_headless",
+                    "Navegador headless: "
+                    f"{navegador.get('paginas')} páginas renderizadas, "
+                    f"{navegador.get('sondas')} sondas DOM, "
+                    f"{navegador.get('confirmadas')} confirmadas"
+                    + (f" ({navegador.get('motivo')})"
+                       if navegador.get("motivo") else ""),
+                    navegador)
         sondas = [] if simulacion else sondas_superficie(
-            visitadas, formularios, intenso=intenso,
+            visitadas + urls_renderizadas, formularios,
+            intenso=intenso,
             ritmo=contrato.max_peticiones_por_segundo)
         for argv in sondas:
             if presupuesto[0] <= 0 or tuple(argv) in ejecutadas:
@@ -350,6 +402,19 @@ class Corrida:
                         evidencia=d["evidencia"], cwe=d["cwe"], tarea_id=tarea.id):
                     hallazgos += 1
                     previos.add(clave)
+            for d in hallazgos_nav:
+                clave = clave_canonica_hallazgo(
+                    d["titulo"], tarea.host, tarea.puerto)
+                if clave in previos:
+                    continue
+                if web.registrar_hallazgo(
+                        encargo_id, d["titulo"], d["severidad"],
+                        tarea.host, puerto=tarea.puerto,
+                        descripcion=d["descripcion"],
+                        evidencia=d["evidencia"], cwe=d["cwe"],
+                        tarea_id=tarea.id):
+                    hallazgos += 1
+                    previos.add(clave)
             hallazgos += self._registrar_detectores(encargo_id, tarea, resultados)
         self._cobertura_web = {
             "modo": "simulacion" if simulacion else "real",
@@ -360,6 +425,7 @@ class Corrida:
             "formularios": len(formularios),
             "parametros": sum(url.count("=") for url in visitadas),
             "sondas_superficie": len(sondas),
+            "navegador": navegador,
             "acciones_ejecutadas": sum(r.get("estado")=="ejecutado" for r in resultados),
             "acciones_simuladas": sum(r.get("estado")=="simulado" for r in resultados),
             "juice_shop_detectado": bool(es_juice),

@@ -149,7 +149,6 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
 
 - Móvil dinámico con emulador/dispositivo propio y escritorio/AD con especialistas dedicados.
 - Post-explotación, movimiento lateral y C2 solo en laboratorio.
-- Navegador headless para DOM XSS cuando la imagen lo permita sin disparar el VPS.
 - Comparación entre corridas (qué cambió, qué se cerró, qué sigue abierto) sobre el benchmark de la Fase 4.
 
 ## Fase W1 — Web en tiempo real ✅
@@ -539,3 +538,4 @@ Proyecto original de Enmanuel Adames (HackingByJT), en español latinoamericano,
 - Informe Pulso (encargo 21): hallazgos equivalentes agrupados (HTTP/CSP), «cómo se ataca/corrige» específico por hallazgo, sin diagnóstico NoSQL/SSRF de Juice Shop cuando no aplica y aviso si la intensidad fue suave pese a contrato intenso. Versión 0.22.2, 482 pruebas.
 
 - Fase 15 agente local WiFi/LAN: corre en la PC dentro de la red autorizada (Windows netsh / Linux nmcli, pasivo sin desautenticación), LAN acotada al CIDR/IP del contrato (máx. 256 hosts), JSON importable al encargo/panel/informe, guía PowerShell en `docs/agente-local-wifi-lan.md`. Versión 0.23.0, 486 pruebas.
+- Fase 16 navegador headless: Chromium en la imagen sandbox tras envoltorio cerrado `optimus-navegador` (argv validado, ritmo del contrato, egress como frontera), crawl del DOM renderizado por JS/flujos SPA mismo host/puerto, DOM XSS confirmado con marcador inocuo `data-optimus-dom`, cobertura/evidencia en informe y degradación honesta sin Chromium. Guía en `docs/fase-16-navegador-headless.md`. Versión 0.24.0, 495 pruebas.

@@ -20,7 +20,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-Apache--2.0-blue" alt="Licencia Apache-2.0"></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab" alt="Python 3.11 o superior">
   <img src="https://img.shields.io/badge/estado-Fase%2013%20%C2%B7%20post-explotaci%C3%B3n-orange" alt="Estado: Fase 13, post-explotación de laboratorio">
-  <img src="https://img.shields.io/badge/pruebas-486%20OK-brightgreen" alt="Pruebas: 482 OK">
+  <img src="https://img.shields.io/badge/pruebas-495%20OK-brightgreen" alt="Pruebas: 495 OK">
   <img src="https://img.shields.io/badge/idiomas-espa%C3%B1ol%20%C2%B7%20English-red" alt="Idiomas: español e inglés">
 </p>
 
@@ -54,11 +54,11 @@ Español latinoamericano por defecto; inglés en la portada, la CLI (`--lang en`
 
 ## Estado actual
 
-**Fase 13 + plantillas ejemplo W10** (v0.23.0): Website, PC/máquina, WiFi y Redes internas/AD listas para aplicar en el asistente, con contrato válido editable. El detalle fase por fase está en [`docs/historial.md`](docs/historial.md) y el plan en [`docs/roadmap.md`](docs/roadmap.md).
+**Fase 16 navegador headless** (v0.24.0): Chromium dentro del sandbox con crawl del DOM renderizado por JavaScript y DOM XSS confirmado con marcador inocuo, solo dentro del contrato y su egress; sin Chromium degrada y sigue con curl. Guía en [`docs/fase-16-navegador-headless.md`](docs/fase-16-navegador-headless.md). El detalle fase por fase está en [`docs/historial.md`](docs/historial.md) y el plan en [`docs/roadmap.md`](docs/roadmap.md).
 
 | Métrica | Resultado medido |
 |---|---|
-| Pruebas automatizadas | **486/486 OK** |
+| Pruebas automatizadas | **495/495 OK** |
 | Benchmark web (Juice Shop, corrida 17) | Índice **94.2**, cobertura y evidencia 100 %, US$0.0218 |
 | Línea base ARTEX (mismo blanco) | Índice 91.2, ~US$1.43 |
 | Laboratorio AD real (Fase AD-Lab, Samba) | **15/15 hallazgos (100 %)** en el VPS del operador |
@@ -84,7 +84,7 @@ datos de cliente). Galería completa en
 
 - ✅ **Contrato y puerta dura**: alcance en JSON validado por código; sin contrato vigente no opera. Parada global y aprobaciones de un solo uso revalidadas contra el contrato.
 - ✅ **Sandbox Kali aislado**: egress solo al contrato, aplicado y verificado automáticamente al lanzar la corrida real (web o CLI) antes de gastar modelo; si falla, aborta sin gasto. Sin puertos publicados, herramientas reales tras lista blanca (nmap, curl, sqlmap acotado, ffuf, testssl…).
-- ✅ **Web y API**: especialistas OWASP/API, detectores deterministas, cadena autenticada de laboratorio (XSS, NoSQL, SSRF, open redirect, IDOR, JWT…), forma de ataque/corrección/defensa por hallazgo.
+- ✅ **Web y API**: especialistas OWASP/API, detectores deterministas, cadena autenticada de laboratorio (XSS, NoSQL, SSRF, open redirect, IDOR, JWT…), navegador headless Chromium en el sandbox (crawl JS/flujos SPA y DOM XSS confirmado), forma de ataque/corrección/defensa por hallazgo.
 - ✅ **Red interna y AD**: inventario acotado al contrato, detectores SMB/LDAP/Kerberos/delegaciones/GPO, importación BloodHound/LDIF/nmap, grafo AD y rutas a Domain Admins. Laboratorio Samba AD real reproducible (Fase AD-Lab).
 - ✅ **Post-explotación de laboratorio (Fase 13)**: 16 cadenas de impacto AD/web con prueba segura y limpieza, solo con `post_explotacion` permitido en el contrato.
 - ✅ **Móvil, escritorio y host**: análisis estático APK/AAB/IPA y PE/ELF/Mach-O sin ejecutar; auditoría de máquina autorizada.

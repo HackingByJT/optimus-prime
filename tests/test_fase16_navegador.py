@@ -1,0 +1,236 @@
+"""Fase 16: navegador headless en sandbox (DOM XSS confirmado).
+
+Sin red ni Docker: Chromium falso que simula el DOM renderizado,
+incluida la ejecución del marcador inocuo solo cuando la sonda lo
+lleva en query/fragmento.
+"""
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+import stat
+import tempfile
+import unittest
+from pathlib import Path
+from urllib.parse import parse_qsl, unquote, urlparse
+
+from optimus.corrida import Corrida
+from optimus.ejecutor_sandbox import (ArgvRechazado, EjecutorSandbox,
+                                      validar_argv)
+from optimus.estado import Estado
+from optimus.modelos import ClienteModelo
+from optimus.navegador import (argv_navegador, hallazgos_navegador,
+                               parsear_resultado, resumen_cobertura)
+from optimus.orquestador import Orquestador
+from tests.ayudantes import contrato_prueba
+
+BASE = "http://10.77.0.1:3000"
+RAIZ = Path(__file__).resolve().parents[1]
+
+
+def _cargar_envoltorio():
+    ruta = RAIZ / "sandbox" / "optimus_navegador.py"
+    spec = importlib.util.spec_from_file_location(
+        "optimus_navegador", ruta)
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+ENVOLTORIO = _cargar_envoltorio()
+
+CHROMIUM_FALSO = '''#!/usr/bin/env python3
+import re, sys
+from urllib.parse import parse_qsl, unquote, urlparse
+url = sys.argv[-1]
+u = urlparse(url)
+carga = ""
+for _, valor in parse_qsl(u.query):
+    if "data-optimus-dom" in valor:
+        carga = valor
+if "data-optimus-dom" in unquote(u.fragment):
+    carga = unquote(u.fragment)
+atributo = ""
+m = re.search(r"data-optimus-dom','([^']+)'", carga)
+if m and u.path in ("/", "/buscar"):
+    # La página vulnerable inserta la entrada con innerHTML: el
+    # onload corre y marca <html>. En otras rutas se escapa.
+    atributo = f' data-optimus-dom="{m.group(1)}"'
+print(f"""<html{atributo}><head><title>Lab</title></head><body>
+<a href="/buscar?q=hola">Buscar</a><a href="#/panel">Panel SPA</a>
+<a href="https://tercero.invalid/x">Externo</a>
+<a href="/logout">Salir</a><script src="/app.js"></script>
+<form action="/buscar" method="get"><input name="q" type="search"></form>
+<form action="/login" method="post"><input name="clave" type="password"></form>
+</body></html>""")
+'''
+
+
+class TestEnvoltorio(unittest.TestCase):
+    def _chromium_falso(self, tmp):
+        ruta = Path(tmp) / "chromium"
+        ruta.write_text(CHROMIUM_FALSO, encoding="utf-8")
+        ruta.chmod(ruta.stat().st_mode | stat.S_IEXEC)
+        return str(ruta)
+
+    def test_dom_xss_confirmado_solo_si_ejecuta(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            resultado, codigo = ENVOLTORIO.ejecutar(
+                BASE + "/", ritmo=20, max_paginas=4, max_sondas=20,
+                espera_ms=100, chromium=self._chromium_falso(tmp))
+        self.assertEqual(codigo, 0)
+        self.assertTrue(resultado["disponible"])
+        self.assertGreaterEqual(resultado["confirmadas"], 1)
+        urls = [p["url"] for p in resultado["paginas"]]
+        self.assertTrue(any("/buscar" in u for u in urls))
+        self.assertFalse(any("tercero.invalid" in u for u in urls))
+        self.assertFalse(any("logout" in u for u in urls))
+        hallazgos = hallazgos_navegador(resultado, "10.77.0.1", 3000)
+        self.assertTrue(hallazgos)
+        self.assertEqual(hallazgos[0]["cwe"], "CWE-79")
+        self.assertIn("data-optimus-dom", hallazgos[0]["evidencia"])
+
+    def test_reflexion_escapada_no_confirma(self):
+        marcador = "optimus-dom-abcd1234"
+        html = ("<html><body>&lt;svg onload=\"document.documentElement"
+                f".setAttribute('data-optimus-dom','{marcador}')\""
+                "&gt;</body></html>")
+        self.assertFalse(ENVOLTORIO.confirmado(html, marcador))
+        self.assertTrue(ENVOLTORIO.confirmado(
+            f'<html data-optimus-dom="{marcador}"><body></body></html>',
+            marcador))
+
+    def test_sin_chromium_degrada(self):
+        anterior = os.environ.get("OPTIMUS_CHROMIUM")
+        os.environ["OPTIMUS_CHROMIUM"] = "/no/existe/chromium"
+        try:
+            resultado, codigo = ENVOLTORIO.ejecutar(
+                BASE + "/", ritmo=2, max_paginas=2, max_sondas=2,
+                espera_ms=100, chromium=None)
+        finally:
+            if anterior is None:
+                os.environ.pop("OPTIMUS_CHROMIUM", None)
+            else:
+                os.environ["OPTIMUS_CHROMIUM"] = anterior
+        # chromium=None busca en PATH: si el entorno de pruebas sí
+        # tuviera Chromium, el resultado sería disponible; se acepta
+        # solo la degradación cuando de verdad no hay binario.
+        if not ENVOLTORIO.encontrar_chromium():
+            self.assertEqual(codigo, 3)
+            self.assertFalse(resultado["disponible"])
+            self.assertEqual(resultado["estado"], "sin_chromium")
+
+
+class TestArgvNavegador(unittest.TestCase):
+    def test_argv_valido_y_objetivo(self):
+        objetivo = validar_argv(argv_navegador(BASE + "/", 5))
+        self.assertEqual((objetivo.host, objetivo.puerto,
+                          objetivo.accion),
+                         ("10.77.0.1", 3000, "explotacion"))
+
+    def test_flags_libres_rechazadas(self):
+        for argv in (
+                ["optimus-navegador", "--url", BASE + "/",
+                 "--dump-dom"],
+                ["optimus-navegador", "--url", BASE + "/",
+                 "--ritmo", "99"],
+                ["optimus-navegador", "--ritmo", "2"],
+                ["chromium", "--headless", BASE + "/"]):
+            with self.assertRaises(ArgvRechazado):
+                validar_argv(argv)
+
+    def test_ritmo_supera_contrato_denegado(self):
+        estado = Estado(":memory:")
+        orquestador = Orquestador(estado)
+        encargo_id = orquestador.crear_encargo(contrato_prueba())
+        ejecutor = EjecutorSandbox(
+            orquestador, proceso=lambda a, t: self.fail("no ejecutar"))
+        r = ejecutor.ejecutar(encargo_id,
+                              argv_navegador(BASE + "/", 6))
+        self.assertEqual(r["estado"], "denegado")
+        self.assertIn("ritmo", r["motivo"])
+
+
+class TestCorridaNavegador(unittest.TestCase):
+    def _corrida(self, salida_navegador, codigo=0):
+        def transporte(url, cabeceras, cuerpo, timeout):
+            sistema = cuerpo["messages"][0]["content"]
+            texto = json.dumps(
+                {"hallazgos": []} if sistema.startswith("Analiza")
+                else {"acciones": []})
+            return {"choices": [{"message": {"content": texto}}],
+                    "usage": {"prompt_tokens": 10,
+                              "completion_tokens": 5}}
+        cliente = ClienteModelo(
+            transporte=transporte, reintentos=0, espera_s=0,
+            entorno={"DEEPSEEK_API_KEY": "x"})
+        estado = Estado(":memory:")
+        orquestador = Orquestador(estado, cliente_modelo=cliente)
+        encargo_id = orquestador.crear_encargo(contrato_prueba())
+        orquestador.fijar_presupuesto(encargo_id, 0.50)
+        llamadas = []
+
+        def proceso(argv, timeout):
+            llamadas.append(argv)
+            if "optimus-navegador" in argv:
+                return codigo, salida_navegador
+            return 0, ("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n"
+                       "\r\n<html><a href=\"/buscar?q=x\">b</a></html>")
+
+        ejecutor = EjecutorSandbox(orquestador, proceso=proceso)
+        with tempfile.TemporaryDirectory() as tmp:
+            resumen = Corrida(orquestador, ejecutor).ejecutar(
+                encargo_id, simulacion=False, iteraciones=1,
+                ruta_informe=str(Path(tmp) / "informe.md"),
+                ruta_json=str(Path(tmp) / "salida.json"))
+            informe = Path(tmp, "informe.md").read_text(
+                encoding="utf-8")
+        return estado, encargo_id, resumen, informe, llamadas
+
+    def test_corrida_registra_dom_xss_y_cobertura(self):
+        datos = {
+            "disponible": True, "estado": "ejecutado",
+            "chromium": "chromium", "marcador": "optimus-dom-1234abcd",
+            "paginas": [{"url": BASE + "/", "titulo": "Lab",
+                         "enlaces": [BASE + "/buscar?q=x"],
+                         "scripts": [], "formularios": []}],
+            "formularios": [],
+            "sondas": [{"url": BASE + "/buscar?q=carga",
+                        "fuente": "query", "parametro": "q",
+                        "confirmado": True, "error": ""}],
+            "confirmadas": 1, "errores": []}
+        estado, encargo_id, resumen, informe, llamadas = self._corrida(
+            json.dumps(datos))
+        self.assertTrue(any("optimus-navegador" in a
+                            for a in llamadas))
+        titulos = [h.titulo for h in
+                   estado.listar_hallazgos(encargo_id)]
+        self.assertIn("XSS DOM confirmado con navegador headless",
+                      titulos)
+        nav = resumen["cobertura_web"]["navegador"]
+        self.assertTrue(nav["disponible"])
+        self.assertEqual(nav["confirmadas"], 1)
+        self.assertIn("Navegador headless", informe)
+        self.assertIn("1 confirmadas", informe)
+
+    def test_corrida_degrada_sin_chromium(self):
+        datos = {"disponible": False, "estado": "sin_chromium",
+                 "motivo": "Chromium no está en la imagen sandbox",
+                 "paginas": [], "sondas": []}
+        _, _, resumen, informe, _ = self._corrida(
+            json.dumps(datos), codigo=3)
+        nav = resumen["cobertura_web"]["navegador"]
+        self.assertFalse(nav["disponible"])
+        self.assertIn("no disponible", informe)
+        self.assertIn("siguió con sondas curl", informe)
+
+    def test_parseo_y_resumen_defensivos(self):
+        self.assertEqual(parsear_resultado("no json"), {})
+        resumen = resumen_cobertura({}, estado="denegado")
+        self.assertFalse(resumen["disponible"])
+        self.assertEqual(resumen["estado"], "denegado")
+
+
+if __name__ == "__main__":
+    unittest.main()

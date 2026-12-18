@@ -12,7 +12,7 @@ RUN apt-get update \
       iproute2 iputils-ping ca-certificates iptables nftables \
       whatweb nikto sqlmap gobuster dirb hydra ffuf testssl.sh \
       aircrack-ng reaver iw wireless-tools ldap-utils smbclient \
-      libcap2-bin util-linux \
+      chromium fonts-liberation libcap2-bin util-linux \
  && rm -rf /var/lib/apt/lists/*
 
 # AD-Lab.5: Kali/Debian instala /usr/lib/nmap/nmap con file capabilities
@@ -44,6 +44,10 @@ RUN useradd --uid 1000 --create-home --shell /bin/bash operador \
 
 COPY sandbox/entrypoint.sh /usr/local/bin/optimus-sandbox-entrypoint
 RUN chmod 0755 /usr/local/bin/optimus-sandbox-entrypoint
+# Fase 16: envoltorio Chromium headless cerrado (argv validado por el
+# ejecutor; corre como operador, perfil temporal, egress del contrato).
+COPY sandbox/optimus_navegador.py /usr/local/bin/optimus-navegador
+RUN chmod 0755 /usr/local/bin/optimus-navegador
 
 USER operador
 WORKDIR /trabajo

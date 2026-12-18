@@ -26,7 +26,7 @@ BINARIOS_PERMITIDOS = ("curl", "nmap", "dig", "nc", "whatweb",
                        "nikto", "sqlmap", "gobuster", "hydra", "ffuf",
                        "testssl.sh", "airodump-ng", "aircrack-ng",
                        "wash", "iw", "iwconfig", "ldapsearch",
-                       "smbclient")
+                       "smbclient", "optimus-navegador")
 CONTENEDOR_DEFECTO = "optimus-sandbox"
 MAX_SALIDA_DEFECTO = 8000
 TIMEOUT_DEFECTO = 60.0
@@ -93,6 +93,8 @@ _ACCION_BINARIO = {
     "iwconfig": "reconocimiento",
     # Fase 12 red interna/AD: solo lectura/descubrimiento.
     "ldapsearch": "reconocimiento", "smbclient": "reconocimiento",
+    # Fase 16: crawl renderizado + sondas DOM XSS = explotación.
+    "optimus-navegador": "explotacion",
 }
 
 # Scripts NSE seguros permitidos (lista cerrada, Fase 6). Nada de
@@ -1070,6 +1072,44 @@ _EXTRACTORES.update({
 })
 
 
+def _objetivo_navegador(args: list[str]) -> tuple[str, int | None]:
+    """Envoltorio Chromium cerrado (Fase 16): sin flags libres.
+
+    Solo --url del contrato y límites numéricos acotados; el payload
+    DOM XSS lo genera el envoltorio dentro del sandbox, nunca viaja
+    en el argv ni lo propone el modelo.
+    """
+    url = None
+    limites = {"--ritmo": (1, 20), "--max-paginas": (1, 30),
+               "--max-sondas": (0, 60), "--espera-ms": (0, 10000)}
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        if arg == "--url" or arg in limites:
+            if i + 1 >= len(args):
+                raise ArgvRechazado(f"optimus-navegador {arg} sin valor")
+            valor = args[i + 1]
+            if arg == "--url":
+                if url is not None:
+                    raise ArgvRechazado(
+                        "optimus-navegador exige exactamente una --url")
+                url = valor
+            else:
+                minimo, maximo = limites[arg]
+                _entero_en_rango(valor, minimo, maximo,
+                                 f"optimus-navegador {arg}")
+            i += 2
+        else:
+            raise ArgvRechazado(
+                f"flag de optimus-navegador no permitida: {arg}")
+    if url is None:
+        raise ArgvRechazado("optimus-navegador exige --url del contrato")
+    return _url_objetivo(url)
+
+
+_EXTRACTORES.update({"optimus-navegador": _objetivo_navegador})
+
+
 def validar_argv(argv: object, accion: str | None = None) -> ObjetivoArgv:
     """Valida el argv contra la lista blanca y extrae el objetivo.
 
@@ -1170,8 +1210,9 @@ class EjecutorSandbox:
         # Ritmo del contrato: hydra -t y ffuf -rate no pueden superarlo.
         ritmo = self.orquestador.contrato_de(
             encargo_id).max_peticiones_por_segundo
-        for flag in ("-t", "-rate"):
-            if objetivo.binario in ("hydra", "ffuf") and flag in argv:
+        for flag in ("-t", "-rate", "--ritmo"):
+            if objetivo.binario in ("hydra", "ffuf",
+                                    "optimus-navegador") and flag in argv:
                 try:
                     valor = int(argv[argv.index(flag) + 1])
                 except (ValueError, IndexError):
