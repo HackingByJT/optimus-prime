@@ -229,6 +229,17 @@ _TEXTOS = {
         "entrada": "Entrada",
         "cache": "Caché",
         "salida": "Salida",
+        "tok_titulo": "Tokens usados",
+        "tok_sub": "Consumo de tokens y costo estimado de la empresa activa, en vivo.",
+        "tok_total": "Tokens (total)",
+        "tok_costo": "Costo estimado",
+        "tok_por_modelo": "Por modelo",
+        "tok_por_encargo": "Por encargo",
+        "tok_sin_uso": "Todavía no hay consumo de modelos en esta empresa.",
+        "tok_aviso_80": "Cerca del tope",
+        "tok_aviso_95": "Tope casi agotado",
+        "tok_aviso_sub": "Encargos que superan el 80% de su tope de gasto.",
+        "tok_vivo": "Actualiza en vivo mientras corre.",
         "wifi_titulo": "Auditoría WiFi autorizada",
         "wifi_nota": "Solo redes propias o contratadas declaradas en el contrato por SSID/BSSID. Sin desautenticación: deauth es DoS y está prohibido siempre.",
         "wifi_local": "La captura corre en el agente local con adaptador en modo monitor; el VPS no tiene adaptador WiFi. Aquí se ven los objetivos WiFi del contrato y sus hallazgos.",
@@ -283,6 +294,14 @@ _TEXTOS = {
         "diseno_nucleo_ayuda": "El objetivo es un núcleo de energía; servicios, endpoints y hallazgos giran en órbitas",
         "diseno_ataque": "Mapa de ataque",
         "diseno_ataque_ayuda": "Etapas de izquierda a derecha con las rutas hacia hallazgos críticos y altos destacadas",
+        "diseno_matriz": "Matriz",
+        "diseno_matriz_ayuda": "Rejilla con lluvia de caracteres de fondo y nodos como terminales con barrido",
+        "diseno_circuito": "Circuito",
+        "diseno_circuito_ayuda": "Nodos como chips con pistas y pulsos de energía recorriendo las conexiones",
+        "diseno_radar": "Radar",
+        "diseno_radar_ayuda": "Barrido circular continuo; los nodos se iluminan al pasar el haz",
+        "diseno_telarana": "Telaraña viva",
+        "diseno_telarana_ayuda": "Física de resortes: los nodos flotan y reaccionan al cursor",
         "etapa_objetivo": "Objetivo",
         "etapa_servicio": "Servicio",
         "etapa_endpoint": "Endpoint",
@@ -590,6 +609,17 @@ _TEXTOS = {
         "entrada": "Input",
         "cache": "Cache",
         "salida": "Output",
+        "tok_titulo": "Tokens used",
+        "tok_sub": "Token consumption and estimated cost for the active company, live.",
+        "tok_total": "Tokens (total)",
+        "tok_costo": "Estimated cost",
+        "tok_por_modelo": "By model",
+        "tok_por_encargo": "By engagement",
+        "tok_sin_uso": "No model usage in this company yet.",
+        "tok_aviso_80": "Near the cap",
+        "tok_aviso_95": "Cap almost spent",
+        "tok_aviso_sub": "Engagements over 80% of their spend cap.",
+        "tok_vivo": "Updates live while running.",
         "wifi_titulo": "Authorized WiFi audit",
         "wifi_nota": "Own or contracted networks only, declared in the contract by SSID/BSSID. No deauthentication: deauth is DoS and always prohibited.",
         "wifi_local": "Capture runs on the local agent with a monitor-mode adapter; the VPS has no WiFi adapter. Contract WiFi targets and their findings show here.",
@@ -644,6 +674,14 @@ _TEXTOS = {
         "diseno_nucleo_ayuda": "The target is an energy core; services, endpoints and findings move in orbits",
         "diseno_ataque": "Attack map",
         "diseno_ataque_ayuda": "Stages left to right with the routes to critical and high findings highlighted",
+        "diseno_matriz": "Matrix",
+        "diseno_matriz_ayuda": "Grid with a character-rain background and nodes as terminals with a sweep",
+        "diseno_circuito": "Circuit",
+        "diseno_circuito_ayuda": "Nodes as chips with traces and energy pulses running along the links",
+        "diseno_radar": "Radar",
+        "diseno_radar_ayuda": "Continuous circular sweep; nodes light up as the beam passes",
+        "diseno_telarana": "Living web",
+        "diseno_telarana_ayuda": "Spring physics: nodes float and react to the cursor",
         "etapa_objetivo": "Target",
         "etapa_servicio": "Service",
         "etapa_endpoint": "Endpoint",
@@ -878,6 +916,10 @@ _ICONOS = {
     "diseno_nucleo": '<circle cx="12" cy="12" r="2.5"/><ellipse cx="12" cy="12" rx="10" ry="4"/><ellipse cx="12" cy="12" rx="4" ry="10"/>',
     "diseno_ataque": '<path d="M3 6h4M3 12h4M3 18h4M10 4v16M14 4v16"/><path d="M17 8l4 4-4 4"/>',
     "diseno_constelacion": '<path d="M12 3l1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4z"/><circle cx="19" cy="18" r="1"/><circle cx="5" cy="19" r="1"/><circle cx="20" cy="4" r="1"/>',
+    "diseno_matriz": '<rect x="4" y="3" width="4" height="4"/><rect x="10" y="3" width="4" height="4"/><rect x="16" y="3" width="4" height="4"/><rect x="4" y="10" width="4" height="4"/><rect x="10" y="10" width="4" height="4"/><rect x="16" y="10" width="4" height="4"/><rect x="4" y="17" width="4" height="4"/><rect x="10" y="17" width="4" height="4"/>',
+    "diseno_circuito": '<rect x="9" y="9" width="6" height="6" rx="1"/><path d="M12 3v6M12 15v6M3 12h6M15 12h6"/><circle cx="12" cy="3" r="1"/><circle cx="12" cy="21" r="1"/><circle cx="3" cy="12" r="1"/><circle cx="21" cy="12" r="1"/>',
+    "diseno_radar": '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l7-4"/><circle cx="12" cy="12" r="1.5"/>',
+    "diseno_telarana": '<path d="M12 2v20M2 12h20M5 5l14 14M19 5L5 19"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="8"/>',
     "pausar": '<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>',
     "reanudar": '<path d="M7 4l13 8-13 8z"/>',
     "panel": '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/>',
@@ -1379,6 +1421,49 @@ radial-gradient(circle,var(--grafo-punto) 1px,transparent 1.2px) 0 0/22px 22px,v
 .grafo-red.diseno-ataque .grafo-svg .nodo:not(.en-ruta):not(.en-camino) .forma{opacity:.55}
 .grafo-red.diseno-ataque .grafo-svg .nodo.en-ruta .forma{filter:drop-shadow(0 0 5px var(--nc))}
 .grafo-red.diseno-ataque .grafo-svg .nodo.en-ruta .etiqueta-nodo{fill:var(--texto)}
+/* W12: Matriz — lluvia de caracteres de fondo + barrido */
+.grafo-red.diseno-matriz .grafo-svg{border-color:#10351f;background:linear-gradient(180deg,#030b06,#04120a)}
+.grafo-red.diseno-matriz .grafo-escenario{border-radius:10px;overflow:hidden}
+.grafo-red.diseno-matriz .grafo-escenario::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;opacity:.5;
+background-image:repeating-linear-gradient(90deg,rgba(16,185,129,.12) 0 1px,transparent 1px 22px),repeating-linear-gradient(0deg,rgba(16,185,129,.09) 0 1px,transparent 1px 16px)}
+.grafo-red.diseno-matriz .grafo-escenario::after{content:"";position:absolute;left:0;right:0;top:0;height:40%;z-index:1;pointer-events:none;
+background:linear-gradient(180deg,rgba(16,185,129,.16),transparent);animation:barrido 4.5s linear infinite}
+.grafo-red.diseno-matriz .grafo-svg .nodo .forma{fill:color-mix(in srgb,var(--nc) 20%,#041007);stroke:color-mix(in srgb,var(--nc) 80%,#34d399);stroke-width:1.5;rx:3px}
+.grafo-red.diseno-matriz .grafo-svg .nodo[data-severidad="critica"] .forma{animation:pulso-critico 1.8s ease-in-out infinite}
+.grafo-red.diseno-matriz .grafo-svg .etiqueta-nodo{font-family:var(--mono);fill:#86efac;stroke:#02110a}
+.grafo-red.diseno-matriz .grafo-svg .arista .base{stroke:#10b981;stroke-opacity:.3}
+.grafo-red.diseno-matriz .grafo-svg .arista.resaltada .base{stroke-opacity:.95;filter:drop-shadow(0 0 3px #10b981)}
+/* W12: Circuito — chips con pistas y pulsos */
+.grafo-red.diseno-circuito .grafo-svg{border-color:color-mix(in srgb,var(--azul) 28%,var(--borde));background:
+radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--azul) 8%,var(--panel)),var(--panel))}
+.grafo-red.diseno-circuito .grafo-escenario::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;opacity:.45;
+background-image:repeating-linear-gradient(0deg,color-mix(in srgb,var(--azul) 18%,transparent) 0 1px,transparent 1px 30px),repeating-linear-gradient(90deg,color-mix(in srgb,var(--azul) 18%,transparent) 0 1px,transparent 1px 30px)}
+.grafo-red.diseno-circuito .grafo-svg .nodo .forma{rx:4px;stroke-width:1.6;stroke:color-mix(in srgb,var(--nc) 75%,var(--azul));fill:color-mix(in srgb,var(--nc) 16%,var(--panel2))}
+.grafo-red.diseno-circuito .grafo-svg .arista .base{stroke-opacity:.28;stroke-width:1.4;stroke-linejoin:miter}
+.grafo-red.diseno-circuito .grafo-svg .arista .flujo{opacity:.8;animation:flujo-arista 1.1s linear infinite}
+.grafo-red.diseno-circuito .grafo-svg .arista.resaltada .base{stroke-opacity:1;stroke-width:2.4;filter:drop-shadow(0 0 3px var(--c))}
+.grafo-red.diseno-circuito .grafo-svg .nodo[data-severidad="critica"] .forma{animation:pulso-critico 1.8s ease-in-out infinite}
+/* W12: Radar — barrido circular continuo + anillos */
+.grafo-red.diseno-radar .grafo-svg{border-color:#0d3b2e;background:radial-gradient(circle at 50% 50%,#04140e,#020a07)}
+.grafo-red.diseno-radar .grafo-escenario{border-radius:10px;overflow:hidden}
+.grafo-red.diseno-radar .grafo-escenario::after{content:"";position:absolute;left:50%;top:50%;width:150%;height:150%;z-index:1;pointer-events:none;
+transform-origin:0 0;border-radius:50%;
+background:conic-gradient(from 0deg,rgba(16,185,129,.28),transparent 28%);animation:radar-barrido 4s linear infinite}
+@keyframes radar-barrido{to{transform:translate(-50%,-50%) rotate(360deg)}}
+.grafo-red.diseno-radar .grafo-svg .anillo-guia{stroke:rgba(16,185,129,.4);stroke-width:1.1;stroke-dasharray:3 10}
+.grafo-red.diseno-radar .grafo-svg .nodo .forma{stroke:#6ee7b7;stroke-width:1.3;filter:drop-shadow(0 0 3px var(--nc))}
+.grafo-red.diseno-radar .grafo-svg .nodo[data-severidad="critica"] .forma{animation:pulso-critico 1.8s ease-in-out infinite}
+.grafo-red.diseno-radar .grafo-svg .etiqueta-nodo{fill:#a7f3d0;stroke:#02110a}
+.grafo-red.diseno-radar .grafo-svg .arista .base{stroke:#10b981;stroke-opacity:.3}
+.grafo-red.diseno-radar .grafo-svg .arista.resaltada .base{stroke-opacity:.95;filter:drop-shadow(0 0 3px #10b981)}
+/* W12: Telaraña viva — malla elástica */
+.grafo-red.diseno-telarana .grafo-svg .arista .base{stroke-opacity:.5;stroke-width:1.1}
+.grafo-red.diseno-telarana .grafo-svg .arista.resaltada .base{stroke-opacity:1;stroke-width:2;filter:drop-shadow(0 0 3px var(--c))}
+.grafo-red.diseno-telarana .grafo-svg .nodo .forma{filter:drop-shadow(0 0 3px var(--nc))}
+.grafo-red.diseno-telarana .grafo-svg .nodo[data-severidad="critica"] .forma{animation:pulso-critico 1.8s ease-in-out infinite}
+/* Pausa y movimiento reducido: cortan los fondos animados nuevos */
+.grafo-red.pausado .grafo-escenario::before,.grafo-red.pausado .grafo-escenario::after{animation-play-state:paused!important}
+@media(prefers-reduced-motion:reduce){.grafo-red .grafo-escenario::before,.grafo-red .grafo-escenario::after{animation:none!important}}
 /* ---- acceso ---- */
 .acceso-envoltura{min-height:100vh;display:grid;place-items:center;padding:1.2rem;background:var(--fondo)}
 .acceso{width:min(400px,100%);background:var(--panel);border:1px solid var(--borde);border-radius:14px;
@@ -1925,6 +2010,42 @@ form.idiomas-acceso{position:absolute;top:1.25rem;right:1.25rem;z-index:3}
 @media(max-width:900px){form.idiomas-acceso{top:.75rem;right:.75rem}}
 @media(max-width:640px){.barra-superior form.idiomas{display:none}}
 :lang(zh-CN) body,:lang(zh-CN) .numero{letter-spacing:0}
+.chip-modelo{display:inline-block;font-size:.68rem;font-weight:700;padding:.08rem .45rem;border-radius:5px;text-transform:uppercase;letter-spacing:.05em;border:1px solid transparent}
+.m-eco{background:color-mix(in srgb,var(--verde) 14%,transparent);color:var(--verde);border-color:color-mix(in srgb,var(--verde) 30%,transparent)}
+.m-pro{background:color-mix(in srgb,var(--violeta) 14%,transparent);color:var(--violeta);border-color:color-mix(in srgb,var(--violeta) 30%,transparent)}
+.m-local{background:var(--panel2);color:var(--suave);border-color:var(--borde)}
+/* Tokens usados en Resumen (W12) */
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tok-tarjeta .tok-sub{margin:.1rem 0 0;font-size:.82rem}
+.tok-cuerpo{display:grid;grid-template-columns:minmax(150px,220px) 1fr;gap:1.25rem;align-items:center;margin-top:.5rem}
+.tok-cifras{display:flex;flex-wrap:wrap;gap:1rem 1.5rem;align-items:flex-end}
+.tok-cifra{display:flex;flex-direction:column;gap:.1rem}
+.tok-num{font-size:1.6rem;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.tok-mini{display:flex;gap:1.1rem;margin:0;flex-wrap:wrap}
+.tok-mini div{display:flex;flex-direction:column;gap:.05rem}
+.tok-mini dt{font-size:.72rem;color:var(--suave);text-transform:uppercase;letter-spacing:.04em}
+.tok-mini dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
+.tok-tablas{display:grid;grid-template-columns:1fr 1fr;gap:1.1rem;margin-top:1rem}
+.tok-bloque h4{margin:0 0 .45rem;font-size:.9rem}
+.tok-tabla{width:100%}
+.tok-tabla th{font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:var(--suave)}
+.tok-mod-nombre{margin-left:.45rem;color:var(--suave);font-size:.82rem}
+.tok-avisos{margin-top:.9rem}
+.tok-avisos>p{margin:0 0 .4rem;font-size:.8rem}
+.tok-avisos ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.4rem}
+.tok-aviso{display:flex;align-items:center;gap:.55rem;padding:.5rem .7rem;border-radius:9px;border:1px solid var(--borde);background:var(--panel2);font-size:.85rem}
+.tok-aviso svg{width:18px;height:18px;flex:0 0 auto}
+.tok-aviso span{flex:1;min-width:0}
+.tok-aviso b{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding:.1rem .5rem;border-radius:999px;white-space:nowrap}
+.tok-aviso.a-aviso{border-color:color-mix(in srgb,var(--ambar) 45%,var(--borde))}
+.tok-aviso.a-aviso svg,.tok-aviso.a-aviso b{color:var(--ambar)}
+.tok-aviso.a-aviso b{background:color-mix(in srgb,var(--ambar) 16%,transparent)}
+.tok-aviso.a-critico{border-color:color-mix(in srgb,var(--rojo) 50%,var(--borde))}
+.tok-aviso.a-critico svg,.tok-aviso.a-critico b{color:var(--rojo)}
+.tok-aviso.a-critico b{background:color-mix(in srgb,var(--rojo) 16%,transparent)}
+.barra.gasto.tope-aviso>i{background:var(--ambar)}
+.barra.gasto.tope-critico>i{background:var(--rojo)}
+@media (max-width:860px){.tok-cuerpo{grid-template-columns:1fr}.tok-tablas{grid-template-columns:1fr}}
 """
 
 
@@ -2579,6 +2700,24 @@ class AplicacionWeb:
         tope = sum(e.presupuesto_usd or 0 for e in encargos)
         sin_tope = sum(1 for e in encargos
                        if e.presupuesto_usd is None)
+        tok_entrada = sum(u["tokens_entrada"] for u in usos.values())
+        tok_cache = sum(u["tokens_cache"] for u in usos.values())
+        tok_salida = sum(u["tokens_salida"] for u in usos.values())
+        llamadas_llm = sum(u["llamadas"] for u in usos.values())
+        por_modelo = self.estado.uso_llm_por_nivel(self.empresa_activa_id)
+        # Avisos por tope de encargo (80% / 95%), solo con tope fijado.
+        alertas_tope = []
+        for e in encargos:
+            if not e.presupuesto_usd:
+                continue
+            g = usos.get(e.id, {}).get("gastado_usd", 0.0)
+            pct = 100 * g / e.presupuesto_usd if e.presupuesto_usd else 0.0
+            if pct >= 80:
+                alertas_tope.append({
+                    "encargo_id": e.id, "nombre": e.nombre,
+                    "pct": round(pct, 1), "gastado_usd": round(g, 6),
+                    "tope_usd": round(e.presupuesto_usd, 6),
+                    "nivel": "critico" if pct >= 95 else "aviso"})
         activos = sum(
             1 for e in encargos
             if e.estado in ("creado", "en_curso")
@@ -2594,6 +2733,13 @@ class AplicacionWeb:
             "gasto_usd": round(gasto, 6),
             "tope_usd": round(tope, 6), "sin_tope": sin_tope,
             "costo_por_hallazgo": (gasto / total if total else None),
+            "tokens_entrada": tok_entrada, "tokens_cache": tok_cache,
+            "tokens_salida": tok_salida,
+            "tokens_total": tok_entrada + tok_cache + tok_salida,
+            "llamadas_llm": llamadas_llm,
+            "por_modelo": por_modelo,
+            "alertas_tope": sorted(
+                alertas_tope, key=lambda a: a["pct"], reverse=True),
         }
 
     def benchmark(self) -> dict:
@@ -4168,6 +4314,113 @@ def _postura(app: AplicacionWeb, lang: str, kpis: dict) -> str:
 
 # ----------------------------------------------------------------- páginas
 
+def _tokens_resumen(app: "AplicacionWeb", lang: str, kpis: dict,
+                    encargos: list) -> str:
+    """Tarjeta de tokens usados en Resumen: totales, costo estimado,
+    desglose por modelo (eco/pro/local), por encargo con barra de tope
+    y avisos al 80%/95%. Solo datos reales del estado; se actualiza en
+    vivo por /api/estado (ver _JS_TOKENS). Nunca muestra claves."""
+    t = _TEXTOS[lang]
+    tot = kpis["tokens_total"]
+    entrada = kpis["tokens_entrada"]
+    cache = kpis["tokens_cache"]
+    salida = kpis["tokens_salida"]
+    costo = kpis["gasto_usd"]
+    llamadas = kpis["llamadas_llm"]
+    # Donut entrada/caché/salida (reaprovecha el componente existente).
+    donut = _grafico_donut(
+        [(t["entrada"], entrada, "#3b82f6"),
+         (t["cache"], cache, "#22d3ee"),
+         (t["salida"], salida, "#10b981")],
+        f"{tot:,}", t["tok_total"])
+    # Desglose por modelo.
+    filas_mod = []
+    for m in kpis["por_modelo"]:
+        nivel = m["nivel"] if m["nivel"] in ("eco", "pro", "local") else "eco"
+        sub = (m["tokens_entrada"] + m["tokens_cache"] + m["tokens_salida"])
+        filas_mod.append(
+            f'<tr><td><span class="chip-modelo m-{nivel}">{_esc(nivel)}</span>'
+            f'<span class="tok-mod-nombre">{_esc(m["modelo"])}</span></td>'
+            f'<td class="num">{m["llamadas"]:,}</td>'
+            f'<td class="num">{sub:,}</td>'
+            f'<td class="num">US${m["gastado_usd"]:.4f}</td></tr>')
+    por_modelo_html = "".join(filas_mod) or (
+        f'<tr><td colspan="4" class="suave">{_esc(t["tok_sin_uso"])}</td></tr>')
+    # Por encargo (equivale a por corrida en este panel): barra vs tope.
+    usos = app.estado.uso_llm_por_encargo(app.empresa_activa_id)
+    filas_enc = []
+    for e in encargos[-8:][::-1]:
+        u = usos.get(e.id, {})
+        et = (u.get("tokens_entrada", 0) + u.get("tokens_cache", 0)
+              + u.get("tokens_salida", 0))
+        g = u.get("gastado_usd", 0.0)
+        if e.presupuesto_usd:
+            pct = 100 * g / e.presupuesto_usd
+            clase = ("tope-critico" if pct >= 95
+                     else "tope-aviso" if pct >= 80 else "")
+            tope_cel = (f'{_barra(pct, "gasto " + clase)}'
+                        f'<span class="tenue">{pct:.0f}% · '
+                        f'US${g:.4f} / US${e.presupuesto_usd:.2f}</span>')
+        else:
+            tope_cel = f'<span class="tenue">{_esc(t["sin_tope"])}</span>'
+        filas_enc.append(
+            f'<tr><td><a href="/encargo/{e.id}">#{e.id} '
+            f'{_esc(e.nombre[:46])}</a></td>'
+            f'<td class="num">{et:,}</td>'
+            f'<td class="num">US${g:.4f}</td>'
+            f'<td style="min-width:150px">{tope_cel}</td></tr>')
+    por_encargo_html = "".join(filas_enc) or (
+        f'<tr><td colspan="4" class="suave">{_esc(t["tok_sin_uso"])}</td></tr>')
+    # Avisos de tope (80% / 95%).
+    avisos = []
+    for a in kpis["alertas_tope"]:
+        es95 = a["nivel"] == "critico"
+        avisos.append(
+            f'<li class="tok-aviso {"a-critico" if es95 else "a-aviso"}">'
+            f'{_icono("alerta")}'
+            f'<span><a href="/encargo/{a["encargo_id"]}">#{a["encargo_id"]} '
+            f'{_esc(a["nombre"][:40])}</a> · '
+            f'{a["pct"]:.0f}% · US${a["gastado_usd"]:.4f} / '
+            f'US${a["tope_usd"]:.2f}</span>'
+            f'<b>{_esc(t["tok_aviso_95"] if es95 else t["tok_aviso_80"])}</b>'
+            f'</li>')
+    avisos_html = (
+        f'<div class="tok-avisos"><p class="suave">{_esc(t["tok_aviso_sub"])}</p>'
+        f'<ul>{"".join(avisos)}</ul></div>' if avisos else "")
+    return f"""
+<section class="tarjeta tok-tarjeta" id="tok-resumen"
+ data-ruta="/api/estado">
+<div class="cab"><div><h3>{_esc(t['tok_titulo'])}</h3>
+<p class="suave tok-sub">{_esc(t['tok_sub'])}</p></div>
+<span class="derecha chip" title="{_esc(t['tok_vivo'])}">{_icono('rayo')}
+<span data-tok="llamadas">{llamadas:,}</span> {_esc(t['llamadas'])}</span></div>
+<div class="tok-cuerpo">
+<div class="tok-donut">{donut}</div>
+<div class="tok-cifras">
+<div class="tok-cifra"><span class="tok-num" data-tok="total">{tot:,}</span>
+<span class="suave">{_esc(t['tok_total'])}</span></div>
+<div class="tok-cifra"><span class="tok-num" data-tok="costo">US${costo:.4f}</span>
+<span class="suave">{_esc(t['tok_costo'])}</span></div>
+<dl class="tok-mini">
+<div><dt>{_esc(t['entrada'])}</dt><dd class="num" data-tok="entrada">{entrada:,}</dd></div>
+<div><dt>{_esc(t['cache'])}</dt><dd class="num" data-tok="cache">{cache:,}</dd></div>
+<div><dt>{_esc(t['salida'])}</dt><dd class="num" data-tok="salida">{salida:,}</dd></div>
+</dl></div></div>
+{avisos_html}
+<div class="tok-tablas">
+<div class="tok-bloque"><h4>{_esc(t['tok_por_modelo'])}</h4>
+<div class="tabla-envoltura"><table class="tok-tabla">
+<tr><th>{_esc(t['modelo'])}</th><th class="num">{_esc(t['llamadas'])}</th>
+<th class="num">{_esc(t['tok_total'])}</th><th class="num">{_esc(t['gastado'])}</th></tr>
+<tbody data-tok-modelos>{por_modelo_html}</tbody></table></div></div>
+<div class="tok-bloque"><h4>{_esc(t['tok_por_encargo'])}</h4>
+<div class="tabla-envoltura"><table class="tok-tabla">
+<tr><th>{_esc(t['encargo'])}</th><th class="num">{_esc(t['tok_total'])}</th>
+<th class="num">{_esc(t['gastado'])}</th><th>{_esc(t['kpi_gasto'])}</th></tr>
+{por_encargo_html}</table></div></div>
+</div></section>"""
+
+
 def _resumen(app: AplicacionWeb, lang: str, mensaje: str = "",
              error: str = "") -> bytes:
     t = _TEXTOS[lang]
@@ -4285,9 +4538,10 @@ def _resumen(app: AplicacionWeb, lang: str, mensaje: str = "",
 <th>{_esc(t['hallazgos'])}</th><th>{_esc(t['progreso'])}</th>
 <th>{_esc(t['gastado'])}</th></tr>{recientes_html}</table></div></section>
 {_tarjeta_sistema(app, lang)}
-</div>"""
+</div>
+{_tokens_resumen(app, lang, kpis, encargos)}"""
     return _pagina(app, lang, t["resumen"], cuerpo, activa="/",
-                   scripts=f"<script>{_JS_FEED}</script>")
+                   scripts=f"<script>{_JS_FEED}</script><script>{_JS_TOKENS}</script>")
 
 
 # Compatibilidad con la Fase 7: el dashboard es ahora el Resumen.
@@ -4786,10 +5040,6 @@ html:not(.asis-js) .asis-paso{padding-bottom:2rem;margin-bottom:2rem;border-bott
 .pc-meta{display:flex;flex-wrap:wrap;gap:.35rem 1.25rem;margin:0;padding-top:.75rem;border-top:1px solid var(--borde)}
 .pc-meta dt{font-size:var(--t-xs);color:var(--suave)}
 .pc-meta dd{margin:0;font-weight:600;font-size:var(--t-sm);font-variant-numeric:tabular-nums}
-.chip-modelo{display:inline-block;font-size:.68rem;font-weight:700;padding:.08rem .45rem;border-radius:5px;text-transform:uppercase;letter-spacing:.05em;border:1px solid transparent}
-.m-eco{background:color-mix(in srgb,var(--verde) 14%,transparent);color:var(--verde);border-color:color-mix(in srgb,var(--verde) 30%,transparent)}
-.m-pro{background:color-mix(in srgb,var(--violeta) 14%,transparent);color:var(--violeta);border-color:color-mix(in srgb,var(--violeta) 30%,transparent)}
-.m-local{background:var(--panel2);color:var(--suave);border-color:var(--borde)}
 .pc-pie{display:flex;gap:.5rem;margin-top:auto}
 .pc-aplicar{flex:1;justify-content:center;min-height:2.75rem;height:auto;display:inline-flex;align-items:center;gap:.4rem;text-decoration:none}
 .pc-borrar{min-height:2.75rem;height:auto;display:inline-flex;align-items:center;gap:.35rem;color:var(--rojo)!important}
@@ -5991,7 +6241,8 @@ _CONTADOR_GRAFO = itertools.count(1)
 # Diseños del grafo que se cambian en la página (el servidor dibuja
 # "flujo"; los demás se calculan en el navegador sobre los mismos nodos).
 _DISENOS_GRAFO = ("flujo", "radial", "viva", "arbol", "constelacion",
-                  "terminal", "nucleo", "ataque")
+                  "terminal", "nucleo", "ataque", "matriz", "circuito",
+                  "radar", "telarana")
 
 
 def _mezclar_color(color: str, otro: str, fraccion: float) -> str:
@@ -6257,7 +6508,8 @@ _JS_GRAFO = r"""
 
   var CLAVE_DISENO = "op-grafo-diseno";
   var DISENOS = ["flujo", "radial", "viva", "arbol", "constelacion",
-                 "terminal", "nucleo", "ataque"];
+                 "terminal", "nucleo", "ataque", "matriz", "circuito",
+                 "radar", "telarana"];
   // Etapa del mapa de ataque: objetivo → servicio → endpoint → hallazgo
   // → credencial (los nodos de directorio cuentan como servicio).
   function etapa(tipo) {
@@ -6448,6 +6700,16 @@ _JS_GRAFO = r"""
     function soltar(evento) { punteros.delete(evento.pointerId); }
     svg.addEventListener("pointerup", soltar);
     svg.addEventListener("pointercancel", soltar);
+    // Telaraña viva: el cursor empuja los nodos cercanos (sin arrastrar).
+    svg.addEventListener("pointermove", function (evento) {
+      if (estado.diseno !== "telarana" || punteros.size) {
+        raton = null; return;
+      }
+      var p = aSvg(evento.clientX, evento.clientY);
+      raton = [(p.x - tx) / escala, (p.y - ty) / escala];
+      asegurar();
+    });
+    svg.addEventListener("pointerleave", function () { raton = null; });
     raiz.querySelectorAll("[data-zoom]").forEach(function (boton) {
       boton.addEventListener("click", function () {
         var accion = boton.dataset.zoom;
@@ -6518,10 +6780,12 @@ _JS_GRAFO = r"""
           var o = n.original;
           etiquetaEn(n, parseFloat(o.x || 0), parseFloat(o.y || 0),
                      o.a || "middle", 0, o.a === "start" ? 178 : 112);
-        } else if (diseno === "terminal" || diseno === "ataque") {
+        } else if (diseno === "terminal" || diseno === "ataque"
+                   || diseno === "circuito") {
           etiquetaEn(n, n.r + 8, 4, "start", 0,
                      diseno === "terminal" ? 132 : 150);
-        } else if (diseno === "radial" || diseno === "nucleo") {
+        } else if (diseno === "radial" || diseno === "nucleo"
+                   || diseno === "radar") {
           var ang = calc.angulos ? calc.angulos[n.id] : undefined;
           if (ang === undefined) {
             etiquetaEn(n, 0, n.r + 15, "middle", 0, 130);
@@ -6972,34 +7236,65 @@ _JS_GRAFO = r"""
     var OPC_CONSTELACION = { repulsion: 850, hueco: 24, largo: 46,
                              resorte: 0.08, gravedad: 0.03, friccion: 0.6,
                              minimo: 0.02 };
+    // Telaraña viva: resortes más fuertes y menos gravedad, para que la
+    // malla se note elástica y reaccione al cursor.
+    var OPC_TELARANA = { repulsion: 950, hueco: 22, largo: 52,
+                         resorte: 0.16, gravedad: 0.018, friccion: 0.72,
+                         minimo: 0.025 };
+    function opcFisica(nombre) {
+      if (nombre === "viva") { return OPC_VIVA; }
+      if (nombre === "telarana") { return OPC_TELARANA; }
+      return OPC_CONSTELACION;
+    }
     function disenoFisico(lista, nombre) {
       var radial = disenoRadial(lista);
       var rnd = aleatorio(hash(nombre + lista.length));
       var semilla = {};
-      var factor = nombre === "viva" ? 0.55 : 0.75;
+      var factor = (nombre === "viva" || nombre === "telarana")
+        ? 0.55 : 0.75;
       lista.forEach(function (n) {
         var p = radial.pos[n.id] || [0, 0];
         semilla[n.id] = [p[0] * factor + (rnd() - 0.5) * 30,
                          p[1] * factor + (rnd() - 0.5) * 30];
       });
       var ticks = lista.length > GRANDE ? 110 : 260;
-      var opc = nombre === "viva" ? OPC_VIVA : OPC_CONSTELACION;
-      var resultado = simular(lista, semilla, ticks, opc);
+      var resultado = simular(lista, semilla, ticks, opcFisica(nombre));
       var pos = {};
       resultado.P.forEach(function (p) { pos[p.n.id] = [p.x, p.y]; });
       return { diseno: nombre, pos: pos };
     }
+    // Matriz: rejilla ordenada; el fondo de lluvia y el barrido los pone
+    // el CSS. Los nodos se colocan por filas y columnas.
+    function disenoMatriz(lista) {
+      var pos = {}, n = lista.length;
+      var cols = Math.max(1, Math.ceil(Math.sqrt(n * 1.6)));
+      var PX = 150, PY = 92;
+      lista.forEach(function (nodo, i) {
+        var c = i % cols, f = Math.floor(i / cols);
+        pos[nodo.id] = [(c - (cols - 1) / 2) * PX,
+                        (f - (Math.ceil(n / cols) - 1) / 2) * PY];
+      });
+      return { diseno: "matriz", pos: pos };
+    }
     function calcular(nombre, lista) {
       if (nombre === "radial") { return disenoRadial(lista); }
+      if (nombre === "radar") {
+        var rr = disenoRadial(lista); rr.diseno = "radar"; return rr;
+      }
       if (nombre === "arbol") {
         var r = disenoArbol(lista); ultimoArbol = r.arbol; return r;
       }
-      if (nombre === "viva" || nombre === "constelacion") {
+      if (nombre === "viva" || nombre === "constelacion"
+          || nombre === "telarana") {
         return disenoFisico(lista, nombre);
       }
       if (nombre === "terminal") { return disenoTerminal(lista); }
       if (nombre === "nucleo") { return disenoNucleo(lista); }
       if (nombre === "ataque") { return disenoAtaque(lista); }
+      if (nombre === "circuito") {
+        var rc = disenoAtaque(lista); rc.diseno = "circuito"; return rc;
+      }
+      if (nombre === "matriz") { return disenoMatriz(lista); }
       var pos = {};
       lista.forEach(function (n) { pos[n.id] = [n.bx, n.by]; });
       return { diseno: "flujo", pos: pos };
@@ -7016,7 +7311,9 @@ _JS_GRAFO = r"""
                 arbol: [60, 50, 180, 60], viva: [90, 60, 90, 70],
                 constelacion: [100, 70, 100, 80],
                 terminal: [70, 60, 170, 60], nucleo: [170, 70, 170, 70],
-                ataque: [80, 110, 190, 60] }[estado.diseno]
+                ataque: [80, 110, 190, 60], circuito: [80, 110, 190, 60],
+                radar: [170, 60, 170, 70], matriz: [90, 60, 180, 70],
+                telarana: [100, 70, 100, 80] }[estado.diseno]
         || [60, 60, 60, 60];
       x0 -= m[0]; y0 -= m[1]; x1 += m[2]; y1 += m[3];
       var ancho = svg.clientWidth || 1000, alto = svg.clientHeight || 620;
@@ -7035,7 +7332,8 @@ _JS_GRAFO = r"""
       guias.forEach(function (g) { g.remove(); });
       guias = [];
       if (!capaGuias || !molde
-          || (calc.diseno !== "radial" && calc.diseno !== "nucleo")) { return; }
+          || (calc.diseno !== "radial" && calc.diseno !== "nucleo"
+              && calc.diseno !== "radar")) { return; }
       var centro = [0, 0];
       if (calc.diseno === "nucleo" && calc.centro) {
         [calc.centro + 16, calc.centro + 34].forEach(function (radio, i) {
@@ -7133,6 +7431,7 @@ _JS_GRAFO = r"""
 
     // ----------------------------------------- transición y bucle
     var tween = null, sim = null, rafId = 0, sucio = false, enVista = true;
+    var raton = null;  // posición del cursor en coordenadas del grafo
     var observador = null;
     if (window.IntersectionObserver) {
       observador = new IntersectionObserver(function (entradas) {
@@ -7187,18 +7486,40 @@ _JS_GRAFO = r"""
       }
       return true;
     }
+    function vivaDinamica() {
+      return estado.diseno === "viva" || estado.diseno === "telarana";
+    }
     function arrancarSim() {
-      if (estado.diseno !== "viva") { sim = null; return; }
+      if (!vivaDinamica()) { sim = null; return; }
       var semilla = {};
       visibles.forEach(function (n) { semilla[n.id] = [n.x, n.y]; });
-      sim = simular(visibles, semilla, 0, OPC_VIVA);
-      sim.alfa = 0.06;
+      sim = simular(visibles, semilla, 0, opcFisica(estado.diseno));
+      // La telaraña no se "apaga": mantiene una vibración viva constante.
+      sim.alfa = estado.diseno === "telarana" ? 0.12 : 0.06;
       asegurar();
     }
     function pasoVivo(ahora) {
       if (!sim) { return; }
-      paso(sim.P, sim.E, sim.alfa, OPC_VIVA, grande ? 0 : ahora);
-      sim.alfa = Math.max(OPC_VIVA.minimo, sim.alfa * 0.985);
+      var opc = opcFisica(estado.diseno);
+      paso(sim.P, sim.E, sim.alfa, opc, grande ? 0 : ahora);
+      if (estado.diseno === "telarana") {
+        // Resortes sin apagarse del todo + empuje suave desde el cursor.
+        sim.alfa = Math.max(0.05, sim.alfa * 0.992);
+        if (raton && !grande) {
+          for (var i = 0; i < sim.P.length; i++) {
+            var p = sim.P[i];
+            var dx = p.x - raton[0], dy = p.y - raton[1];
+            var d2 = dx * dx + dy * dy;
+            if (d2 < 14000 && d2 > 1) {
+              var fuerza = (1 - d2 / 14000) * 1.1;
+              var d = Math.sqrt(d2);
+              p.vx += dx / d * fuerza; p.vy += dy / d * fuerza;
+            }
+          }
+        }
+      } else {
+        sim.alfa = Math.max(opc.minimo, sim.alfa * 0.985);
+      }
       sim.P.forEach(function (p) { p.n.x = p.x; p.n.y = p.y; });
       sucio = true;
     }
@@ -7213,8 +7534,9 @@ _JS_GRAFO = r"""
       if (!tween && (!enVista || document.hidden)) { return; }
       var seguir = false;
       if (tween) { seguir = avanzarTween(ahora) || !!tween; }
-      else if (sim && estado.diseno === "viva" && !estado.pausado
-               && (!grande || sim.alfa > OPC_VIVA.minimo)) {
+      else if (sim && vivaDinamica() && !estado.pausado
+               && (estado.diseno === "telarana"
+                   || !grande || sim.alfa > OPC_VIVA.minimo)) {
         pasoVivo(ahora); seguir = true;
       }
       if (sucio) { dibujar(); sucio = false; }
@@ -7333,14 +7655,14 @@ _JS_GRAFO = r"""
       colocarEtiquetas(calc);
       dibujarGuias(calc);
       dibujarEtapas(calc);
-      if (estado.diseno === "viva" && sim && !opc.ajustar) {
+      if (vivaDinamica() && sim && !opc.ajustar) {
         arrancarSim(); sim.alfa = 0.35; return;
       }
       sim = null;
       animarA(calc.pos, {
         vb: opc.ajustar ? ajustarVb(calc.pos) : null,
         zoom: opc.ajustar ? { e: 1, tx: 0, ty: 0 } : null,
-        dur: opc.dur, fin: estado.diseno === "viva" ? arrancarSim : null });
+        dur: opc.dur, fin: vivaDinamica() ? arrancarSim : null });
     }
     function cambiarDiseno(nombre, opc) {
       opc = opc || {};
@@ -9278,6 +9600,78 @@ _JS_TRAFICO = r"""
   pintarLista();
 })();
 """
+
+_JS_TOKENS = r"""
+(function () {
+  var caja = document.getElementById('tok-resumen');
+  if (!caja || !window.fetch) return;
+  var es = (document.documentElement.lang || 'es').slice(0, 2) !== 'en';
+  function miles(n) {
+    try { return Number(n || 0).toLocaleString(es ? 'es' : 'en'); }
+    catch (x) { return String(n || 0); }
+  }
+  function usd(n) { return 'US$' + Number(n || 0).toFixed(4); }
+  function set(clave, texto) {
+    var el = caja.querySelector('[data-tok="' + clave + '"]');
+    if (el) el.textContent = texto;
+  }
+  function chipModelo(nivel, modelo) {
+    var td = document.createElement('td');
+    var chip = document.createElement('span');
+    chip.className = 'chip-modelo m-' + (['eco', 'pro', 'local'].indexOf(nivel) >= 0 ? nivel : 'eco');
+    chip.textContent = nivel;
+    var nom = document.createElement('span');
+    nom.className = 'tok-mod-nombre';
+    nom.textContent = modelo;
+    td.appendChild(chip); td.appendChild(nom);
+    return td;
+  }
+  function celNum(txt) {
+    var td = document.createElement('td');
+    td.className = 'num';
+    td.textContent = txt;
+    return td;
+  }
+  function pintarModelos(filas) {
+    var cuerpo = caja.querySelector('[data-tok-modelos]');
+    if (!cuerpo) return;
+    cuerpo.textContent = '';
+    if (!filas || !filas.length) return;
+    filas.forEach(function (m) {
+      var sub = (m.tokens_entrada || 0) + (m.tokens_cache || 0) + (m.tokens_salida || 0);
+      var tr = document.createElement('tr');
+      tr.appendChild(chipModelo(m.nivel, m.modelo));
+      tr.appendChild(celNum(miles(m.llamadas)));
+      tr.appendChild(celNum(miles(sub)));
+      tr.appendChild(celNum(usd(m.gastado_usd)));
+      cuerpo.appendChild(tr);
+    });
+  }
+  function aplicar(k) {
+    if (!k) return;
+    set('total', miles(k.tokens_total));
+    set('entrada', miles(k.tokens_entrada));
+    set('cache', miles(k.tokens_cache));
+    set('salida', miles(k.tokens_salida));
+    set('llamadas', miles(k.llamadas_llm));
+    set('costo', usd(k.gasto_usd));
+    pintarModelos(k.por_modelo);
+  }
+  function consultar() {
+    if (document.hidden) return;
+    fetch('/api/estado', {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (d) { aplicar(d.kpis); })
+      .catch(function () {});
+  }
+  var visible = true;
+  if (window.IntersectionObserver) {
+    new IntersectionObserver(function (e) { visible = e[0].isIntersecting; }).observe(caja);
+  }
+  setInterval(function () { if (visible) consultar(); }, 10000);
+})();
+"""
+
 
 _JS_FEED = r"""
 (function () {

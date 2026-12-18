@@ -20,7 +20,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-Apache--2.0-blue" alt="Licencia Apache-2.0"></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab" alt="Python 3.11 o superior">
   <img src="https://img.shields.io/badge/estado-Fase%2013%20%C2%B7%20post-explotaci%C3%B3n-orange" alt="Estado: Fase 13, post-explotación de laboratorio">
-  <img src="https://img.shields.io/badge/pruebas-518%20OK-brightgreen" alt="Pruebas: 518 OK">
+  <img src="https://img.shields.io/badge/pruebas-528%20OK-brightgreen" alt="Pruebas: 528 OK">
   <img src="https://img.shields.io/badge/idiomas-espa%C3%B1ol%20%C2%B7%20English-red" alt="Idiomas: español e inglés">
 </p>
 
@@ -58,7 +58,7 @@ Español latinoamericano por defecto; inglés en la portada, la CLI (`--lang en`
 
 | Métrica | Resultado medido |
 |---|---|
-| Pruebas automatizadas | **518/518 OK** |
+| Pruebas automatizadas | **528/528 OK** |
 | Benchmark web (Juice Shop, corrida 17) | Índice **94.2**, cobertura y evidencia 100 %, US$0.0218 |
 | Línea base ARTEX (mismo blanco) | Índice 91.2, ~US$1.43 |
 | Laboratorio AD real (Fase AD-Lab, Samba) | **15/15 hallazgos (100 %)** en el VPS del operador |

@@ -22,11 +22,13 @@ def _detalle(html: str) -> dict:
 
 
 class TestSelectorDisenos(unittest.TestCase):
-    def test_ocho_disenos_con_selector_visible(self):
+    def test_doce_disenos_con_selector_visible(self):
         html = _grafo_svg(grafo_sintetico(), "es")
         self.assertEqual(_DISENOS_GRAFO, ("flujo", "radial", "viva",
                                           "arbol", "constelacion",
-                                          "terminal", "nucleo", "ataque"))
+                                          "terminal", "nucleo", "ataque",
+                                          "matriz", "circuito", "radar",
+                                          "telarana"))
         self.assertIn('class="grafo-disenos" role="group" '
                       'aria-label="Diseño del grafo"', html)
         for clave, nombre in (("flujo", "Flujo"), ("radial", "Radial"),
@@ -34,7 +36,11 @@ class TestSelectorDisenos(unittest.TestCase):
                               ("constelacion", "Constelación"),
                               ("terminal", "Terminal hacker"),
                               ("nucleo", "Núcleo Prime"),
-                              ("ataque", "Mapa de ataque")):
+                              ("ataque", "Mapa de ataque"),
+                              ("matriz", "Matriz"),
+                              ("circuito", "Circuito"),
+                              ("radar", "Radar"),
+                              ("telarana", "Telaraña viva")):
             self.assertIn(f'data-diseno="{clave}"', html)
             self.assertIn(f"<span>{nombre}</span>", html)
         # El servidor siempre entrega «flujo» como diseño activo.
