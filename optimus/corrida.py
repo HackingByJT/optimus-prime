@@ -342,8 +342,10 @@ class Corrida:
                 intenso=intenso)
             if tuple(argv_nav) not in ejecutadas:
                 ejecutadas.add(tuple(argv_nav))
-                presupuesto[0] -= min(presupuesto[0],
-                                      10 if intenso else 5)
+                # El crawl headless es una sola acción de sandbox: gasta
+                # una unidad de presupuesto como las demás, para que
+                # acciones_totales siga igualando las acciones ejecutadas.
+                presupuesto[0] -= 1
                 r = self.ejecutor.ejecutar(
                     encargo_id, argv_nav, accion="explotacion",
                     tarea_id=tarea.id, simulacion=False)

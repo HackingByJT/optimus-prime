@@ -1,4 +1,4 @@
-"""Plantillas ejemplo integradas: Website, PC, WiFi y Red interna/AD."""
+"""Plantillas ejemplo integradas: Website, API, Red interna/AD, WiFi y PC."""
 
 from __future__ import annotations
 
@@ -15,9 +15,9 @@ from tests import test_fase9 as _f9
 
 
 class TestPlantillasEjemploUnidad(unittest.TestCase):
-    def test_cuatro_ejemplos_con_contrato_valido_y_vigente(self):
+    def test_cinco_ejemplos_con_contrato_valido_y_vigente(self):
         self.assertEqual(CLAVES_EJEMPLO,
-                         ("website", "pc", "wifi", "red-ad"))
+                         ("website", "api", "red-ad", "wifi", "pc"))
         for ejemplo in plantillas_ejemplo("es"):
             contrato = validar_contrato(ejemplo.contrato)
             self.assertTrue(contrato.vigente(), ejemplo.nombre)
@@ -49,7 +49,7 @@ class TestPlantillasEjemploUnidad(unittest.TestCase):
     def test_seis_idiomas_y_clave_invalida(self):
         for lang in ("es", "en", "zh-CN", "pt-BR", "fr", "de"):
             ejemplos = plantillas_ejemplo(lang)
-            self.assertEqual(len(ejemplos), 4, lang)
+            self.assertEqual(len(ejemplos), 5, lang)
             for ejemplo in ejemplos:
                 validar_contrato(ejemplo.contrato)
                 self.assertTrue(ejemplo.nombre, lang)
@@ -92,7 +92,7 @@ class TestPlantillasEjemploWeb(unittest.TestCase):
         self.assertIn('data-paso-inicial="2"', texto)
         self.assertIn("ejemplo.invalid", texto)
         self.assertIn("Ejemplo · Website", texto)
-        self.assertIn('value="0.50"', texto)
+        self.assertIn('value="1.50"', texto)
         _, texto, _ = self._pedir("/encargos?ejemplo=red-ad&lang=en")
         self.assertIn("lab.optimus.invalid", texto)
         self.assertIn("Internal network", texto)
@@ -113,7 +113,7 @@ class TestPlantillasEjemploWeb(unittest.TestCase):
             "csrf": self.app.csrf()}), 303)
         guardadas = self.app.plantillas()
         self.assertEqual(len(guardadas), 1)
-        self.assertEqual(guardadas[0].nombre, "Ejemplo · WiFi")
+        self.assertEqual(guardadas[0].nombre, "Ejemplo · WiFi / LAN con agente local")
         validar_contrato(guardadas[0].contrato)
         # Otra empresa no la ve.
         otra = self.estado.crear_empresa("Otra")

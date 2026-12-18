@@ -60,6 +60,8 @@ from .modelos import ErrorModelo, PerfilModelo
 from .orquestador import Orquestador
 from .plantillas_ejemplo import (CLAVES_EJEMPLO, plantilla_ejemplo,
                                  plantillas_ejemplo)
+from .post_explotacion import (ErrorPostExplotacion, plan_post_explotacion,
+                               registrar_plan, verificar_autorizacion)
 
 HOST_DEFECTO = "127.0.0.1"
 PUERTO_DEFECTO = 8790
@@ -176,6 +178,27 @@ _TEXTOS = {
         "eventos": "Eventos recientes",
         "advertencia": "Solo objetivos propios o con autorización escrita. La web no amplía el alcance: manda el contrato.",
         "corriendo": "corrida en curso",
+        "cc_titulo": "Progreso de la corrida",
+        "cc_trabajando": "Trabajando",
+        "cc_esperando_modelo": "Esperando al modelo",
+        "cc_detenido": "Detenido",
+        "cc_terminado": "Terminado",
+        "cc_inactivo": "Inactivo",
+        "cc_quedan": "quedan",
+        "cc_sin_limite": "sin límite de tiempo",
+        "cc_ultima_hace": "última acción hace",
+        "cc_sin_actividad": "sin actividad hace",
+        "cc_de": "de",
+        "aprobar_prueba": "Aprobar siguiente prueba",
+        "aprobar_prueba_ayuda": "Crea una aprobación de un solo uso "
+        "revalidada contra el contrato y lanza la cadena de "
+        "post-explotación de laboratorio de este hallazgo.",
+        "aprobar_prueba_lanzada": "Prueba aprobada; cadena de "
+        "post-explotación en curso",
+        "aprobar_prueba_denegada": "La puerta denegó la prueba: "
+        "fuera del contrato o acción no permitida",
+        "aprobar_prueba_no_confirmado": "La prueba solo se aprueba "
+        "sobre hallazgos confirmados",
         "clave_presente": "clave en el entorno",
         "clave_ausente": "sin clave en el entorno",
         "gratis": "gratis (local)",
@@ -502,6 +525,27 @@ _TEXTOS = {
         "eventos": "Recent events",
         "advertencia": "Own targets or written authorization only. The web does not widen scope: the contract rules.",
         "corriendo": "run in progress",
+        "cc_titulo": "Run progress",
+        "cc_trabajando": "Working",
+        "cc_esperando_modelo": "Waiting for model",
+        "cc_detenido": "Stopped",
+        "cc_terminado": "Finished",
+        "cc_inactivo": "Idle",
+        "cc_quedan": "left",
+        "cc_sin_limite": "no time limit",
+        "cc_ultima_hace": "last action",
+        "cc_sin_actividad": "no activity for",
+        "cc_de": "of",
+        "aprobar_prueba": "Approve next test",
+        "aprobar_prueba_ayuda": "Creates a one-use approval "
+        "re-validated against the contract and launches this "
+        "finding's lab post-exploitation chain.",
+        "aprobar_prueba_lanzada": "Test approved; post-exploitation "
+        "chain running",
+        "aprobar_prueba_denegada": "The gate denied the test: out of "
+        "contract or action not allowed",
+        "aprobar_prueba_no_confirmado": "The test is only approved on "
+        "confirmed findings",
         "clave_presente": "key in environment",
         "clave_ausente": "no key in environment",
         "gratis": "free (local)",
@@ -1153,6 +1197,17 @@ padding:.1rem .55rem;border-radius:6px;background:color-mix(in srgb,var(--verde)
 .grafo-vivo i{width:6px;height:6px;border-radius:50%;background:var(--verde);animation:latido 1.8s infinite}
 .grafo-recargar{height:1.75rem;padding:0 .7rem;font-size:.76rem}
 .grafo-red .oculto{display:none!important}
+.corrida-contador{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .9rem;margin:.5rem 0 .2rem;padding:.55rem .8rem;border:1px solid var(--borde);border-radius:var(--r-m);background:var(--panel2)}
+.corrida-contador .cc-chip{display:inline-flex;align-items:center;gap:.45rem;font-weight:600;font-size:var(--t-s)}
+.corrida-contador .cc-chip i{width:8px;height:8px;border-radius:50%;background:var(--suave);flex:none}
+.corrida-contador.estado-trabajando .cc-chip i{background:var(--verde);animation:latido 1.8s infinite}
+.corrida-contador.estado-esperando_modelo .cc-chip i{background:var(--ambar);animation:latido 1.8s infinite}
+.corrida-contador.estado-detenido .cc-chip i{background:var(--rojo)}
+.corrida-contador.estado-terminado .cc-chip i{background:var(--azul)}
+.corrida-contador .cc-reloj{font-variant-numeric:tabular-nums;font-weight:600;letter-spacing:.02em}
+.corrida-contador .cc-act{font-size:var(--t-xs)}
+.corrida-contador .cc-act.alerta{color:var(--ambar);font-weight:600}
+@media (prefers-reduced-motion:reduce){.corrida-contador .cc-chip i{animation:none}}
 .grafo-escenario:fullscreen{background:var(--fondo);display:flex;align-items:center;padding:1rem}
 .grafo-escenario:fullscreen .grafo-svg{height:100%;max-height:100vh}
 .grafo-controles{position:absolute;z-index:2;top:.7rem;left:.7rem;display:flex;flex-direction:column;gap:0;border:1px solid var(--borde);
@@ -1726,6 +1781,9 @@ background:var(--panel2);border:1px solid var(--borde);border-radius:var(--r-m)}
 .informe-dos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
 .informe-ataque,.informe-correccion,.informe-defensa{padding:.9rem 1rem;border:1px solid var(--borde);border-radius:var(--r-m);border-left:3px solid var(--c)}
 .informe-ataque{--c:var(--critica)}.informe-correccion{--c:var(--verde)}.informe-defensa{--c:var(--energia)}
+.informe-aprobar form{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap}
+.informe-aprobar .suave{font-size:.82rem;max-width:46ch}
+.informe-aprobar button{min-height:44px}
 /* ---- feed, toasts y paleta ---- */
 .feed li{font-size:var(--t-sm)}
 .toast{border-radius:12px;box-shadow:var(--sombra3);padding:.8rem 1rem;font-size:var(--t-sm);animation:toast-entrar .28s var(--curva)}
@@ -1897,6 +1955,12 @@ def _esc(valor: object) -> str:
 # Ventanas para considerar que un encargo "está trabajando" (grafo animado).
 _VENTANA_ACTIVIDAD_S = 120.0
 _VENTANA_TAREA_S = 900.0
+# Eventos que delatan una corrida de verdad en marcha (no creación ni
+# configuración del encargo): base del estado "trabajando" del contador.
+_ACTIVIDAD_TIPOS = frozenset({
+    "accion", "accion_sandbox", "corrida", "hallazgo", "detectores",
+    "navegador_headless", "llamada_modelo", "modelo_degradado",
+    "post_explotacion", "aprobacion_consumida"})
 
 
 # ------------------------------------------------- Fase W1: datos en vivo
@@ -1971,6 +2035,10 @@ class AplicacionWeb:
         # W8: contraseñas de cuentas de prueba solo en memoria de la
         # sesión del panel; nunca en SQLite, plantillas ni evidencia.
         self._cuentas_sesion: dict[int, list[dict]] = {}
+        # Pausa entre pasos de la cadena de post-explotación, para que
+        # el avance se vea en vivo con el contador. Las pruebas la bajan
+        # a 0 para terminar sin esperar.
+        self._post_paso_s = 0.6
 
     # -- autenticación ----------------------------------------------------
 
@@ -2347,7 +2415,8 @@ class AplicacionWeb:
                     "hash_evidencia": None, "hallazgo_id": h.id,
                     "severidad": h.severidad})
         tipos = ("accion", "corrida", "denegacion", "detectores",
-                 "hallazgo", "encargo_completado", "parada_global")
+                 "hallazgo", "encargo_completado", "parada_global",
+                 "parada_tiempo", "post_explotacion")
         for d in self.estado.eventos_recientes(
                 limite, encargo_id=encargo_id, tipos=tipos,
                 empresa_id=self.empresa_activa_id):
@@ -2807,7 +2876,8 @@ class AplicacionWeb:
         if limite:
             def _parar_por_tiempo():
                 if self.corrida_en_curso(encargo_id):
-                    self.orquestador.parada_global(encargo_id)
+                    self.orquestador.parada_global(encargo_id,
+                                                   motivo="tiempo")
             temporizador = threading.Timer(limite * 60, _parar_por_tiempo)
             temporizador.daemon = True
             temporizador.start()
@@ -2837,6 +2907,225 @@ class AplicacionWeb:
             return True
         return (edad < _VENTANA_TAREA_S and bool(
             self.estado.listar_tareas(encargo_id, estado="en_curso")))
+
+    def estado_corrida(self, encargo_id: int) -> dict:
+        """Estado en vivo de la corrida para el contador del panel.
+
+        Solo lectura: tiempo transcurrido/límite, última actividad y un
+        estado real (trabajando / esperando modelo / detenido /
+        terminado / inactivo). Sin secretos; respeta el aislamiento por
+        empresa (encargo_de_empresa lanza 404 fuera de la empresa).
+        """
+        encargo = self.encargo_de_empresa(encargo_id)
+        config = encargo.configuracion or {}
+        limite_min = 0
+        try:
+            limite_min = int(config.get("tiempo_limite_min") or 0)
+        except (TypeError, ValueError):
+            limite_min = 0
+        with self._lock_corridas:
+            registro = dict(self._corridas.get(encargo_id) or {})
+        ahora = time.time()
+        inicio = registro.get("inicio")
+        fin = registro.get("fin")
+        en_curso = registro.get("estado") == "en_curso" \
+            and not encargo.detenido
+        transcurrido = None
+        if inicio is not None:
+            transcurrido = max(0.0, (fin if (fin and not en_curso)
+                                     else ahora) - inicio)
+        recientes = self.estado.eventos_recientes(
+            1, encargo_id=encargo_id, empresa_id=self.empresa_activa_id)
+        ultimo_tipo = None
+        edad = None
+        if recientes:
+            evento = recientes[0]["evento"]
+            ultimo_tipo = evento.tipo
+            try:
+                marca = datetime.fromisoformat(evento.creado)
+                if marca.tzinfo is None:
+                    marca = marca.replace(tzinfo=timezone.utc)
+                edad = max(0.0, (datetime.now(timezone.utc)
+                                 - marca).total_seconds())
+            except (TypeError, ValueError):
+                edad = None
+        if encargo.detenido:
+            estado = "detenido"
+        elif en_curso:
+            if ultimo_tipo in ("llamada_modelo", "modelo_degradado") \
+                    and (edad is None or edad < 90):
+                estado = "esperando_modelo"
+            else:
+                estado = "trabajando"
+        elif registro.get("estado") in ("completada", "fallida"):
+            estado = "terminado"
+        elif (ultimo_tipo in _ACTIVIDAD_TIPOS and edad is not None
+              and edad < _VENTANA_ACTIVIDAD_S):
+            # Corrida lanzada fuera del panel (CLI): la delatan acciones
+            # recientes, no un evento de creación o de configuración.
+            estado = ("esperando_modelo"
+                      if ultimo_tipo in ("llamada_modelo",
+                                         "modelo_degradado")
+                      else "trabajando")
+        else:
+            estado = "inactivo"
+        sin_actividad = bool(
+            estado in ("trabajando", "esperando_modelo")
+            and edad is not None and edad >= 60)
+        return {
+            "encargo_id": encargo_id,
+            "estado": estado,
+            "en_curso": en_curso,
+            "modo": registro.get("modo"),
+            "ahora_epoch": ahora,
+            "inicio_epoch": inicio,
+            "fin_epoch": fin if not en_curso else None,
+            "transcurrido_s": (round(transcurrido, 1)
+                               if transcurrido is not None else None),
+            "limite_s": limite_min * 60 if limite_min else None,
+            "ultimo_tipo": ultimo_tipo,
+            "ultimo_hace_s": round(edad, 1) if edad is not None else None,
+            "sin_actividad": sin_actividad,
+            "resumen": registro.get("resumen"),
+        }
+
+    def aprobar_prueba_hallazgo(self, hallazgo_id: int) -> dict:
+        """Aprueba una prueba de un solo uso sobre un hallazgo confirmado
+        y lanza su cadena de post-explotación de laboratorio (Fase 13).
+
+        La aprobación se revalida tres veces contra el contrato (al
+        solicitar, al resolver y al consumir): objetivo, acción y ritmo
+        dentro de alcance; lo prohibido o fuera de contrato nace denegado
+        y nunca es aprobable. Todo queda en la cadena de evidencia
+        SHA-256. Respeta el aislamiento por empresa (encargo_de_empresa
+        lanza 404 fuera de la empresa).
+        """
+        hallazgo = self.estado.obtener_hallazgo(hallazgo_id)
+        encargo = self.encargo_de_empresa(hallazgo.encargo_id)
+        base = {"encargo_id": encargo.id, "hallazgo_id": hallazgo_id}
+        if hallazgo.estado != "confirmado":
+            return {**base, "ok": False, "motivo": "no_confirmado"}
+        contrato = self.orquestador.contrato_de(encargo.id)
+        # 1) La fase exige ventana vigente, post_explotacion permitida y
+        #    exfiltración/destrucción prohibidas: si no, nace denegada.
+        try:
+            verificar_autorizacion(contrato)
+        except ErrorPostExplotacion as exc:
+            self.orquestador.registrar_evento(
+                encargo.id, "denegacion",
+                f"Prueba desde el hallazgo #{hallazgo_id} denegada: {exc}",
+                {"hallazgo_id": hallazgo_id, "motivo": str(exc)})
+            return {**base, "ok": False, "motivo": "denegada",
+                    "detalle": str(exc)}
+        # 2) Aprobación de un solo uso; la puerta valida objetivo/acción/
+        #    ritmo. Fuera de alcance => estado "denegada".
+        aprob = self.orquestador.solicitar_aprobacion(
+            encargo.id, (hallazgo.host or "").strip(), "post_explotacion",
+            puerto=hallazgo.puerto,
+            descripcion=(f"Post-explotación del hallazgo #{hallazgo_id}: "
+                         f"{hallazgo.titulo}")[:300])
+        if aprob.estado == "denegada":
+            return {**base, "ok": False, "motivo": "denegada",
+                    "detalle": aprob.motivo, "aprobacion_id": aprob.id}
+        # 3) El clic del operador ES la decisión de aprobar (se revalida).
+        aprob = self.orquestador.resolver_aprobacion(
+            aprob.id, aprobar=True,
+            motivo="prueba aprobada desde el hallazgo")
+        if aprob.estado != "aprobada":
+            return {**base, "ok": False, "motivo": "denegada",
+                    "detalle": aprob.motivo, "aprobacion_id": aprob.id}
+        self._lanzar_cadena_post(encargo.id, hallazgo, aprob.id)
+        return {**base, "ok": True, "aprobacion_id": aprob.id}
+
+    def _lanzar_cadena_post(self, encargo_id: int, hallazgo,
+                            aprobacion_id: int) -> None:
+        """Ejecuta la cadena de post-explotación en segundo plano, con el
+        contador en vivo. Consume el permiso de un solo uso y, por cada
+        paso, deja un evento en la cadena SHA-256; se detiene si el
+        operador para el encargo."""
+        with self._lock_corridas:
+            actual = self._corridas.get(encargo_id)
+            if actual and actual.get("estado") == "en_curso":
+                registro = None  # no pisar una corrida en curso
+            else:
+                registro = {
+                    "estado": "en_curso", "modo": "post_explotacion",
+                    "placeholders_sin_sustituir": [],
+                    "inicio": time.time(), "fin": None,
+                    "resumen": None, "error": None,
+                }
+                self._corridas[encargo_id] = registro
+
+        def _correr() -> None:
+            try:
+                decision = self.orquestador.consumir_aprobacion(
+                    aprobacion_id)
+                if not decision.permitido:
+                    if registro is not None:
+                        registro.update(error=decision.motivo)
+                    return
+                contrato = self.orquestador.contrato_de(encargo_id)
+                datos = {"hallazgos": [{
+                    "titulo": hallazgo.titulo, "clase": "",
+                    "descripcion": hallazgo.descripcion,
+                    "evidencia": hallazgo.evidencia,
+                    "severidad": hallazgo.severidad,
+                    "host": hallazgo.host, "puerto": hallazgo.puerto}]}
+                plan = plan_post_explotacion(contrato, datos)
+                registrar_plan(self.estado, encargo_id, plan)
+                cadenas = plan["cadenas"]
+                self.orquestador.registrar_evento(
+                    encargo_id, "post_explotacion",
+                    f"Cadena de post-explotación del hallazgo "
+                    f"«{hallazgo.titulo[:80]}»: {len(cadenas)} cadena(s) "
+                    f"demostrada(s) sin daño "
+                    f"(sha256={plan['evidencia_sha256'][:16]}…)",
+                    {"hallazgo_id": hallazgo.id,
+                     "aprobacion_id": aprobacion_id,
+                     "cadenas": [c["id"] for c in cadenas],
+                     "evidencia_sha256": plan["evidencia_sha256"]})
+                total = sum(len(c["pasos"]) for c in cadenas)
+                hechos = 0
+                for cadena in cadenas:
+                    if self.estado.obtener_encargo(encargo_id).detenido:
+                        break
+                    for paso in cadena["pasos"]:
+                        if self.estado.obtener_encargo(
+                                encargo_id).detenido:
+                            break
+                        hechos += 1
+                        self.orquestador.registrar_evento(
+                            encargo_id, "post_explotacion",
+                            f"[{cadena['id']} · {paso['fase']}] "
+                            f"{str(paso['accion'])[:200]}",
+                            {"hallazgo_id": hallazgo.id,
+                             "cadena": cadena["id"], "fase": paso["fase"],
+                             "paso": hechos, "pasos_totales": total})
+                        if self._post_paso_s:
+                            time.sleep(self._post_paso_s)
+                if registro is not None:
+                    registro.update(resumen={
+                        "cadenas": len(cadenas), "pasos": hechos,
+                        "evidencia_sha256": plan["evidencia_sha256"]})
+            except ErrorPostExplotacion as exc:
+                self.orquestador.registrar_evento(
+                    encargo_id, "denegacion",
+                    f"Post-explotación detenida: {exc}",
+                    {"hallazgo_id": hallazgo.id, "motivo": str(exc)})
+                if registro is not None:
+                    registro.update(error=str(exc))
+            except Exception as exc:  # queda visible en el panel
+                if registro is not None:
+                    registro.update(error=str(exc))
+            finally:
+                if registro is not None:
+                    registro.update(estado="completada", fin=time.time())
+
+        hilo = threading.Thread(
+            target=_correr, daemon=True,
+            name=f"optimus-post-{encargo_id}")
+        hilo.start()
+        self._hilo_post = hilo  # las pruebas lo esperan con join()
 
     def generar_informe(self, encargo_id: int) -> Path:
         self.encargo_de_empresa(encargo_id)
@@ -3076,6 +3365,7 @@ def _pagina(app: AplicacionWeb, lang: str, titulo: str, cuerpo: str,
 <script>{_JS_TEMA}</script>
 <script>{_JS_W1}</script>
 <script>{_JS_W6}</script>
+<script>{_JS_CONTADOR}</script>
 {scripts}
 </body></html>"""
     return documento.encode("utf-8")
@@ -3583,7 +3873,9 @@ def _kpi(etiqueta: str, numero: str, detalle: str = "",
 
 _COLORES_SPARK = {"": "#3b82f6", "verde": "#10b981", "violeta": "#8b5cf6",
                   "ambar": "#f59e0b", "cian": "#22d3ee", "rojo": "#ef4444"}
-_TIPOS_FEED = {"denegacion", "hallazgo", "corrida", "accion"}
+_TIPOS_FEED = {"denegacion", "hallazgo", "corrida", "accion",
+               "parada_global", "parada_tiempo", "post_explotacion",
+               "aprobacion_aprobada", "aprobacion_consumida"}
 
 
 def _item_feed(dato: dict, largo: int = 180, completo: bool = False) -> str:
@@ -5438,8 +5730,29 @@ def _detalle_hallazgo(app: AplicacionWeb, lang: str, dato: dict) -> str:
 · {_esc(defensa['prioridad']['plazo_sugerido'])}</p>
 <h5>{_esc(t['deteccion'])}</h5>
 <pre>{_esc(defensa['regla_deteccion'])}</pre></section>
+{_aprobar_prueba_html(app, lang, h)}
 </div>
 </details>"""
+
+
+def _aprobar_prueba_html(app: AplicacionWeb, lang: str, h) -> str:
+    """Botón «Aprobar siguiente prueba» solo en hallazgos confirmados.
+
+    Crea una aprobación de un solo uso y lleva al detalle del encargo,
+    donde el contador del punto 1 muestra el avance en vivo y el botón
+    de parada queda siempre visible."""
+    if h.estado != "confirmado":
+        return ""
+    t = _TEXTOS[lang]
+    return (
+        f'<section class="informe-aprobar"><form method="post" '
+        f'action="/hallazgo/{h.id}/aprobar">'
+        f'<input type="hidden" name="csrf" value="{app.csrf()}">'
+        f'<button class="exito" type="submit" '
+        f'title="{_esc(t["aprobar_prueba_ayuda"])}">'
+        f'{_icono("rayo")} {_esc(t["aprobar_prueba"])}</button>'
+        f'<span class="suave">{_esc(t["aprobar_prueba_ayuda"])}</span>'
+        f'</form></section>')
 
 
 def _hallazgos(app: AplicacionWeb, lang: str, consulta: dict) -> bytes:
@@ -8296,6 +8609,69 @@ def _ajustes(app: AplicacionWeb, lang: str, mensaje: str = "",
     return _pagina(app, lang, t["ajustes"], cuerpo, activa="/ajustes")
 
 
+def _mmss(segundos: float) -> str:
+    """Formato mm:ss (o h:mm:ss si pasa de una hora) para el contador."""
+    total = int(max(0, segundos))
+    if total >= 3600:
+        return f"{total // 3600}:{(total % 3600) // 60:02d}:{total % 60:02d}"
+    return f"{total // 60:02d}:{total % 60:02d}"
+
+
+def _contador_corrida(app: AplicacionWeb, lang: str, encargo_id: int,
+                      snap: dict) -> str:
+    """Contador en vivo: transcurrido/límite y actividad de la corrida.
+
+    Pinta un estado inicial legible sin JavaScript; el script del panel
+    lo actualiza cada segundo y consulta ``/api/corrida`` (solo lectura).
+    """
+    t = _TEXTOS[lang]
+    estados = {
+        "trabajando": t["cc_trabajando"],
+        "esperando_modelo": t["cc_esperando_modelo"],
+        "detenido": t["cc_detenido"],
+        "terminado": t["cc_terminado"],
+        "inactivo": t["cc_inactivo"],
+    }
+    estado = snap["estado"]
+    transcurrido = snap["transcurrido_s"]
+    limite = snap["limite_s"]
+    if transcurrido is not None:
+        reloj = _mmss(transcurrido)
+        if limite:
+            reloj += (f" / {_mmss(limite)} · {t['cc_quedan']} "
+                      f"{_mmss(max(0, limite - transcurrido))}")
+        else:
+            reloj += f" · {t['cc_sin_limite']}"
+    else:
+        reloj = "—"
+    hace = snap["ultimo_hace_s"]
+    if snap["sin_actividad"] and hace is not None:
+        act = f"{t['cc_sin_actividad']} {int(hace)}s"
+    elif hace is not None:
+        act = f"{t['cc_ultima_hace']} {int(hace)}s"
+    else:
+        act = ""
+    textos = json.dumps({
+        "estados": estados,
+        "quedan": t["cc_quedan"], "sin_limite": t["cc_sin_limite"],
+        "ultima": t["cc_ultima_hace"], "sin_actividad": t["cc_sin_actividad"],
+    }, ensure_ascii=False).replace("</", "<\\/")
+    return (
+        f'<div class="corrida-contador estado-{_esc(estado)}" '
+        f'id="corrida-contador" data-encargo="{encargo_id}" '
+        f'data-transcurrido="{"" if transcurrido is None else transcurrido}" '
+        f'data-limite="{"" if not limite else limite}" '
+        f'data-encurso="{"1" if snap["en_curso"] else "0"}" '
+        f'data-estado="{_esc(estado)}" role="status" aria-live="polite" '
+        f'aria-label="{_esc(t["cc_titulo"])}">'
+        f'<span class="cc-chip" data-cc-estado><i aria-hidden="true"></i>'
+        f'{_esc(estados.get(estado, estado))}</span>'
+        f'<span class="cc-reloj" data-cc-reloj>{_esc(reloj)}</span>'
+        f'<span class="cc-act suave" data-cc-act>{_esc(act)}</span>'
+        f'<script type="application/json" data-cc-textos>{textos}</script>'
+        f'</div>')
+
+
 def _detalle(app: AplicacionWeb, lang: str, encargo_id: int,
              mensaje: str = "", error: str = "") -> bytes:
     t = _TEXTOS[lang]
@@ -8353,6 +8729,8 @@ def _detalle(app: AplicacionWeb, lang: str, encargo_id: int,
                f'US${corrida["resumen"]["costo_usd"]:.4f}'
                if corrida.get("resumen") else "")
             + "</p>")
+    contador_html = _contador_corrida(
+        app, lang, encargo_id, app.estado_corrida(encargo_id))
     trafico = app.trafico_evidencia(encargo_id, limite=50)
     trafico_html = "".join(
         f'<article class="trafico-item"><span class="chip">'
@@ -8415,6 +8793,7 @@ def _detalle(app: AplicacionWeb, lang: str, encargo_id: int,
 <div class="rejilla">
 <section class="tarjeta"><h3>#{encargo.id} {_esc(encargo.nombre)}</h3>
 {estado_corrida}
+{contador_html}
 <div class="fila-acciones">
 <form method="post" action="/encargo/{encargo.id}/informe">
 <input type="hidden" name="csrf" value="{app.csrf()}">
@@ -8507,6 +8886,80 @@ def _detalle(app: AplicacionWeb, lang: str, encargo_id: int,
 
 # Feed de actividad en vivo: consulta /api/actividad (misma sesión,
 # solo lectura) y pinta con textContent, nunca innerHTML.
+_JS_CONTADOR = r"""
+(function () {
+  var cc = document.getElementById('corrida-contador');
+  if (!cc || !window.fetch) return;
+  var textos = {};
+  var bloque = cc.querySelector('[data-cc-textos]');
+  try { textos = JSON.parse(bloque.textContent); } catch (e) {}
+  var reloj = cc.querySelector('[data-cc-reloj]');
+  var chip = cc.querySelector('[data-cc-estado]');
+  var act = cc.querySelector('[data-cc-act]');
+  var encargo = cc.dataset.encargo;
+  var base = parseFloat(cc.dataset.transcurrido);
+  var limite = parseFloat(cc.dataset.limite);
+  var enCurso = cc.dataset.encurso === '1';
+  function reloj_ms() {
+    return (window.performance && performance.now)
+      ? performance.now() : Date.now();
+  }
+  var t0 = reloj_ms();
+  function dos(n) {
+    n = Math.max(0, Math.floor(n));
+    var h = Math.floor(n / 3600), m = Math.floor((n % 3600) / 60), s = n % 60;
+    var mm = ('0' + m).slice(-2), ss = ('0' + s).slice(-2);
+    return n >= 3600 ? (h + ':' + mm + ':' + ss) : (mm + ':' + ss);
+  }
+  function pintarReloj() {
+    if (isNaN(base)) { if (reloj) reloj.textContent = '—'; return; }
+    var trans = base + (enCurso ? (reloj_ms() - t0) / 1000 : 0);
+    var txt = dos(trans);
+    if (!isNaN(limite) && limite > 0) {
+      txt += ' / ' + dos(limite) + ' · ' + (textos.quedan || '') + ' '
+        + dos(Math.max(0, limite - trans));
+    } else {
+      txt += ' · ' + (textos.sin_limite || '');
+    }
+    if (reloj) reloj.textContent = txt;
+  }
+  function aplicar(d) {
+    base = (d.transcurrido_s == null) ? NaN : d.transcurrido_s;
+    limite = (d.limite_s == null) ? NaN : d.limite_s;
+    enCurso = !!d.en_curso;
+    t0 = reloj_ms();
+    cc.dataset.estado = d.estado;
+    cc.className = 'corrida-contador estado-' + d.estado;
+    if (chip) {
+      var etiqueta = (textos.estados && textos.estados[d.estado]) || d.estado;
+      chip.lastChild.textContent = etiqueta;
+    }
+    if (act) {
+      if (d.ultimo_hace_s == null) act.textContent = '';
+      else if (d.sin_actividad)
+        act.textContent = (textos.sin_actividad || '') + ' '
+          + Math.floor(d.ultimo_hace_s) + 's';
+      else
+        act.textContent = (textos.ultima || '') + ' '
+          + Math.floor(d.ultimo_hace_s) + 's';
+      act.classList.toggle('alerta', !!d.sin_actividad);
+    }
+    pintarReloj();
+  }
+  function consultar() {
+    if (document.hidden) return;
+    fetch('/api/corrida?encargo=' + encodeURIComponent(encargo),
+          {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(aplicar).catch(function () {});
+  }
+  pintarReloj();
+  setInterval(pintarReloj, 1000);
+  consultar();
+  setInterval(consultar, 5000);
+})();
+"""
+
 _JS_FEED = r"""
 (function () {
   var lista = document.getElementById('feed-vivo');
@@ -9025,6 +9478,16 @@ class _Manejador(BaseHTTPRequestHandler):
                     HTTPStatus.OK, json.dumps(datos).encode("utf-8"),
                     "application/json; charset=utf-8", cabeceras)
                 return
+            elif ruta == "/api/corrida":
+                # Contador en vivo: solo lectura, misma autenticación.
+                encargo_id = int((consulta.get("encargo") or ["0"])[0])
+                datos = self.app.estado_corrida(encargo_id)
+                self._responder(
+                    HTTPStatus.OK,
+                    json.dumps(datos, ensure_ascii=False,
+                               default=str).encode("utf-8"),
+                    "application/json; charset=utf-8", cabeceras)
+                return
             elif ruta == "/api/actividad":
                 # Feed en vivo: solo lectura, misma autenticación.
                 desde = int((consulta.get("desde") or ["0"])[0] or 0)
@@ -9282,6 +9745,28 @@ class _Manejador(BaseHTTPRequestHandler):
                 self._redirigir(
                     f"{destino}{separador}mensaje="
                     f"Aprobación%20{aprobacion.id}%20{aprobacion.estado}")
+                return
+            partes_hal = ruta.split("/")  # ['', 'hallazgo', id, 'aprobar']
+            if len(partes_hal) == 4 and partes_hal[1] == "hallazgo" \
+                    and partes_hal[3] == "aprobar":
+                resultado = self.app.aprobar_prueba_hallazgo(
+                    int(partes_hal[2]))
+                if resultado.get("ok"):
+                    mensaje = _TEXTOS[lang]["aprobar_prueba_lanzada"]
+                elif resultado.get("motivo") == "no_confirmado":
+                    mensaje = _TEXTOS[lang]["aprobar_prueba_no_confirmado"]
+                else:
+                    mensaje = (_TEXTOS[lang]["aprobar_prueba_denegada"]
+                               + (resultado.get("detalle") or ""))
+                destino = formulario.get("volver") \
+                    or f"/encargo/{resultado['encargo_id']}"
+                if not destino.startswith("/") or destino.startswith("//"):
+                    destino = f"/encargo/{resultado['encargo_id']}"
+                separador = "&" if "?" in destino else "?"
+                self._redirigir(
+                    f"{destino}{separador}"
+                    + urlencode({"mensaje": mensaje})
+                    + f"#h-{partes_hal[2]}")
                 return
             partes = ruta.split("/")  # ['', 'encargo', id, accion]
             if len(partes) == 4 and partes[1] == "encargo":

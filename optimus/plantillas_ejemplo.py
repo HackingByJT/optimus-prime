@@ -16,7 +16,7 @@ from datetime import datetime, timedelta, timezone
 from .contrato import validar_contrato
 from .estado import PlantillaEncargo
 
-CLAVES_EJEMPLO = ("website", "pc", "wifi", "red-ad")
+CLAVES_EJEMPLO = ("website", "api", "red-ad", "wifi", "pc")
 
 # nombre, categoria, descripcion, objetivo (meta), contrato_nombre,
 # referencia y otorgada_por por idioma. La categoría coincide con los
@@ -24,13 +24,15 @@ CLAVES_EJEMPLO = ("website", "pc", "wifi", "red-ad")
 _TEXTOS = {
     "es": {
         "website": (
-            "Ejemplo · Website", "Web",
-            "Prueba web autorizada sobre el host exacto indicado en el "
-            "contrato: cabeceras y TLS, rutas y formularios, inyección, "
-            "XSS, autenticación, control de acceso y exposición de "
-            "información, con evidencia redactada. Sustituye "
-            "ejemplo.invalid por tu dominio autorizado y ajusta "
-            "autorización y ventana antes de crear el encargo.",
+            "Ejemplo · Website intenso", "Web",
+            "Prueba web intensa autorizada sobre el host exacto del "
+            "contrato: crawl con navegador headless (JS/DOM), cabeceras "
+            "y TLS, rutas y formularios, inyección con sqlmap sobre "
+            "parámetros reales, XSS, autenticación, control de acceso y "
+            "exposición de información, con evidencia redactada y 10 "
+            "req/s de ejemplo. Sustituye ejemplo.invalid por tu dominio "
+            "autorizado y ajusta autorización y ventana antes de crear "
+            "el encargo.",
             "Confirmar qué vulnerabilidades web son explotables dentro "
             "del alcance y entregar hallazgos con severidad, evidencia "
             "y corrección recomendada.",
@@ -38,8 +40,23 @@ _TEXTOS = {
             "EJEMPLO: sustituir por la referencia de la autorización "
             "escrita del propietario del sitio",
             "EJEMPLO: nombre de quien autoriza"),
+        "api": (
+            "Ejemplo · API REST/GraphQL", "API",
+            "Prueba intensa autorizada de una API REST/GraphQL: descubrimiento "
+            "de rutas y esquema, introspección GraphQL, autenticación y JWT, "
+            "control de acceso por objeto y función (BOLA/BFLA), inyección en "
+            "parámetros reales y exposición de datos, con evidencia redactada "
+            "y 10 req/s de ejemplo. Sustituye api.ejemplo.invalid por tu API "
+            "autorizada y ajusta autorización y ventana.",
+            "Confirmar qué fallos de autorización e inyección de la API son "
+            "explotables dentro del alcance y entregar hallazgos con "
+            "severidad, evidencia y corrección.",
+            "Ejemplo API autorizada",
+            "EJEMPLO: sustituir por la referencia de la autorización escrita "
+            "del propietario de la API",
+            "EJEMPLO: nombre de quien autoriza"),
         "pc": (
-            "Ejemplo · PC / máquina", "PC / máquina",
+            "Ejemplo · PC / máquina intensa", "PC / máquina",
             "Auditoría autorizada de una PC o máquina concreta: "
             "servicios y puertos, versiones, configuración débil "
             "(SMB, SSH, RDP, WinRM) y rutas de escalada locales. "
@@ -52,9 +69,11 @@ _TEXTOS = {
             "de la máquina",
             "EJEMPLO: nombre de quien autoriza"),
         "wifi": (
-            "Ejemplo · WiFi", "WiFi",
-            "Auditoría WiFi autorizada de tu propia red: cifrado, "
-            "configuración del punto de acceso y clientes, sin "
+            "Ejemplo · WiFi / LAN con agente local", "WiFi",
+            "Auditoría WiFi/LAN autorizada de tu propia red con el "
+            "agente local (el VPS no tiene radio): escaneo WiFi pasivo "
+            "del cifrado y la configuración del punto de acceso y "
+            "clientes, e inventario de la LAN acotado al contrato, sin "
             "desautenticación ni ataques a redes ajenas. Sustituye el "
             "SSID y el BSSID de ejemplo por los de tu red y ajusta "
             "autorización y ventana.",
@@ -65,7 +84,7 @@ _TEXTOS = {
             "de la red WiFi",
             "EJEMPLO: nombre de quien autoriza"),
         "red-ad": (
-            "Ejemplo · Redes internas / AD", "Red interna",
+            "Ejemplo · Redes internas / AD intenso", "Red interna",
             "Prueba interna autorizada sobre el segmento y el "
             "controlador de dominio del contrato: inventario, "
             "SMB/LDAP/Kerberos, delegaciones, GPO y rutas a Domain "
@@ -80,13 +99,15 @@ _TEXTOS = {
     },
     "en": {
         "website": (
-            "Example · Website", "Web",
-            "Authorized web test on the exact host in the contract: "
-            "headers and TLS, routes and forms, injection, XSS, "
-            "authentication, access control and information exposure, "
-            "with redacted evidence. Replace ejemplo.invalid with "
-            "your authorized domain and adjust authorization and "
-            "window before creating the engagement.",
+            "Example · Intense website", "Web",
+            "Authorized intense web test on the exact host in the "
+            "contract: headless browser crawl (JS/DOM), headers and "
+            "TLS, routes and forms, sqlmap injection on real "
+            "parameters, XSS, authentication, access control and "
+            "information exposure, with redacted evidence and 10 req/s "
+            "example. Replace ejemplo.invalid with your authorized "
+            "domain and adjust authorization and window before creating "
+            "the engagement.",
             "Confirm which web vulnerabilities are exploitable within "
             "scope and deliver findings with severity, evidence and "
             "recommended fixes.",
@@ -94,8 +115,23 @@ _TEXTOS = {
             "EXAMPLE: replace with the site owner's written "
             "authorization reference",
             "EXAMPLE: name of who authorizes"),
+        "api": (
+            "Example · REST/GraphQL API", "API",
+            "Authorized intense test of a REST/GraphQL API: route and schema "
+            "discovery, GraphQL introspection, authentication and JWT, object- "
+            "and function-level access control (BOLA/BFLA), injection on real "
+            "parameters and data exposure, with redacted evidence and 10 "
+            "req/s example. Replace api.ejemplo.invalid with your authorized "
+            "API and adjust authorization and window.",
+            "Confirm which API authorization and injection flaws are "
+            "exploitable within scope and deliver findings with severity, "
+            "evidence and fixes.",
+            "Authorized API example",
+            "EXAMPLE: replace with the API owner's written authorization "
+            "reference",
+            "EXAMPLE: name of who authorizes"),
         "pc": (
-            "Example · PC / machine", "PC / machine",
+            "Example · Intense PC / machine", "PC / machine",
             "Authorized audit of one PC or machine: services and "
             "ports, versions, weak configuration (SMB, SSH, RDP, "
             "WinRM) and local escalation paths. Replace the lab IP "
@@ -107,12 +143,14 @@ _TEXTOS = {
             "EXAMPLE: replace with the machine owner's authorization",
             "EXAMPLE: name of who authorizes"),
         "wifi": (
-            "Example · WiFi", "WiFi",
-            "Authorized WiFi audit of your own network: encryption, "
-            "access point and client configuration, without "
-            "deauthentication or attacks on other networks. Replace "
-            "the example SSID and BSSID with your network's and "
-            "adjust authorization and window.",
+            "Example · WiFi / LAN with local agent", "WiFi",
+            "Authorized WiFi/LAN audit of your own network with the "
+            "local agent (the VPS has no radio): passive WiFi scan of "
+            "encryption and access point and client configuration, plus "
+            "a contract-scoped LAN inventory, without deauthentication "
+            "or attacks on other networks. Replace the example SSID and "
+            "BSSID with your network's and adjust authorization and "
+            "window.",
             "Confirm your own network uses secure encryption and "
             "configuration and which settings to apply.",
             "Authorized own WiFi example",
@@ -120,7 +158,7 @@ _TEXTOS = {
             "authorization",
             "EXAMPLE: name of who authorizes"),
         "red-ad": (
-            "Example · Internal network / AD", "Internal network",
+            "Example · Intense internal network / AD", "Internal network",
             "Authorized internal test on the contract segment and "
             "domain controller: inventory, SMB/LDAP/Kerberos, "
             "delegations, GPO and paths to Domain Admins. Replace "
@@ -144,6 +182,17 @@ _TEXTOS = {
             "证据和修复建议的发现。",
             "授权网站示例",
             "示例：替换为站点所有者的书面授权编号",
+            "示例：授权人姓名"),
+        "api": (
+            "示例 · REST/GraphQL API", "API",
+            "对 REST/GraphQL API 进行授权强度测试：路由与模式发现、GraphQL 自省、"
+            "身份验证与 JWT、对象级与功能级访问控制（BOLA/BFLA）、对真实参数的注入"
+            "以及数据暴露，证据已脱敏，示例速率 10 请求/秒。请将 api.ejemplo.invalid "
+            "替换为你获授权的 API，并调整授权与时间窗口。",
+            "确认范围内哪些 API 授权与注入缺陷可被利用，并交付包含严重程度、证据和"
+            "修复建议的发现。",
+            "授权 API 示例",
+            "示例：替换为 API 所有者的书面授权编号",
             "示例：授权人姓名"),
         "pc": (
             "示例 · PC / 机器", "PC / 机器",
@@ -189,6 +238,21 @@ _TEXTOS = {
             "Exemplo de website autorizado",
             "EXEMPLO: substituir pela referência da autorização "
             "escrita do proprietário do site",
+            "EXEMPLO: nome de quem autoriza"),
+        "api": (
+            "Exemplo · API REST/GraphQL", "API",
+            "Teste intenso autorizado de uma API REST/GraphQL: descoberta de "
+            "rotas e esquema, introspecção GraphQL, autenticação e JWT, "
+            "controle de acesso por objeto e função (BOLA/BFLA), injeção em "
+            "parâmetros reais e exposição de dados, com evidência redigida e "
+            "10 req/s de exemplo. Substitua api.ejemplo.invalid pela sua API "
+            "autorizada e ajuste autorização e janela.",
+            "Confirmar quais falhas de autorização e injeção da API são "
+            "exploráveis no escopo e entregar achados com severidade, "
+            "evidência e correção.",
+            "Exemplo API autorizada",
+            "EXEMPLO: substituir pela referência da autorização escrita do "
+            "proprietário da API",
             "EXEMPLO: nome de quem autoriza"),
         "pc": (
             "Exemplo · PC / máquina", "PC / máquina",
@@ -245,6 +309,22 @@ _TEXTOS = {
             "Exemple de site web autorisé",
             "EXEMPLE : remplacer par la référence de l'autorisation "
             "écrite du propriétaire du site",
+            "EXEMPLE : nom de la personne qui autorise"),
+        "api": (
+            "Exemple · API REST/GraphQL", "API",
+            "Test intensif autorisé d'une API REST/GraphQL : découverte des "
+            "routes et du schéma, introspection GraphQL, authentification et "
+            "JWT, contrôle d'accès par objet et fonction (BOLA/BFLA), "
+            "injection sur des paramètres réels et exposition de données, avec "
+            "preuves expurgées et 10 req/s d'exemple. Remplace "
+            "api.ejemplo.invalid par ton API autorisée et ajuste "
+            "l'autorisation et la fenêtre.",
+            "Confirmer quelles failles d'autorisation et d'injection de l'API "
+            "sont exploitables dans le périmètre et livrer des constats avec "
+            "gravité, preuve et correctif.",
+            "Exemple API autorisée",
+            "EXEMPLE : remplacer par la référence de l'autorisation écrite du "
+            "propriétaire de l'API",
             "EXEMPLE : nom de la personne qui autorise"),
         "pc": (
             "Exemple · PC / machine", "PC / machine",
@@ -303,6 +383,22 @@ _TEXTOS = {
             "BEISPIEL: durch die schriftliche Autorisierungsreferenz "
             "des Site-Eigentümers ersetzen",
             "BEISPIEL: Name der autorisierenden Person"),
+        "api": (
+            "Beispiel · REST/GraphQL-API", "API",
+            "Autorisierter intensiver Test einer REST/GraphQL-API: Routen- und "
+            "Schema-Erkennung, GraphQL-Introspektion, Authentifizierung und "
+            "JWT, Zugriffskontrolle auf Objekt- und Funktionsebene "
+            "(BOLA/BFLA), Injektion in echte Parameter und Datenexposition, "
+            "mit redigierten Belegen und 10 Anfragen/s als Beispiel. Ersetze "
+            "api.ejemplo.invalid durch deine autorisierte API und passe "
+            "Autorisierung und Zeitfenster an.",
+            "Bestätigen, welche Autorisierungs- und Injektionsfehler der API "
+            "im Rahmen ausnutzbar sind, und Befunde mit Schweregrad, Belegen "
+            "und Korrekturen liefern.",
+            "Beispiel autorisierte API",
+            "BEISPIEL: durch die schriftliche Autorisierungsreferenz des "
+            "API-Eigentümers ersetzen",
+            "BEISPIEL: Name der autorisierenden Person"),
         "pc": (
             "Beispiel · PC / Maschine", "PC / Maschine",
             "Autorisiertes Audit eines PCs oder einer Maschine: "
@@ -358,9 +454,20 @@ _DEFINICIONES = {
         "prohibidas": ["dos", "fuerza_bruta", "exfiltracion",
                        "destruccion_datos", "post_explotacion",
                        "salir_del_alcance"],
-        "ritmo": 2, "presupuesto": 0.50, "concurrencia": 2,
-        "iteraciones": 3, "tiempo": 60, "modo": "equilibrado",
-        "cobertura": 100,
+        "ritmo": 10, "presupuesto": 1.50, "concurrencia": 3,
+        "iteraciones": 5, "tiempo": 90, "modo": "cobertura",
+        "cobertura": 100, "intensidad": "intenso",
+    },
+    "api": {
+        "objetivos": [{"tipo": "dominio", "valor": "api.ejemplo.invalid",
+                       "puertos": [443]}],
+        "permitidas": ["reconocimiento", "explotacion", "reporte"],
+        "prohibidas": ["dos", "fuerza_bruta", "exfiltracion",
+                       "destruccion_datos", "post_explotacion",
+                       "salir_del_alcance"],
+        "ritmo": 10, "presupuesto": 1.50, "concurrencia": 3,
+        "iteraciones": 5, "tiempo": 90, "modo": "cobertura",
+        "cobertura": 100, "intensidad": "intenso",
     },
     "pc": {
         "objetivos": [{"tipo": "ip", "valor": "10.77.20.10",
@@ -370,9 +477,9 @@ _DEFINICIONES = {
         "prohibidas": ["dos", "fuerza_bruta", "exfiltracion",
                        "destruccion_datos", "persistencia",
                        "salir_del_alcance"],
-        "ritmo": 2, "presupuesto": 0.50, "concurrencia": 1,
-        "iteraciones": 2, "tiempo": 60, "modo": "equilibrado",
-        "cobertura": 100,
+        "ritmo": 4, "presupuesto": 1.00, "concurrencia": 2,
+        "iteraciones": 4, "tiempo": 90, "modo": "cobertura",
+        "cobertura": 100, "intensidad": "intenso",
     },
     "wifi": {
         "objetivos": [{"tipo": "wifi", "valor": "RED-EJEMPLO.invalid",
@@ -381,9 +488,9 @@ _DEFINICIONES = {
         "prohibidas": ["dos", "desautenticacion", "fuerza_bruta",
                        "exfiltracion", "destruccion_datos",
                        "salir_del_alcance"],
-        "ritmo": 1, "presupuesto": 0.25, "concurrencia": 1,
-        "iteraciones": 2, "tiempo": 45, "modo": "equilibrado",
-        "cobertura": 100,
+        "ritmo": 2, "presupuesto": 0.50, "concurrencia": 1,
+        "iteraciones": 3, "tiempo": 60, "modo": "cobertura",
+        "cobertura": 100, "intensidad": "suave",
     },
     "red-ad": {
         "objetivos": [
@@ -400,9 +507,9 @@ _DEFINICIONES = {
         "prohibidas": ["dos", "fuerza_bruta", "exfiltracion",
                        "destruccion_datos", "persistencia",
                        "salir_del_alcance"],
-        "ritmo": 5, "presupuesto": 1.00, "concurrencia": 2,
-        "iteraciones": 3, "tiempo": 120, "modo": "cobertura",
-        "cobertura": 100,
+        "ritmo": 8, "presupuesto": 1.50, "concurrencia": 3,
+        "iteraciones": 4, "tiempo": 150, "modo": "cobertura",
+        "cobertura": 100, "intensidad": "intenso",
     },
 }
 
@@ -453,6 +560,7 @@ def plantilla_ejemplo(clave: str, lang: str = "es",
             "objetivo": objetivo,
             "tiempo_limite_min": definicion["tiempo"],
             "modo": definicion["modo"],
+            "intensidad": definicion.get("intensidad", "suave"),
             "cobertura_activos": definicion["cobertura"],
             "concurrencia": definicion["concurrencia"],
             "iteraciones": definicion["iteraciones"],

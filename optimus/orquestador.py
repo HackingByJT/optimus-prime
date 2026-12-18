@@ -429,13 +429,26 @@ class Orquestador:
         return Decision(True, "aprobación del operador consumida; "
                               "dentro del alcance autorizado")
 
-    def parada_global(self, encargo_id: int) -> None:
-        """Detiene el encargo: la puerta deniega todo desde este momento."""
+    def parada_global(self, encargo_id: int, *,
+                      motivo: str = "operador") -> None:
+        """Detiene el encargo: la puerta deniega todo desde este momento.
+
+        ``motivo="tiempo"`` registra una parada automática por tiempo
+        límite (queda en la cadena de evidencia SHA-256); el valor por
+        defecto es la parada manual del operador.
+        """
         self._puerta(encargo_id).detener()
         self.estado.actualizar_encargo(encargo_id, estado="detenido",
                                        detenido=True)
-        self.registrar_evento(encargo_id, "parada_global",
-                              "Parada global activada por el operador")
+        if motivo == "tiempo":
+            self.registrar_evento(
+                encargo_id, "parada_tiempo",
+                "Parada automática: tiempo límite alcanzado",
+                {"motivo": "tiempo_limite"})
+        else:
+            self.registrar_evento(encargo_id, "parada_global",
+                                  "Parada global activada por el operador",
+                                  {"motivo": "operador"})
 
     def reanudar(self, encargo_id: int) -> int:
         """Reanuda desde el estado persistido. Devuelve tareas pendientes.
