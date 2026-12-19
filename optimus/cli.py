@@ -325,6 +325,25 @@ def _cmd_informe_generar(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_sarif(args: argparse.Namespace) -> int:
+    from .sarif import sarif_json
+    estado, _ = _abrir_orquestador(args)
+    with estado:
+        try:
+            contenido = sarif_json(estado, args.encargo_id)
+        except KeyError:
+            print(t(args.lang, "engagement_not_found", id=args.encargo_id),
+                  file=sys.stderr)
+            return 1
+    if args.salida and args.salida != "-":
+        from pathlib import Path
+        Path(args.salida).write_text(contenido + "\n", encoding="utf-8")
+        print(t(args.lang, "sarif_written", ruta=args.salida))
+    else:
+        print(contenido)
+    return 0
+
+
 def _cmd_grafo_ver(args: argparse.Namespace) -> int:
     estado, _ = _abrir_orquestador(args)
     with estado:
@@ -1061,6 +1080,16 @@ def main(argv: list[str] | None = None) -> int:
         help=t(lang, "report_output_help"))
     _opciones_estado(p_informe_generar)
     p_informe_generar.set_defaults(func=_cmd_informe_generar)
+
+    p_sarif = sub.add_parser(
+        "sarif", parents=[language_parent], help=t(lang, "sarif_help"))
+    p_sarif.add_argument("encargo_id", type=int,
+                         help=t(lang, "engagement_id_help"))
+    p_sarif.add_argument(
+        "--salida", "--output", dest="salida", default="-",
+        help=t(lang, "sarif_output_help"))
+    _opciones_estado(p_sarif)
+    p_sarif.set_defaults(func=_cmd_sarif)
 
     p_grafo = sub.add_parser(
         "grafo", aliases=["graph"], parents=[language_parent],

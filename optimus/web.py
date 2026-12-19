@@ -475,6 +475,7 @@ _TEXTOS = {
         "verif_diferencial": "respuesta diferencial",
         "verif_tiempo": "basado en tiempo",
         "verif_fuera_de_banda": "fuera de banda (callback)",
+        "sarif_descargar": "Descargar SARIF",
         "plazo": "Plazo",
     },
     "en": {
@@ -858,6 +859,7 @@ _TEXTOS = {
         "verif_diferencial": "differential response",
         "verif_tiempo": "time-based",
         "verif_fuera_de_banda": "out-of-band (callback)",
+        "sarif_descargar": "Download SARIF",
         "plazo": "Timeframe",
     },
 }
@@ -9338,6 +9340,8 @@ def _detalle(app: AplicacionWeb, lang: str, encargo_id: int,
 <form method="post" action="/encargo/{encargo.id}/informe">
 <input type="hidden" name="csrf" value="{app.csrf()}">
 <button class="secundario" type="submit">{_esc(t['informe'])}</button></form>
+<a class="boton secundario" href="/encargo/{encargo.id}/sarif"
+ download="optimus-{encargo.id}.sarif">{_esc(t['sarif_descargar'])}</a>
 <form method="post" action="/encargo/{encargo.id}/reanudar">
 <input type="hidden" name="csrf" value="{app.csrf()}">
 <button class="secundario" type="submit">{_esc(t['reanudar'])}</button></form>
@@ -10291,6 +10295,18 @@ class _Manejador(BaseHTTPRequestHandler):
                 cursor_txt = (self.headers.get("Last-Event-ID")
                               or (consulta.get("desde") or ["0"])[0] or "0")
                 self._sse_eventos(encargo_id, max(0, int(cursor_txt)))
+                return
+            elif (ruta.startswith("/encargo/") and ruta.endswith("/sarif")):
+                # W16: descarga SARIF 2.1.0 del encargo (aislado por empresa).
+                encargo_id = int(ruta.split("/")[2])
+                self.app.encargo_de_empresa(encargo_id)  # 404 si no es suyo
+                from .sarif import sarif_json
+                datos = sarif_json(self.app.estado, encargo_id).encode("utf-8")
+                cab = dict(cabeceras)
+                cab["Content-Disposition"] = (
+                    f'attachment; filename="optimus-{encargo_id}.sarif"')
+                self._responder(HTTPStatus.OK, datos,
+                                "application/json; charset=utf-8", cab)
                 return
             elif ruta.startswith("/encargo/"):
                 encargo_id = int(ruta.split("/")[2])
