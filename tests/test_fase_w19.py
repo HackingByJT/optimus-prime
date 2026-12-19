@@ -71,6 +71,19 @@ class TestPocWeb(unittest.TestCase):
         r, _ = self._get(f"/encargo/{enc.id}/poc")
         self.assertEqual(r.status, 404)
 
+    def test_favicon_se_sirve_sin_token(self):
+        # el navegador pide /favicon.ico por su cuenta, antes de la
+        # cookie: debe responder 200 (sin 404 en consola) y sin token.
+        c = http.client.HTTPConnection("127.0.0.1", self.puerto, timeout=10)
+        c.request("GET", "/favicon.ico")
+        r = c.getresponse()
+        cuerpo = r.read()
+        c.close()
+        self.assertEqual(r.status, 200)
+        self.assertIn("image/svg+xml", r.getheader("Content-Type"))
+        self.assertTrue(cuerpo.strip().startswith(b"<svg")
+                        or b"<svg" in cuerpo[:200])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -5226,7 +5226,7 @@ html:not(.asis-js) .revision{display:none}
 .gp-fila{display:flex;gap:.6rem;align-items:flex-end;min-width:0}
 .gp-fila .campo{flex:1}
 .gp-fila>button{flex:none;min-height:2.75rem;display:inline-flex;align-items:center;gap:.4rem}
-.asis-barra{position:sticky;bottom:0;z-index:6;display:flex;align-items:center;gap:.75rem;margin:1.5rem -1.75rem 0;padding:.8rem 1.75rem;border-top:1px solid var(--borde);background:color-mix(in srgb,var(--panel) 90%,transparent);-webkit-backdrop-filter:blur(12px) saturate(1.3);backdrop-filter:blur(12px) saturate(1.3);border-radius:0 0 var(--radio) 0}
+.asis-barra{position:sticky;bottom:0;z-index:6;display:flex;align-items:center;gap:.75rem;margin:1.5rem -1.75rem 0;padding:.8rem 1.75rem;border-top:1px solid var(--borde);background:var(--panel);box-shadow:0 -8px 24px -12px rgba(0,0,0,.35);border-radius:0 0 var(--radio) 0}
 .asis-barra button{min-height:2.75rem;height:2.75rem;display:inline-flex;align-items:center;gap:.45rem;padding:0 1rem;white-space:nowrap}
 .asis-barra button[disabled],.asis-herr [disabled]{opacity:.45;cursor:not-allowed}
 .asis-barra button[hidden]{display:none}
@@ -10220,6 +10220,14 @@ class _Manejador(BaseHTTPRequestHandler):
         if ruta in ("/assets/logo.svg", "/assets/banner.svg"):
             self._responder(HTTPStatus.OK, _activo(Path(ruta).name),
                             "image/svg+xml", cabeceras)
+            return
+        if ruta == "/favicon.ico":
+            # El navegador pide /favicon.ico por su cuenta; servimos el
+            # logo SVG (sin token) para no dejar un 404 en la consola.
+            cab_ico = dict(cabeceras)
+            cab_ico["Cache-Control"] = "public, max-age=86400"
+            self._responder(HTTPStatus.OK, _activo("logo.svg"),
+                            "image/svg+xml", cab_ico)
             return
         if not self._autenticado():
             self._responder(HTTPStatus.UNAUTHORIZED,
