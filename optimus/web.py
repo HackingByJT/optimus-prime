@@ -477,6 +477,7 @@ _TEXTOS = {
         "verif_tiempo": "basado en tiempo",
         "verif_fuera_de_banda": "fuera de banda (callback)",
         "sarif_descargar": "Descargar SARIF",
+        "poc_descargar": "Descargar PoC",
         "plazo": "Plazo",
     },
     "en": {
@@ -861,6 +862,7 @@ _TEXTOS = {
         "verif_tiempo": "time-based",
         "verif_fuera_de_banda": "out-of-band (callback)",
         "sarif_descargar": "Download SARIF",
+        "poc_descargar": "Download PoC",
         "plazo": "Timeframe",
     },
 }
@@ -9379,6 +9381,8 @@ def _detalle(app: AplicacionWeb, lang: str, encargo_id: int,
 <button class="secundario" type="submit">{_esc(t['informe'])}</button></form>
 <a class="boton secundario" href="/encargo/{encargo.id}/sarif"
  download="optimus-{encargo.id}.sarif">{_esc(t['sarif_descargar'])}</a>
+<a class="boton secundario" href="/encargo/{encargo.id}/poc"
+ download="optimus-{encargo.id}-poc.sh">{_esc(t['poc_descargar'])}</a>
 <form method="post" action="/encargo/{encargo.id}/reanudar">
 <input type="hidden" name="csrf" value="{app.csrf()}">
 <button class="secundario" type="submit">{_esc(t['reanudar'])}</button></form>
@@ -10344,6 +10348,21 @@ class _Manejador(BaseHTTPRequestHandler):
                     f'attachment; filename="optimus-{encargo_id}.sarif"')
                 self._responder(HTTPStatus.OK, datos,
                                 "application/json; charset=utf-8", cab)
+                return
+            elif (ruta.startswith("/encargo/") and ruta.endswith("/poc")):
+                # W19: PoC reproducible (bash) de los hallazgos del
+                # encargo, aislado por empresa.
+                encargo_id = int(ruta.split("/")[2])
+                self.app.encargo_de_empresa(encargo_id)  # 404 si no es suyo
+                from .poc import generar_poc
+                hallazgos = self.app.estado.listar_hallazgos(encargo_id)
+                texto = "\n".join(generar_poc(h) for h in hallazgos) \
+                    or "#!/usr/bin/env bash\n# sin hallazgos\n"
+                cab = dict(cabeceras)
+                cab["Content-Disposition"] = (
+                    f'attachment; filename="optimus-{encargo_id}-poc.sh"')
+                self._responder(HTTPStatus.OK, texto.encode("utf-8"),
+                                "text/x-shellscript; charset=utf-8", cab)
                 return
             elif ruta.startswith("/encargo/"):
                 encargo_id = int(ruta.split("/")[2])

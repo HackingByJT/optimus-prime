@@ -344,6 +344,34 @@ def _cmd_sarif(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_poc(args: argparse.Namespace) -> int:
+    from .poc import generar_poc
+    estado, _ = _abrir_orquestador(args)
+    with estado:
+        try:
+            estado.obtener_encargo(args.encargo_id)
+            hallazgos = estado.listar_hallazgos(args.encargo_id)
+        except KeyError:
+            print(t(args.lang, "engagement_not_found", id=args.encargo_id),
+                  file=sys.stderr)
+            return 1
+        if args.hallazgo is not None:
+            hallazgos = [h for h in hallazgos if h.id == args.hallazgo]
+            if not hallazgos:
+                print(t(args.lang, "poc_not_found", id=args.hallazgo),
+                      file=sys.stderr)
+                return 1
+    bloques = [generar_poc(h) for h in hallazgos]
+    contenido = "\n".join(bloques)
+    if args.salida and args.salida != "-":
+        from pathlib import Path
+        Path(args.salida).write_text(contenido, encoding="utf-8")
+        print(t(args.lang, "poc_written", ruta=args.salida))
+    else:
+        print(contenido)
+    return 0
+
+
 def _cmd_grafo_ver(args: argparse.Namespace) -> int:
     estado, _ = _abrir_orquestador(args)
     with estado:
@@ -1090,6 +1118,18 @@ def main(argv: list[str] | None = None) -> int:
         help=t(lang, "sarif_output_help"))
     _opciones_estado(p_sarif)
     p_sarif.set_defaults(func=_cmd_sarif)
+
+    p_poc = sub.add_parser(
+        "poc", parents=[language_parent], help=t(lang, "poc_help"))
+    p_poc.add_argument("encargo_id", type=int,
+                       help=t(lang, "engagement_id_help"))
+    p_poc.add_argument("--hallazgo", type=int, default=None,
+                       help=t(lang, "poc_finding_help"))
+    p_poc.add_argument(
+        "--salida", "--output", dest="salida", default="-",
+        help=t(lang, "poc_output_help"))
+    _opciones_estado(p_poc)
+    p_poc.set_defaults(func=_cmd_poc)
 
     p_grafo = sub.add_parser(
         "grafo", aliases=["graph"], parents=[language_parent],
