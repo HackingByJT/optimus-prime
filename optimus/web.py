@@ -191,6 +191,15 @@ _TEXTOS = {
         "cc_ultima_hace": "última acción hace",
         "cc_sin_actividad": "sin actividad hace",
         "cc_de": "de",
+        "retest_btn": "Re-probar corrección",
+        "retest_ayuda": "Relanza la prueba de este hallazgo; si ya no se reproduce, lo cierra como corregido con evidencia.",
+        "retest_confirma": "¿Re-probar la corrección de este hallazgo? Si ya no se reproduce, pasará a corregido.",
+        "retest_corregido": "Re-test: hallazgo corregido; cierre registrado en la evidencia.",
+        "retest_sigue": "Re-test: el hallazgo sigue reproduciéndose.",
+        "retest_requiere_sonda": "Re-test: necesita el sandbox/objetivo real; no se cambió el estado.",
+        "retest_estado_no_apto": "Re-test: el hallazgo no está en un estado re-probable.",
+        "retest_denegada": "Re-test denegado por la puerta: ",
+        "retest_corregido_insignia": "Corregido (re-probado)",
         "aprobar_prueba": "Aprobar siguiente prueba",
         "aprobar_prueba_ayuda": "Crea una aprobación de un solo uso "
         "revalidada contra el contrato y lanza la cadena de "
@@ -587,6 +596,15 @@ _TEXTOS = {
         "cc_ultima_hace": "last action",
         "cc_sin_actividad": "no activity for",
         "cc_de": "of",
+        "retest_btn": "Re-test fix",
+        "retest_ayuda": "Re-runs this finding's test; if it no longer reproduces, it is closed as fixed with evidence.",
+        "retest_confirma": "Re-test this finding's fix? If it no longer reproduces, it will be marked fixed.",
+        "retest_corregido": "Re-test: finding fixed; closure recorded in the evidence.",
+        "retest_sigue": "Re-test: the finding still reproduces.",
+        "retest_requiere_sonda": "Re-test: needs the real sandbox/target; state unchanged.",
+        "retest_estado_no_apto": "Re-test: the finding is not in a re-testable state.",
+        "retest_denegada": "Re-test denied by the gate: ",
+        "retest_corregido_insignia": "Fixed (re-tested)",
         "aprobar_prueba": "Approve next test",
         "aprobar_prueba_ayuda": "Creates a one-use approval "
         "re-validated against the contract and launches this "
@@ -1970,9 +1988,10 @@ background:color-mix(in srgb,var(--verde) 10%,transparent)}
 .cmp-lista li{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
 .informe-ataque,.informe-correccion,.informe-defensa{padding:.9rem 1rem;border:1px solid var(--borde);border-radius:var(--r-m);border-left:3px solid var(--c)}
 .informe-ataque{--c:var(--critica)}.informe-correccion{--c:var(--verde)}.informe-defensa{--c:var(--energia)}
-.informe-aprobar form{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap}
-.informe-aprobar .suave{font-size:.82rem;max-width:46ch}
-.informe-aprobar button{min-height:44px}
+.informe-aprobar form,.informe-retest form{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap}
+.informe-aprobar .suave,.informe-retest .suave{font-size:.82rem;max-width:46ch}
+.informe-aprobar button,.informe-retest button{min-height:44px}
+.informe-retest{margin-top:.6rem}
 /* ---- feed, toasts y paleta ---- */
 .feed li{font-size:var(--t-sm)}
 .toast{border-radius:12px;box-shadow:var(--sombra3);padding:.8rem 1rem;font-size:var(--t-sm);animation:toast-entrar .28s var(--curva)}
@@ -3315,6 +3334,26 @@ class AplicacionWeb:
                     "detalle": aprob.motivo, "aprobacion_id": aprob.id}
         self._lanzar_cadena_post(encargo.id, hallazgo, aprob.id)
         return {**base, "ok": True, "aprobacion_id": aprob.id}
+
+    def retest_hallazgo(self, hallazgo_id: int) -> dict:
+        """W23: re-prueba la corrección de un hallazgo y, si procede, lo
+
+        cierra como ``corregido`` dejando evidencia del cierre. Pasa por
+        la puerta del contrato y respeta el aislamiento por empresa. En
+        modo real con sandbox usa una sonda automática; sin sandbox el
+        cierre es atestiguado por el operador (queda registrado como tal).
+        """
+        from .retest import retest_hallazgo as _retest, sonda_sandbox
+        hallazgo = self.estado.obtener_hallazgo(hallazgo_id)
+        self.encargo_de_empresa(hallazgo.encargo_id)  # 404 fuera de empresa
+        ejecutor = getattr(self, "_ejecutor_real", None)
+        sonda = None
+        if ejecutor is not None:
+            sonda = sonda_sandbox(ejecutor, hallazgo.encargo_id)
+        # Sin sonda real (p. ej. sin sandbox), el clic del operador
+        # atestigua la corrección; queda registrado como atestiguado.
+        return _retest(self.estado, self.orquestador, hallazgo_id,
+                       sonda=sonda, atestiguado=(sonda is None))
 
     def _lanzar_cadena_post(self, encargo_id: int, hallazgo,
                             aprobacion_id: int) -> None:
@@ -6192,8 +6231,33 @@ def _detalle_hallazgo(app: AplicacionWeb, lang: str, dato: dict) -> str:
 <pre>{_esc(defensa['regla_deteccion'])}</pre></section>
 {_intercambio_hallazgo_html(app, lang, h)}
 {_aprobar_prueba_html(app, lang, h)}
+{_retest_html(app, lang, h)}
 </div>
 </details>"""
+
+
+def _retest_html(app: AplicacionWeb, lang: str, h) -> str:
+    """Botón «Re-probar corrección» (W23) en hallazgos abiertos/confirmados.
+
+    Si ya está corregido, muestra una insignia en vez del botón."""
+    t = _TEXTOS[lang]
+    if h.estado == "corregido":
+        return (f'<section class="informe-retest">'
+                f'<span class="insignia verificado">{_icono("check")} '
+                f'{_esc(t["retest_corregido_insignia"])}</span></section>')
+    if h.estado not in ("abierto", "confirmado"):
+        return ""
+    return (
+        f'<section class="informe-retest"><form method="post" '
+        f'action="/hallazgo/{h.id}/retest" '
+        f'onsubmit="return confirm(this.dataset.confirma)" '
+        f'data-confirma="{_esc(t["retest_confirma"])}">'
+        f'<input type="hidden" name="csrf" value="{app.csrf()}">'
+        f'<button class="secundario" type="submit" '
+        f'title="{_esc(t["retest_ayuda"])}">'
+        f'{_icono("check")} {_esc(t["retest_btn"])}</button>'
+        f'<span class="suave">{_esc(t["retest_ayuda"])}</span>'
+        f'</form></section>')
 
 
 def _intercambio_hallazgo_html(app: AplicacionWeb, lang: str, h) -> str:
@@ -10726,6 +10790,32 @@ class _Manejador(BaseHTTPRequestHandler):
                 self._redirigir(
                     f"{destino}{separador}mensaje="
                     f"Aprobación%20{aprobacion.id}%20{aprobacion.estado}")
+                return
+            partes_rt = ruta.split("/")  # ['', 'hallazgo', id, 'retest']
+            if len(partes_rt) == 4 and partes_rt[1] == "hallazgo" \
+                    and partes_rt[3] == "retest":
+                resultado = self.app.retest_hallazgo(int(partes_rt[2]))
+                res = resultado.get("resultado")
+                if resultado.get("ok") and res == "corregido":
+                    mensaje = _TEXTOS[lang]["retest_corregido"]
+                elif resultado.get("ok") and res == "sigue_abierto":
+                    mensaje = _TEXTOS[lang]["retest_sigue"]
+                elif resultado.get("motivo") == "requiere_sonda":
+                    mensaje = _TEXTOS[lang]["retest_requiere_sonda"]
+                elif resultado.get("motivo") == "estado_no_apto":
+                    mensaje = _TEXTOS[lang]["retest_estado_no_apto"]
+                else:
+                    mensaje = (_TEXTOS[lang]["retest_denegada"]
+                               + (resultado.get("detalle") or ""))
+                destino = formulario.get("volver") \
+                    or f"/encargo/{resultado['encargo_id']}"
+                if not destino.startswith("/") or destino.startswith("//"):
+                    destino = f"/encargo/{resultado['encargo_id']}"
+                separador = "&" if "?" in destino else "?"
+                self._redirigir(
+                    f"{destino}{separador}"
+                    + urlencode({"mensaje": mensaje})
+                    + f"#h-{partes_rt[2]}")
                 return
             partes_hal = ruta.split("/")  # ['', 'hallazgo', id, 'aprobar']
             if len(partes_hal) == 4 and partes_hal[1] == "hallazgo" \
