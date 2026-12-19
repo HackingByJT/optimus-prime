@@ -104,6 +104,9 @@ CREATE TABLE IF NOT EXISTS hallazgos (
     estado TEXT NOT NULL DEFAULT 'abierto',
     cvss_vector TEXT,
     cvss_base REAL,
+    verificado INTEGER NOT NULL DEFAULT 0,
+    metodo_verificacion TEXT,
+    detalle_verificacion TEXT,
     creado TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS uso_llm (
@@ -290,6 +293,9 @@ class Hallazgo:
     creado: str
     cvss_vector: str | None = None
     cvss_base: float | None = None
+    verificado: bool = False
+    metodo_verificacion: str | None = None
+    detalle_verificacion: str | None = None
 
 
 @dataclass
@@ -424,6 +430,17 @@ class Estado:
         if "cvss_base" not in columnas_h:
             self._db.execute(
                 "ALTER TABLE hallazgos ADD COLUMN cvss_base REAL")
+        # Idea W15: verificación con oráculos no-LLM (insignia VERIFICADO).
+        if "verificado" not in columnas_h:
+            self._db.execute(
+                "ALTER TABLE hallazgos ADD COLUMN verificado INTEGER"
+                " NOT NULL DEFAULT 0")
+        if "metodo_verificacion" not in columnas_h:
+            self._db.execute(
+                "ALTER TABLE hallazgos ADD COLUMN metodo_verificacion TEXT")
+        if "detalle_verificacion" not in columnas_h:
+            self._db.execute(
+                "ALTER TABLE hallazgos ADD COLUMN detalle_verificacion TEXT")
         columnas_p = {f["name"] for f in self._db.execute(
             "PRAGMA table_info(plantillas_encargo)")}
         if "configuracion_json" not in columnas_p:
@@ -1065,6 +1082,25 @@ class Estado:
         self._db.commit()
         return self.obtener_hallazgo(hallazgo_id)
 
+    def marcar_verificado(self, hallazgo_id: int, metodo: str,
+                          detalle: str = "") -> Hallazgo:
+        """Marca un hallazgo como VERIFICADO por un oráculo no-LLM.
+
+        Al verificarlo también pasa su estado a 'confirmado' (prueba
+        objetiva reproducible). El método debe ser uno de los oráculos.
+        """
+        from .verificacion import METODOS
+        if metodo not in METODOS:
+            raise ValueError(f"método de verificación no válido: {metodo}")
+        self.obtener_hallazgo(hallazgo_id)
+        self._db.execute(
+            "UPDATE hallazgos SET verificado = 1, metodo_verificacion = ?,"
+            " detalle_verificacion = ?, estado = 'confirmado' WHERE id = ?",
+            (metodo, redactar(detalle)[:500], hallazgo_id),
+        )
+        self._db.commit()
+        return self.obtener_hallazgo(hallazgo_id)
+
     @staticmethod
     def _hallazgo(fila: sqlite3.Row) -> Hallazgo:
         return Hallazgo(
@@ -1078,6 +1114,14 @@ class Estado:
                          if "cvss_vector" in fila.keys() else None),
             cvss_base=(fila["cvss_base"]
                        if "cvss_base" in fila.keys() else None),
+            verificado=(bool(fila["verificado"])
+                        if "verificado" in fila.keys() else False),
+            metodo_verificacion=(fila["metodo_verificacion"]
+                                 if "metodo_verificacion" in fila.keys()
+                                 else None),
+            detalle_verificacion=(fila["detalle_verificacion"]
+                                  if "detalle_verificacion" in fila.keys()
+                                  else None),
         )
 
     # -- aprobaciones del operador (Fase W2) ------------------------------

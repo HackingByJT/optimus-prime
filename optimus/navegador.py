@@ -99,5 +99,10 @@ def hallazgos_navegador(resultado: dict, host: str,
             "evidencia": (
                 f"{sonda.get('url')} -> data-optimus-dom="
                 f"{resultado.get('marcador')} en <html> renderizado"),
+            # W15: prueba objetiva: el marcador único se ejecutó en el DOM.
+            "verificacion": {
+                "metodo": "fuera_de_banda",
+                "detalle": ("el marcador único se ejecutó en el DOM "
+                            "renderizado por Chromium headless")},
         })
     return hallazgos

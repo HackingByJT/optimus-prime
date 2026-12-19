@@ -411,14 +411,22 @@ class Corrida:
                     d["titulo"], tarea.host, tarea.puerto)
                 if clave in previos:
                     continue
-                if web.registrar_hallazgo(
+                registrado = web.registrar_hallazgo(
                         encargo_id, d["titulo"], d["severidad"],
                         tarea.host, puerto=tarea.puerto,
                         descripcion=d["descripcion"],
                         evidencia=d["evidencia"], cwe=d["cwe"],
-                        tarea_id=tarea.id):
+                        tarea_id=tarea.id)
+                if registrado:
                     hallazgos += 1
                     previos.add(clave)
+                    # W15: el DOM XSS trae prueba objetiva (marcador) →
+                    # se marca VERIFICADO por el oráculo correspondiente.
+                    ver = d.get("verificacion")
+                    if ver:
+                        self.estado.marcar_verificado(
+                            registrado.id, ver["metodo"],
+                            ver.get("detalle", ""))
             hallazgos += self._registrar_detectores(encargo_id, tarea, resultados)
         self._cobertura_web = {
             "modo": "simulacion" if simulacion else "real",

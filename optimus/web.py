@@ -471,6 +471,10 @@ _TEXTOS = {
         "mostrar_token": "Mostrar token", "ocultar_token": "Ocultar token",
         "descripcion_impacto": "Descripción e impacto",
         "evidencia_h": "Evidencia", "deteccion": "Detección sugerida",
+        "verificado": "Verificado", "verif_etiqueta": "Verificación",
+        "verif_diferencial": "respuesta diferencial",
+        "verif_tiempo": "basado en tiempo",
+        "verif_fuera_de_banda": "fuera de banda (callback)",
         "plazo": "Plazo",
     },
     "en": {
@@ -850,6 +854,10 @@ _TEXTOS = {
         "mostrar_token": "Show token", "ocultar_token": "Hide token",
         "descripcion_impacto": "Description and impact",
         "evidencia_h": "Evidence", "deteccion": "Suggested detection",
+        "verificado": "Verified", "verif_etiqueta": "Verification",
+        "verif_diferencial": "differential response",
+        "verif_tiempo": "time-based",
+        "verif_fuera_de_banda": "out-of-band (callback)",
         "plazo": "Timeframe",
     },
 }
@@ -870,6 +878,13 @@ def _sev(severidad: str) -> str:
     valor guardado (clases, filtros, URLs) no cambia."""
     textos = _TEXTOS.get(_IDIOMA_ACTUAL.get(), _TEXTOS["es"])
     return textos.get(f"sev_{severidad}", severidad)
+
+
+def _metodo_verif(lang: str, metodo: str | None) -> str:
+    """Nombre visible del método de verificación (W15)."""
+    if not metodo:
+        return ""
+    return _TEXTOS[lang].get(f"verif_{metodo}", metodo)
 
 
 def _selector_idioma(lang: str, accion: str, clase: str = "idiomas",
@@ -1117,6 +1132,8 @@ color:var(--texto);background:var(--panel)}
 .insignia::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--c,var(--tenue))}
 .sev-critica,.sev-alta{color:var(--c);background:color-mix(in srgb,var(--c) 9%,var(--panel));border-color:color-mix(in srgb,var(--c) 30%,transparent)}
 .sev-critica{--c:var(--critica)}.sev-alta{--c:var(--alta)}.sev-media{--c:var(--media)}
+.insignia.verificado{color:var(--ok,#15803d);background:color-mix(in srgb,var(--ok,#15803d) 10%,var(--panel));border-color:color-mix(in srgb,var(--ok,#15803d) 32%,transparent);font-weight:600}
+.insignia.verificado::before{display:none}
 .sev-baja{--c:var(--baja)}.sev-informativa,.sev-info{--c:var(--informativa)}
 .est-ok{--c:var(--verde)}.est-curso{--c:var(--azul)}.est-mal{--c:var(--rojo)}.est-neutro{--c:var(--tenue)}
 .chip{display:inline-flex;align-items:center;gap:.3rem;border:1px solid var(--borde);background:var(--panel);
@@ -6070,10 +6087,19 @@ def _detalle_hallazgo(app: AplicacionWeb, lang: str, dato: dict) -> str:
             (t['clase'], f'<span class="chip">{_esc(dato["clase"])}</span>'),
             (t['prioridad'], f'<strong>{_esc(defensa["prioridad"]["nivel"])}</strong>'
                              f' · {_esc(defensa["prioridad"]["plazo_sugerido"])}'),
+            (t['verif_etiqueta'], (
+                f'<span class="insignia verificado">✓ {_esc(t["verificado"])}</span>'
+                f' · {_esc(_metodo_verif(lang, h.metodo_verificacion))}'
+                + (f' · {_esc(h.detalle_verificacion)}'
+                   if h.detalle_verificacion else '')
+                if h.verificado else "—")),
             (t['estado'], _esc(h.estado))))
+    insignia_ver = (
+        f'<span class="insignia verificado">✓ {_esc(t["verificado"])}</span> '
+        if h.verificado else "")
     return f"""
 <details id="h-{h.id}" class="informe-h"><summary>{_insignia_sev(h.severidad)}
-<span class="informe-titulo">{_esc(h.titulo)}</span>
+{insignia_ver}<span class="informe-titulo">{_esc(h.titulo)}</span>
 <span class="suave">({_esc(destino)}{' · ' + _esc(h.cwe) if h.cwe else ''} ·
 {_esc(dato['clase'])} · {_esc(defensa['prioridad']['nivel'])} ·
 {_esc(h.estado)})</span></summary>

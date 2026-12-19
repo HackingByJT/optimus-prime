@@ -402,6 +402,11 @@ class Reporte:
                     lineas.append(
                         f"- **CVSS v3.1:** {hallazgo.cvss_base:.1f} "
                         f"(`{hallazgo.cvss_vector}`)")
+                if hallazgo.verificado:
+                    lineas.append(
+                        f"- **Verificado:** sí ({hallazgo.metodo_verificacion}"
+                        + (f" — {hallazgo.detalle_verificacion}"
+                           if hallazgo.detalle_verificacion else "") + ")")
                 lineas.append(f"- **Estado:** {hallazgo.estado}")
                 if hallazgo.descripcion:
                     lineas += ["", hallazgo.descripcion]
