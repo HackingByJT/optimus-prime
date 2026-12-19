@@ -24,7 +24,11 @@ class TestI18n(unittest.TestCase):
     def test_normaliza_variantes_regionales(self):
         self.assertEqual(normalize_language("en-US"), "en")
         self.assertEqual(normalize_language("es_DO"), "es")
-        self.assertEqual(normalize_language("fr"), "es")
+        self.assertEqual(normalize_language("fr"), "fr")
+        self.assertEqual(normalize_language("fr-FR"), "fr")
+        self.assertEqual(normalize_language("zh"), "zh-CN")
+        self.assertEqual(normalize_language("pt_BR"), "pt-BR")
+        self.assertEqual(normalize_language("ja"), "es")
         self.assertEqual(normalize_language(None), "es")
 
     def test_resuelve_variable_de_entorno(self):
@@ -37,7 +41,9 @@ class TestI18n(unittest.TestCase):
     def test_traduccion_y_respaldo(self):
         self.assertEqual(translate("en", "yes"), "yes")
         self.assertEqual(translate("es", "yes"), "sí")
-        self.assertEqual(translate("fr", "yes"), "sí")
+        self.assertEqual(translate("fr", "yes"), "oui")
+        self.assertEqual(translate("de", "yes"), "ja")
+        self.assertEqual(translate("ja", "yes"), "sí")  # no soportado → español
 
     def test_cli_espanol_por_defecto(self):
         with patch.dict(os.environ, {}, clear=True):
