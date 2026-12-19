@@ -47,7 +47,7 @@ HALLAZGOS = {"hallazgos": [
 
 class TestFase13(unittest.TestCase):
     def test_version(self):
-        self.assertEqual(__version__, "0.31.0")
+        self.assertEqual(__version__, "0.32.0")
 
     def test_benchmark_ad_lab_registrado_15_de_15(self):
         self.assertEqual(RESULTADO_AD_LAB["detectados"], 15)

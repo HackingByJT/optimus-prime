@@ -1196,6 +1196,94 @@ def _detectar_diferenciales_lote(resultados, host, puerto):
     return hallazgos
 
 
+def _tiene_datos_usuario(cuerpo: str) -> bool:
+    """El cuerpo trae objeto(s) de usuario/cesta reales, no un error."""
+    if re.search(r"(unauthorized|forbidden|no autoriz|access denied|"
+                 r"invalid token|jwt|error)", cuerpo, re.IGNORECASE):
+        return False
+    return bool(re.search(
+        r"\"(email|products|items|coupon|role|username)\"\s*:", cuerpo))
+
+
+def _detectar_autorizacion_lote(resultados, host, puerto):
+    """Fase W17: BOLA/IDOR y BFLA diferenciales (vertical API/GraphQL).
+
+    Reconoce las sondas marcadas por ``acciones_autorizacion``
+    (cabecera ``X-Optimus-Probe``) y confirma por diferencial, nunca
+    por una sola respuesta: el objeto ajeno responde con datos donde
+    el control inexistente no (BOLA), o una función de administración
+    responde con datos a un token de usuario normal (BFLA). Evidencia
+    redactada a estados/tamaños; cada hallazgo nace VERIFICADO por el
+    oráculo diferencial.
+    """
+    bola_ajeno = None
+    bola_control = None
+    bfla = []
+    for resultado in resultados:
+        if resultado.get("estado") != "ejecutado":
+            continue
+        argv = [str(a) for a in resultado.get("argv", [])]
+        marca = _cabecera_peticion(argv, "X-Optimus-Probe")
+        if not marca:
+            continue
+        http = parsear_http(str(resultado.get("salida", "") or ""))
+        if http is None:
+            continue
+        if marca == "bola-ajeno":
+            bola_ajeno = http
+        elif marca == "bola-control":
+            bola_control = http
+        elif marca == "bfla-funcion":
+            bfla.append((_url_de_argv(argv), http))
+    hallazgos = []
+    if bola_ajeno is not None and bola_control is not None:
+        ajeno_ok = 200 <= bola_ajeno["estado"] < 300 \
+            and _tiene_datos_usuario(bola_ajeno["cuerpo"])
+        control_niega = bola_control["estado"] >= 400 \
+            or not _tiene_datos_usuario(bola_control["cuerpo"])
+        if ajeno_ok and control_niega:
+            h = _hallazgo(
+                "BOLA/IDOR: objeto de otro usuario legible con sesión "
+                "propia",
+                "alta", "CWE-639", "control-acceso-idor",
+                "Con la sesión de laboratorio propia, el objeto de "
+                "otro id respondió con datos donde el id inexistente "
+                "de control no: falta la autorización por objeto "
+                "(BOLA/IDOR). Evidencia redactada a estados/tamaños.",
+                f"objeto ajeno: HTTP {bola_ajeno['estado']} "
+                f"({len(bola_ajeno['cuerpo'])} B con datos); "
+                f"control inexistente: HTTP {bola_control['estado']}",
+                host, puerto)
+            h["verificacion"] = {
+                "metodo": "diferencial",
+                "detalle": "el objeto ajeno devuelve datos y el id "
+                           "inexistente de control no"}
+            hallazgos.append(h)
+    for url, http in bfla:
+        if 200 <= http["estado"] < 300 \
+                and _tiene_datos_usuario(http["cuerpo"]):
+            ruta = urlparse(url).path if url else url
+            h = _hallazgo(
+                "BFLA: función de administración accesible con rol "
+                "de usuario",
+                "alta", "CWE-285", "control-acceso-idor",
+                "Una función reservada a administración respondió con "
+                "datos a la sesión de usuario normal de laboratorio: "
+                "falta la autorización por función (BFLA). Evidencia "
+                "redactada a estado/tamaño.",
+                f"{ruta}: HTTP {http['estado']} "
+                f"({len(http['cuerpo'])} B con datos) con token de "
+                "usuario normal",
+                host, puerto)
+            h["verificacion"] = {
+                "metodo": "diferencial",
+                "detalle": "la función de administración devuelve "
+                           "datos a un token de usuario normal"}
+            hallazgos.append(h)
+            break
+    return hallazgos
+
+
 def diagnostico_sondas(resultados: list[dict]) -> list[dict]:
     """Fase 10.2: qué sondas NoSQL/SSRF corrieron y dónde se corta.
 
@@ -1364,8 +1452,9 @@ def detectar_lote(resultados: list[dict], host: str,
         salida = [h for h in salida if h["clase"] != "ssrf"]
         vistos = {(h["titulo"].strip().lower(), host, puerto)
                   for h in salida}
-    for hallazgo in diferenciales + _detectar_ritmo_lote(
-            resultados, host, puerto):
+    for hallazgo in (diferenciales
+                     + _detectar_autorizacion_lote(resultados, host, puerto)
+                     + _detectar_ritmo_lote(resultados, host, puerto)):
         clave = (hallazgo["titulo"].strip().lower(), host, puerto)
         if clave not in vistos:
             vistos.add(clave)

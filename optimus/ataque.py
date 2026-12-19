@@ -33,8 +33,10 @@ def _clase(titulo: str, cwe: str | None) -> str:
                  "confusion de algoritmo")),
         ("inyeccion", ("sql", "inyección", "inyeccion", "nosql")),
         ("xss", ("xss",)),
-        ("idor", ("idor", "bola", "control de acceso", "mass assignment",
-                  "autorización", "autorizacion")),
+        ("idor", ("idor", "bola", "bfla", "control de acceso",
+                  "mass assignment", "autorización", "autorizacion",
+                  "función de administración",
+                  "funcion de administracion")),
         ("ssrf", ("ssrf",)),
         ("subida", ("subida", "upload", "archivo")),
         ("redirect", ("open redirect", "redirección abierta",
@@ -66,6 +68,7 @@ def _clase(titulo: str, cwe: str | None) -> str:
                "CWE-918": "ssrf", "CWE-601": "redirect",
                "CWE-434": "subida", "CWE-200": "exposicion",
                "CWE-862": "idor", "CWE-915": "idor",
+               "CWE-639": "idor", "CWE-285": "idor",
                "CWE-347": "jwt", "CWE-287": "autenticacion"}
     return por_cwe.get((cwe or "").upper(), "generico")
 

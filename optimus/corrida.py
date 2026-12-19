@@ -24,7 +24,7 @@ from .ataque import clave_canonica_hallazgo, forma_de_ataque
 from .cadena import (accion_captcha, accion_crear_resena_lab,
                      accion_listar_resenas_lab, accion_login,
                      accion_registro, accion_whoami,
-                     acciones_autenticadas,
+                     acciones_autenticadas, acciones_autorizacion,
                      acciones_nosql_operador, acciones_sin_sesion,
                      extraer_captcha, extraer_id_resena_lab,
                      extraer_id_usuario, extraer_token)
@@ -284,6 +284,13 @@ class Corrida:
             if hallazgo is not None:
                 registrados += 1
                 previos.add(clave)
+                # W17: los detectores diferenciales (BOLA/BFLA)
+                # traen prueba objetiva → VERIFICADO por el oráculo.
+                ver = datos.get("verificacion")
+                if ver:
+                    self.estado.marcar_verificado(
+                        hallazgo.id, ver["metodo"],
+                        ver.get("detalle", ""))
         if registrados:
             self.orquestador.registrar_evento(
                 encargo_id, "detectores",
@@ -581,6 +588,11 @@ class Corrida:
         }
         resena_id = None
         if token:
+            # W17: vertical API — BOLA/IDOR y BFLA diferenciales con
+            # la sesión de laboratorio propia (solo lectura, control
+            # inexistente, cabecera X-Optimus-Probe para el detector).
+            for argv in acciones_autorizacion(base, token, usuario_id):
+                _correr(argv)
             for argv in acciones_autenticadas(
                     base, token, usuario_id=usuario_id,
                     captcha=captcha, marcador_unico=marcador_unico):

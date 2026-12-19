@@ -385,3 +385,47 @@ def acciones_nosql_operador(base: str, token: str,
                   "id": {"$regex": patron},
                   "message": "optimus-lab nosql"})),
     ]
+
+
+def acciones_autorizacion(base: str, token: str,
+                          usuario_id) -> list[list[str]]:
+    """Fase W17: BOLA/IDOR y BFLA diferenciales con sesión de laboratorio.
+
+    Vertical API/GraphQL (idea de pentest-swarm, código propio). Todo
+    con la sesión de laboratorio propia, acotado al objetivo del
+    contrato, por la misma puerta y lista blanca; cada sonda lleva la
+    cabecera ``X-Optimus-Probe`` para que el detector diferencial la
+    reconozca. No se tocan datos: solo se LEE (GET) y se comparan
+    estados/tamaños contra un control inexistente.
+
+    - BOLA/IDOR (CWE-639): con el token propio se pide la cesta de
+      OTRO id (``usuario_id`` +/- 1) y, como control, la de un id
+      inexistente alto. Si el objeto ajeno responde 2xx con datos y el
+      control no, la autorización por objeto falta.
+    - BFLA (CWE-285): con el MISMO token de usuario normal se invoca
+      una función de administración (listado completo de usuarios,
+      configuración de administración). Si responde 2xx con datos, la
+      autorización por función falta para ese rol.
+    """
+    auth = ["-H", f"Authorization: Bearer {token}",
+            "-H", f"Cookie: token={token}"]
+    acciones: list[list[str]] = []
+    try:
+        propio = int(usuario_id)
+    except (TypeError, ValueError):
+        propio = None
+    if propio is not None:
+        ajeno = propio + 1 if propio <= 1 else propio - 1
+        acciones += [
+            _curl(f"{base}/rest/basket/{ajeno}",
+                  "-H", "X-Optimus-Probe: bola-ajeno", *auth),
+            _curl(f"{base}/rest/basket/9000001",
+                  "-H", "X-Optimus-Probe: bola-control", *auth),
+        ]
+    acciones += [
+        _curl(f"{base}/api/Users",
+              "-H", "X-Optimus-Probe: bfla-funcion", *auth),
+        _curl(f"{base}/rest/admin/application-configuration",
+              "-H", "X-Optimus-Probe: bfla-funcion", *auth),
+    ]
+    return acciones
