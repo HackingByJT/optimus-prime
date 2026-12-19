@@ -314,8 +314,12 @@ def _cmd_informe_generar(args: argparse.Namespace) -> int:
     estado, orquestador = _abrir_orquestador(args)
     with estado:
         try:
+            formato = getattr(args, "formato", "md")
+            if formato == "auto":
+                formato = "html" if str(args.salida).lower().endswith(
+                    (".html", ".htm")) else "md"
             destino = Reporte(orquestador).guardar_informe(
-                args.encargo_id, args.salida
+                args.encargo_id, args.salida, formato, args.lang
             )
         except KeyError:
             print(t(args.lang, "engagement_not_found", id=args.encargo_id),
@@ -1106,6 +1110,10 @@ def main(argv: list[str] | None = None) -> int:
     p_informe_generar.add_argument(
         "--salida", "--output", dest="salida", default="informe.md",
         help=t(lang, "report_output_help"))
+    p_informe_generar.add_argument(
+        "--formato", "--format", dest="formato",
+        choices=("auto", "md", "html"), default="auto",
+        help=t(lang, "report_format_help"))
     _opciones_estado(p_informe_generar)
     p_informe_generar.set_defaults(func=_cmd_informe_generar)
 

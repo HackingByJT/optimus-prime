@@ -541,16 +541,34 @@ class Reporte:
         lineas.append("")
         return "\n".join(lineas)
 
+    def generar_informe_html(self, encargo_id: int,
+                             lang: str = "es") -> str:
+        """Informe como documento HTML autónomo e imprimible (W21)."""
+
+        from datetime import datetime, timezone
+        from .informe_html import informe_html
+
+        markdown = self.generar_informe(encargo_id)
+        encargo = self.estado.obtener_encargo(encargo_id)
+        fecha = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+        titulo = f"Optimus Prime — {encargo.nombre}"
+        return informe_html(markdown, titulo, fecha, lang)
+
     def guardar_informe(self, encargo_id: int,
-                        ruta: str | Path = "informe.md") -> Path:
+                        ruta: str | Path = "informe.md",
+                        formato: str = "md",
+                        lang: str = "es") -> Path:
         destino = Path(ruta)
         destino.parent.mkdir(parents=True, exist_ok=True)
-        destino.write_text(self.generar_informe(encargo_id),
-                           encoding="utf-8")
+        if formato == "html":
+            contenido = self.generar_informe_html(encargo_id, lang)
+        else:
+            contenido = self.generar_informe(encargo_id)
+        destino.write_text(contenido, encoding="utf-8")
         self.orquestador.registrar_evento(
             encargo_id, "informe_generado",
             f"Informe generado en {destino}",
-            {"ruta": str(destino)},
+            {"ruta": str(destino), "formato": formato},
         )
         return destino
 

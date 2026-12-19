@@ -476,6 +476,7 @@ _TEXTOS = {
         "verif_diferencial": "respuesta diferencial",
         "verif_tiempo": "basado en tiempo",
         "verif_fuera_de_banda": "fuera de banda (callback)",
+        "informe_html_descargar": "Informe HTML",
         "sarif_descargar": "Descargar SARIF",
         "poc_descargar": "Descargar PoC",
         "plazo": "Plazo",
@@ -861,6 +862,7 @@ _TEXTOS = {
         "verif_diferencial": "differential response",
         "verif_tiempo": "time-based",
         "verif_fuera_de_banda": "out-of-band (callback)",
+        "informe_html_descargar": "HTML report",
         "sarif_descargar": "Download SARIF",
         "poc_descargar": "Download PoC",
         "plazo": "Timeframe",
@@ -9379,6 +9381,8 @@ def _detalle(app: AplicacionWeb, lang: str, encargo_id: int,
 <form method="post" action="/encargo/{encargo.id}/informe">
 <input type="hidden" name="csrf" value="{app.csrf()}">
 <button class="secundario" type="submit">{_esc(t['informe'])}</button></form>
+<a class="boton secundario" href="/encargo/{encargo.id}/informe.html?lang={lang}"
+ target="_blank" rel="noopener">{_esc(t['informe_html_descargar'])}</a>
 <a class="boton secundario" href="/encargo/{encargo.id}/sarif"
  download="optimus-{encargo.id}.sarif">{_esc(t['sarif_descargar'])}</a>
 <a class="boton secundario" href="/encargo/{encargo.id}/poc"
@@ -10371,6 +10375,20 @@ class _Manejador(BaseHTTPRequestHandler):
                     f'attachment; filename="optimus-{encargo_id}-poc.sh"')
                 self._responder(HTTPStatus.OK, texto.encode("utf-8"),
                                 "text/x-shellscript; charset=utf-8", cab)
+                return
+            elif (ruta.startswith("/encargo/")
+                  and ruta.endswith("/informe.html")):
+                # W21: informe HTML autónomo e imprimible, aislado por
+                # empresa.
+                encargo_id = int(ruta.split("/")[2])
+                self.app.encargo_de_empresa(encargo_id)  # 404 si no es suyo
+                html_doc = Reporte(self.app.orquestador).generar_informe_html(
+                    encargo_id, lang)
+                cab = dict(cabeceras)
+                cab["Content-Disposition"] = (
+                    f'inline; filename="optimus-{encargo_id}-informe.html"')
+                self._responder(HTTPStatus.OK, html_doc.encode("utf-8"),
+                                "text/html; charset=utf-8", cab)
                 return
             elif ruta.startswith("/encargo/"):
                 encargo_id = int(ruta.split("/")[2])
