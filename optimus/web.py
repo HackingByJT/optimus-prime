@@ -6064,6 +6064,9 @@ def _detalle_hallazgo(app: AplicacionWeb, lang: str, dato: dict) -> str:
                            f'#{dato["encargo_id"]} {_esc(dato["encargo_nombre"])}</a>'),
             (t['destino'], f'<code>{_esc(destino)}</code>'),
             ("CWE", _esc(h.cwe) if h.cwe else "—"),
+            ("CVSS", (f'<strong>{h.cvss_base:.1f}</strong>'
+                      f' <code class="suave">{_esc(h.cvss_vector or "")}</code>'
+                      if h.cvss_base is not None else "—")),
             (t['clase'], f'<span class="chip">{_esc(dato["clase"])}</span>'),
             (t['prioridad'], f'<strong>{_esc(defensa["prioridad"]["nivel"])}</strong>'
                              f' · {_esc(defensa["prioridad"]["plazo_sugerido"])}'),

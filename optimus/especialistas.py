@@ -397,8 +397,12 @@ class Reporte:
                     "",
                     f"- **Objetivo:** {destino}",
                     f"- **CWE:** {hallazgo.cwe or 'sin clasificar'}",
-                    f"- **Estado:** {hallazgo.estado}",
                 ]
+                if hallazgo.cvss_base is not None:
+                    lineas.append(
+                        f"- **CVSS v3.1:** {hallazgo.cvss_base:.1f} "
+                        f"(`{hallazgo.cvss_vector}`)")
+                lineas.append(f"- **Estado:** {hallazgo.estado}")
                 if hallazgo.descripcion:
                     lineas += ["", hallazgo.descripcion]
                 if hallazgo.evidencia:

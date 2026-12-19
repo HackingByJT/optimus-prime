@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
+from . import cvss as _cvss
 from .evidencia import redactar
 
 ESTADOS_ENCARGO = ("creado", "en_curso", "detenido", "completado")
@@ -101,6 +102,8 @@ CREATE TABLE IF NOT EXISTS hallazgos (
     descripcion TEXT NOT NULL DEFAULT '',
     evidencia TEXT NOT NULL DEFAULT '',
     estado TEXT NOT NULL DEFAULT 'abierto',
+    cvss_vector TEXT,
+    cvss_base REAL,
     creado TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS uso_llm (
@@ -285,6 +288,8 @@ class Hallazgo:
     evidencia: str
     estado: str
     creado: str
+    cvss_vector: str | None = None
+    cvss_base: float | None = None
 
 
 @dataclass
@@ -410,6 +415,15 @@ class Estado:
             self._db.execute(
                 "ALTER TABLE encargos ADD COLUMN configuracion_json"
                 " TEXT NOT NULL DEFAULT '{}'")
+        # Idea W14: CVSS v3.1 por hallazgo en bases previas.
+        columnas_h = {f["name"] for f in self._db.execute(
+            "PRAGMA table_info(hallazgos)")}
+        if "cvss_vector" not in columnas_h:
+            self._db.execute(
+                "ALTER TABLE hallazgos ADD COLUMN cvss_vector TEXT")
+        if "cvss_base" not in columnas_h:
+            self._db.execute(
+                "ALTER TABLE hallazgos ADD COLUMN cvss_base REAL")
         columnas_p = {f["name"] for f in self._db.execute(
             "PRAGMA table_info(plantillas_encargo)")}
         if "configuracion_json" not in columnas_p:
@@ -983,7 +997,8 @@ class Estado:
                            cwe: str | None = None, host: str | None = None,
                            puerto: int | None = None,
                            tarea_id: int | None = None,
-                           estado: str = "abierto") -> Hallazgo:
+                           estado: str = "abierto",
+                           cvss_vector: str | None = None) -> Hallazgo:
         severidad = severidad.strip().lower()
         if severidad not in SEVERIDADES:
             raise ValueError(
@@ -991,13 +1006,24 @@ class Estado:
             )
         if estado not in ESTADOS_HALLAZGO:
             raise ValueError(f"estado de hallazgo no válido: {estado}")
+        # Idea W14: CVSS v3.1. Si no se da un vector, se usa uno
+        # orientativo según la severidad; un vector explícito manda y
+        # ajusta la severidad a su puntuación.
+        if cvss_vector is None:
+            cvss_vector = _cvss.vector_sugerido(severidad)
+            cvss_base = _cvss.puntuar(cvss_vector).base
+        else:
+            punt = _cvss.puntuar(cvss_vector)
+            cvss_vector, cvss_base = punt.vector, punt.base
+            severidad = punt.severidad_optimus
         cur = self._db.execute(
             "INSERT INTO hallazgos (encargo_id, tarea_id, titulo, severidad,"
-            " cwe, host, puerto, descripcion, evidencia, estado, creado)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " cwe, host, puerto, descripcion, evidencia, estado,"
+            " cvss_vector, cvss_base, creado)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (encargo_id, tarea_id, redactar(titulo), severidad, cwe, host,
              puerto, redactar(descripcion), redactar(evidencia), estado,
-             _ahora()),
+             cvss_vector, cvss_base, _ahora()),
         )
         # W11: enlaza el tráfico probatorio de la misma tarea que aún no
         # tiene hallazgo, para citarlo desde el hallazgo y el informe.
@@ -1048,6 +1074,10 @@ class Estado:
             puerto=fila["puerto"], descripcion=fila["descripcion"],
             evidencia=fila["evidencia"], estado=fila["estado"],
             creado=fila["creado"],
+            cvss_vector=(fila["cvss_vector"]
+                         if "cvss_vector" in fila.keys() else None),
+            cvss_base=(fila["cvss_base"]
+                       if "cvss_base" in fila.keys() else None),
         )
 
     # -- aprobaciones del operador (Fase W2) ------------------------------
