@@ -642,13 +642,195 @@ _DEFINICIONES = {
 }
 
 
+# -- Fase W18: playbooks por escenario -------------------------------------
+# Un playbook es un preset que PARTE de una plantilla ejemplo y solo ajusta
+# el enfoque (modo, cobertura, iteraciones, tope, tiempo), sin relajar jamás
+# las acciones prohibidas ni el carácter de placeholder del objetivo. Reusa
+# todo el contrato de la plantilla base y su ventana vigente.
+CLAVES_PLAYBOOK = ("bug-bounty", "owasp-top10", "api-security",
+                   "ctf-solver")
+
+_PLAYBOOKS = {
+    "bug-bounty": {
+        "base": "website", "escenario": "bug-bounty",
+        "modo": "meta", "cobertura": 60, "iteraciones": 6,
+        "presupuesto": 2.00, "tiempo": 120, "intensidad": "intenso",
+    },
+    "owasp-top10": {
+        "base": "website", "escenario": "owasp-top10",
+        "modo": "cobertura", "cobertura": 100, "iteraciones": 5,
+        "presupuesto": 2.00, "tiempo": 150, "intensidad": "intenso",
+    },
+    "api-security": {
+        "base": "api", "escenario": "api-security",
+        "modo": "cobertura", "cobertura": 100, "iteraciones": 5,
+        "presupuesto": 2.00, "tiempo": 120, "intensidad": "intenso",
+    },
+    "ctf-solver": {
+        "base": "website", "escenario": "ctf-solver",
+        "modo": "meta", "cobertura": 40, "iteraciones": 8,
+        "presupuesto": 1.50, "tiempo": 120, "intensidad": "intenso",
+    },
+}
+
+# nombre, descripcion por idioma. La categoría, el objetivo, la
+# referencia y la autorización se heredan de la plantilla base.
+_TEXTOS_PB = {
+    "es": {
+        "bug-bounty": (
+            "Playbook · Bug bounty web",
+            "Caza de impacto alto al estilo bug bounty sobre el host "
+            "autorizado: prioriza explotar lo más grave primero (modo "
+            "meta), confirma con evidencia y para. Sobre la plantilla "
+            "Website; sin DoS ni fuerza bruta."),
+        "owasp-top10": (
+            "Playbook · OWASP Top 10",
+            "Recorrido metódico de las diez categorías OWASP Web con "
+            "cobertura completa sobre el host autorizado. Sobre la "
+            "plantilla Website; evidencia por categoría."),
+        "api-security": (
+            "Playbook · Seguridad de API",
+            "Enfoque OWASP API: autorización por objeto y función "
+            "(BOLA/BFLA), introspección GraphQL, JWT e inyección sobre "
+            "la API autorizada. Sobre la plantilla API."),
+        "ctf-solver": (
+            "Playbook · Resolver CTF (lab)",
+            "Exploración agresiva de un reto de laboratorio propio: "
+            "muchas iteraciones hacia la meta, alcance acotado al "
+            "objetivo. Sobre la plantilla Website; solo laboratorio "
+            "autorizado."),
+    },
+    "en": {
+        "bug-bounty": (
+            "Playbook · Web bug bounty",
+            "Bug-bounty-style high-impact hunting on the authorized "
+            "host: exploit the most severe first (goal mode), confirm "
+            "with evidence and stop. Built on the Website template; no "
+            "DoS or brute force."),
+        "owasp-top10": (
+            "Playbook · OWASP Top 10",
+            "Methodical sweep of the ten OWASP Web categories with full "
+            "coverage on the authorized host. Built on the Website "
+            "template; evidence per category."),
+        "api-security": (
+            "Playbook · API security",
+            "OWASP API focus: object- and function-level authorization "
+            "(BOLA/BFLA), GraphQL introspection, JWT and injection on "
+            "the authorized API. Built on the API template."),
+        "ctf-solver": (
+            "Playbook · CTF solver (lab)",
+            "Aggressive exploration of your own lab challenge: many "
+            "iterations toward the goal, scope bounded to the target. "
+            "Built on the Website template; authorized lab only."),
+    },
+    "zh-CN": {
+        "bug-bounty": (
+            "剧本 · Web 漏洞赏金",
+            "在授权主机上以漏洞赏金方式猎取高影响问题：优先利用最严重的"
+            "问题（目标模式），用证据确认后停止。基于 Website 模板；不含"
+            "拒绝服务或暴力破解。"),
+        "owasp-top10": (
+            "剧本 · OWASP 十大",
+            "在授权主机上按方法完整覆盖 OWASP Web 十大类别。基于 Website "
+            "模板；逐类保留证据。"),
+        "api-security": (
+            "剧本 · API 安全",
+            "OWASP API 侧重：对象级与功能级授权（BOLA/BFLA）、GraphQL "
+            "自省、JWT 与注入，针对授权 API。基于 API 模板。"),
+        "ctf-solver": (
+            "剧本 · CTF 解题（实验）",
+            "对自有实验靶标的激进探索：朝目标进行多轮迭代，范围限定在"
+            "目标内。基于 Website 模板；仅限授权实验。"),
+    },
+    "pt-BR": {
+        "bug-bounty": (
+            "Playbook · Bug bounty web",
+            "Caça de alto impacto no estilo bug bounty no host "
+            "autorizado: explora primeiro o mais grave (modo meta), "
+            "confirma com evidência e para. Sobre o modelo Website; "
+            "sem DoS nem força bruta."),
+        "owasp-top10": (
+            "Playbook · OWASP Top 10",
+            "Varredura metódica das dez categorias OWASP Web com "
+            "cobertura completa no host autorizado. Sobre o modelo "
+            "Website; evidência por categoria."),
+        "api-security": (
+            "Playbook · Segurança de API",
+            "Foco OWASP API: autorização por objeto e função "
+            "(BOLA/BFLA), introspecção GraphQL, JWT e injeção na API "
+            "autorizada. Sobre o modelo API."),
+        "ctf-solver": (
+            "Playbook · Resolver CTF (lab)",
+            "Exploração agressiva de um desafio de laboratório próprio: "
+            "muitas iterações rumo à meta, escopo limitado ao alvo. "
+            "Sobre o modelo Website; só laboratório autorizado."),
+    },
+    "fr": {
+        "bug-bounty": (
+            "Playbook · Bug bounty web",
+            "Chasse à fort impact facon bug bounty sur l'hote "
+            "autorisé : exploiter d'abord le plus grave (mode "
+            "objectif), confirmer par la preuve et s'arreter. Sur le "
+            "modele Site web ; sans DoS ni force brute."),
+        "owasp-top10": (
+            "Playbook · OWASP Top 10",
+            "Parcours méthodique des dix catégories OWASP Web avec "
+            "couverture complete sur l'hote autorisé. Sur le modele "
+            "Site web ; preuve par catégorie."),
+        "api-security": (
+            "Playbook · Sécurité d'API",
+            "Focus OWASP API : autorisation par objet et par fonction "
+            "(BOLA/BFLA), introspection GraphQL, JWT et injection sur "
+            "l'API autorisée. Sur le modele API."),
+        "ctf-solver": (
+            "Playbook · Résoudre un CTF (labo)",
+            "Exploration agressive d'un défi de laboratoire propre : "
+            "nombreuses itérations vers l'objectif, périmetre borné a "
+            "la cible. Sur le modele Site web ; labo autorisé "
+            "uniquement."),
+    },
+    "de": {
+        "bug-bounty": (
+            "Playbook · Web-Bug-Bounty",
+            "Bug-Bounty-artige Jagd auf hohe Wirkung am autorisierten "
+            "Host: zuerst das Schwerste ausnutzen (Zielmodus), mit "
+            "Belegen bestätigen und stoppen. Auf der Website-Vorlage; "
+            "ohne DoS oder Brute Force."),
+        "owasp-top10": (
+            "Playbook · OWASP Top 10",
+            "Methodischer Durchlauf der zehn OWASP-Web-Kategorien mit "
+            "voller Abdeckung am autorisierten Host. Auf der "
+            "Website-Vorlage; Belege je Kategorie."),
+        "api-security": (
+            "Playbook · API-Sicherheit",
+            "OWASP-API-Fokus: Autorisierung auf Objekt- und "
+            "Funktionsebene (BOLA/BFLA), GraphQL-Introspektion, JWT "
+            "und Injection an der autorisierten API. Auf der "
+            "API-Vorlage."),
+        "ctf-solver": (
+            "Playbook · CTF lösen (Labor)",
+            "Aggressive Erkundung einer eigenen Laboraufgabe: viele "
+            "Iterationen zum Ziel, Umfang auf das Ziel begrenzt. Auf "
+            "der Website-Vorlage; nur autorisiertes Labor."),
+    },
+}
+
+
+def _es_playbook(clave: str) -> bool:
+    return clave in _PLAYBOOKS
+
+
 def plantilla_ejemplo(clave: str, lang: str = "es",
                       ahora: datetime | None = None) -> PlantillaEncargo:
     """Ejemplo listo para aplicar; contrato válido y editable.
 
     La ventana nace vigente (hoy → +30 días, UTC) para que el
-    asistente lo reconozca; sigue siendo editable en el JSON.
+    asistente lo reconozca; sigue siendo editable en el JSON. Las
+    claves de playbook (Fase W18) parten de su plantilla base y solo
+    ajustan el enfoque.
     """
+    if _es_playbook(clave):
+        return _playbook(clave, lang, ahora)
     if clave not in _DEFINICIONES:
         raise KeyError(f"plantilla ejemplo no existe: {clave}")
     textos = _TEXTOS.get(lang) or _TEXTOS["es"]
@@ -702,3 +884,45 @@ def plantillas_ejemplo(lang: str = "es",
                        ahora: datetime | None = None) -> list:
     return [plantilla_ejemplo(clave, lang, ahora)
             for clave in CLAVES_EJEMPLO]
+
+
+def _playbook(clave: str, lang: str = "es",
+              ahora: datetime | None = None) -> PlantillaEncargo:
+    """Fase W18: preset de escenario sobre una plantilla base.
+
+    Reusa el contrato y la ventana de la plantilla base y solo ajusta
+    el enfoque (modo, cobertura, iteraciones, tope, tiempo). No relaja
+    las acciones prohibidas ni cambia el carácter de placeholder del
+    objetivo.
+    """
+    pb = _PLAYBOOKS[clave]
+    base = plantilla_ejemplo(pb["base"], lang, ahora)
+    textos = _TEXTOS_PB.get(lang) or _TEXTOS_PB["es"]
+    nombre, descripcion = textos[clave]
+    config = dict(base.configuracion or {})
+    config.update({
+        "nombre_encargo": nombre,
+        "objetivo": config.get("objetivo", ""),
+        "modo": pb["modo"],
+        "intensidad": pb.get("intensidad", config.get("intensidad")),
+        "cobertura_activos": pb["cobertura"],
+        "iteraciones": pb["iteraciones"],
+        "tiempo_limite_min": pb["tiempo"],
+        "ejemplo": clave,
+        "playbook": pb["escenario"],
+    })
+    contrato = dict(base.contrato)
+    contrato["nombre"] = nombre
+    validar_contrato(contrato)
+    return PlantillaEncargo(
+        id=0, empresa_id=0, nombre=nombre, descripcion=descripcion,
+        contrato=contrato, presupuesto_usd=pb["presupuesto"],
+        concurrencia=base.concurrencia, iteraciones=pb["iteraciones"],
+        modelo=base.modelo, creado="", actualizado="",
+        configuracion=config)
+
+
+def playbooks_ejemplo(lang: str = "es",
+                      ahora: datetime | None = None) -> list:
+    return [plantilla_ejemplo(clave, lang, ahora)
+            for clave in CLAVES_PLAYBOOK]

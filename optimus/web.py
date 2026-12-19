@@ -59,8 +59,9 @@ from .evidencia import verificar as verificar_evidencia
 from .grafo import sincronizar_grafo
 from .modelos import ErrorModelo, PerfilModelo
 from .orquestador import Orquestador
-from .plantillas_ejemplo import (CLAVES_EJEMPLO, plantilla_ejemplo,
-                                 plantillas_ejemplo)
+from .plantillas_ejemplo import (CLAVES_EJEMPLO, CLAVES_PLAYBOOK,
+                                 plantilla_ejemplo, plantillas_ejemplo,
+                                 playbooks_ejemplo)
 from .post_explotacion import (ErrorPostExplotacion, plan_post_explotacion,
                                registrar_plan, verificar_autorizacion)
 
@@ -4657,10 +4658,40 @@ def _plantillas_html(app: AplicacionWeb, lang: str,
  title="{_esc(t['asis_ejemplo_guardar'])}: {_esc(ejemplo.nombre)}"
  aria-label="{_esc(t['asis_ejemplo_guardar'])}: {_esc(ejemplo.nombre)}">{_icono('plantilla')}<span>{_esc(t['asis_ejemplo_guardar'])}</span></button>
 </div></article>""")
+    tarjetas_playbook = []
+    for clave, pb in zip(CLAVES_PLAYBOOK, playbooks_ejemplo(lang)):
+        config_p = pb.configuracion or {}
+        en_uso_p = clave == ejemplo_actual
+        borrados.append(
+            f'<form id="guardar-ejemplo-{clave}" method="post"'
+            f' action="/plantillas/ejemplo/{clave}" hidden>'
+            f'<input type="hidden" name="csrf" value="{csrf}"></form>')
+        tarjetas_playbook.append(f"""
+<article class="plantilla-card ejemplo playbook{' en-uso' if en_uso_p else ''}" aria-labelledby="pb-{clave}">
+<div class="pc-cab"><span class="pc-icono">{_icono('rayo')}</span>
+<div class="pc-titulo"><h5 id="pb-{clave}">{_esc(pb.nombre)}</h5>
+<span class="chip-cat">{_esc(config_p.get('categoria', ''))}</span></div>
+<span class="insignia est-neutro pc-uso">{_esc(t['asis_playbook_insignia'])}</span></div>
+<p class="pc-desc">{_esc(pb.descripcion)}</p>
+<dl class="pc-meta">
+<div><dt>{_esc(t['tope'])}</dt><dd>US${pb.presupuesto_usd:.2f}</dd></div>
+<div><dt>{_esc(t['modo'])}</dt><dd>{_esc(config_p.get('modo', ''))}</dd></div>
+<div><dt>{_esc(t['lbl_iteraciones'])}</dt><dd>{pb.iteraciones}</dd></div>
+</dl>
+<div class="pc-pie">
+<a class="boton pc-aplicar" data-aplicar href="/encargos?ejemplo={clave}#nuevo"
+ aria-describedby="pb-{clave}">{_icono('check') if en_uso_p else _icono('flecha')}<span>{_esc(t['plantilla_aplicar'])}</span></a>
+<button type="submit" form="guardar-ejemplo-{clave}" class="secundario pc-borrar"
+ title="{_esc(t['asis_ejemplo_guardar'])}: {_esc(pb.nombre)}"
+ aria-label="{_esc(t['asis_ejemplo_guardar'])}: {_esc(pb.nombre)}">{_icono('plantilla')}<span>{_esc(t['asis_ejemplo_guardar'])}</span></button>
+</div></article>""")
     ejemplos_html = (
         f'<h5 class="asis-ejemplos-t">{_esc(t["asis_ejemplos_t"])}</h5>'
         f'<p class="suave asis-intro">{_esc(t["asis_ejemplos_ayuda"])}</p>'
-        f'<div class="plantillas-rejilla">{"".join(tarjetas_ejemplo)}</div>')
+        f'<div class="plantillas-rejilla">{"".join(tarjetas_ejemplo)}</div>'
+        f'<h5 class="asis-ejemplos-t">{_esc(t["asis_playbooks_t"])}</h5>'
+        f'<p class="suave asis-intro">{_esc(t["asis_playbooks_ayuda"])}</p>'
+        f'<div class="plantillas-rejilla">{"".join(tarjetas_playbook)}</div>')
     en_blanco_href = "/encargos#nuevo"
     blanco_ir = "" if actual else ' data-ir="2"'
     if plantillas:
@@ -4687,6 +4718,12 @@ def _plantillas_html(app: AplicacionWeb, lang: str,
         f"{_esc(ejemplo.nombre)}</option>"
         for clave, ejemplo in zip(CLAVES_EJEMPLO,
                                   plantillas_ejemplo(lang)))
+    opciones += "".join(
+        f'<option value="ejemplo:{clave}"'
+        f'{" selected" if clave == ejemplo_actual else ""}>'
+        f"{_esc(pb.nombre)}</option>"
+        for clave, pb in zip(CLAVES_PLAYBOOK,
+                             playbooks_ejemplo(lang)))
     deshabilitar = "" 
     herramientas = f"""
 <div class="asis-herr">
