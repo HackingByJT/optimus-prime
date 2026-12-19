@@ -8,23 +8,41 @@
 
 <h1 align="center">Optimus Prime</h1>
 
-<p align="center"><strong>Autonomous professional red team agent</strong></p>
+<p align="center"><strong>Autonomous professional red team agent — full power inside the contracted scope.</strong></p>
 
 <p align="center">
-  An orchestrator with specialist agents for each phase of the attack chain,<br>
-  an isolated sandbox, a hard security gate, and verifiable evidence integrity.<br>
-  Full power <strong>inside</strong> the contracted scope.
-</p>
-
-<p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache-2.0 license"></a>
-  <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab" alt="Python 3.11 or later">
-  <img src="https://img.shields.io/badge/status-Phase%2013%20%C2%B7%20post-exploitation-orange" alt="Status: Phase 13, lab post-exploitation">
-  <img src="https://img.shields.io/badge/tests-620%20OK-brightgreen" alt="Tests: 620 OK">
-  <img src="https://img.shields.io/badge/languages-Spanish%20%C2%B7%20English-red" alt="Languages: Spanish and English">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-2f7bff" alt="Apache-2.0 license"></a>
+  <img src="https://img.shields.io/badge/Python-3.11%2B-0b2f6e" alt="Python 3.11 or later">
+  <img src="https://img.shields.io/badge/version-0.38.0-4d0710" alt="Version 0.38.0">
+  <img src="https://img.shields.io/badge/tests-620%20OK-43d17a" alt="Tests: 620 OK">
+  <img src="https://img.shields.io/badge/diagnostic-10%2F10-43d17a" alt="Diagnostic 10 of 10">
+  <img src="https://img.shields.io/badge/languages-6-ffd23f" alt="Six languages">
+  <img src="https://img.shields.io/badge/stdlib-no%20dependencies-9fb2c8" alt="Standard library only, no dependencies">
 </p>
 
 ---
+
+<h2 align="center">It doesn't just scan. It exploits <em>inside the contract</em> — and proves it.</h2>
+
+<p align="center">
+  A scanner hands you a list of <em>maybes</em>. Optimus Prime dispatches a team of specialist agents<br>
+  that recon, exploit, and chain impact <strong>only where the contract authorizes it</strong>,<br>
+  delivering confirmed findings with evidence integrity instead of noise.
+</p>
+
+<p align="center">
+  🛡️ <strong>Safe for real engagements.</strong> The scope gate is hard and fails closed: controlled egress,<br>
+  contract authorization, and a full audit trail keep the team strictly inside the assets you authorized.
+</p>
+
+<p align="center">
+  <a href="#installation-and-use">🚀 Get started</a> ·
+  <a href="docs/guia-instalacion.md">📖 Clean install</a> ·
+  <a href="docs/reglas-de-enfrentamiento.md">🔒 Rules of engagement</a> ·
+  <a href="docs/arquitectura.md">🏗️ Architecture</a> ·
+  <a href="docs/roadmap.md">🗺️ Roadmap</a> ·
+  <a href="docs/galeria.en.md">🖼️ Gallery</a>
+</p>
 
 > ## ⚠️ Authorized-use warning — read this first
 >
@@ -39,39 +57,102 @@
 >
 > If you do not accept these conditions, do not download or use this project.
 
-## What it does
+## Proof, not promises
 
-It runs a red team engagement the way a professional team would, not like a checklist scanner:
+Every confirmed finding ships with reproducible evidence: the action that triggered it, the captured HTTP traffic (with secrets redacted), its severity with a **CVSS** vector, the reproduction command, and the fix and defense. Nothing is taken on faith, and anything outside the contract is **born denied**.
 
-1. **Plans** from the scope contract signed with the client.
-2. **Assigns objectives** to specialist agents: reconnaissance, exploitation, post-exploitation, lateral movement, and reporting.
-3. **Runs real tools** in an isolated sandbox, with egress only toward the contract.
-4. **Enforces the contract in code**: anything out of scope, outside the window, or forbidden is denied and recorded.
-5. **Accumulates knowledge** in a graph of assets, identities, findings, and attack chains.
-6. **Delivers evidence with integrity**: an append-only log with a SHA-256 chain, verifiable offline.
+<p align="center">
+  <img src="assets/landing/en/ciclo.svg" alt="Evidence loop: the agent proposes an action, the gate decides per the contract, it runs in an isolated sandbox, evidence is chained with SHA-256, and an oracle or re-test verifies the finding" width="100%">
+</p>
 
-Spanish (Latin American) by default; English in this README and the CLI (`--lang en`), and the panel also speaks Simplified Chinese, Portuguese, French, and German. See [`docs/i18n.md`](docs/i18n.md).
+## How the team works
 
-## Current status
+It is not a scanner running a checklist in a straight line. An **orchestrator** splits the engagement among specialist agents by phase; each reads and writes on a **shared knowledge graph**, and from it emerge attack chains that no single step would have found.
 
-**Phase W13 dynamic mobile** (v0.28.0): authorized Android dynamic analysis over `adb` inside the sandbox/egress, on top of the Phase 11 static analysis. The contract defines a `movil` target (package, platform, binary hash and backend host/port); the closed `optimus-adb` wrapper installs, launches and observes the app, verifies the hash and captures traffic to the backend, linked to the HTTP traffic table (W11) and to findings (insecure storage, secrets in logs, cleartext, missing pinning, exported components, deep links and WebView). Without an emulator it degrades with a clear message and never fakes a run; iOS stays a documented gap. Guide in [`docs/fase-w13-movil-dinamico.md`](docs/fase-w13-movil-dinamico.md) (Spanish).
+<p align="center">
+  <img src="assets/landing/en/enjambre.svg" alt="The operator creates an engagement from a contract; the recon, exploitation, post-exploitation, and reporting specialists read and write on a shared knowledge graph with SHA-256 evidence" width="100%">
+</p>
 
-**Phase 16 headless browser** (v0.24.0): Chromium inside the sandbox with JavaScript-rendered DOM crawling and DOM XSS confirmed by a harmless marker, only within the contract and its egress; without Chromium it degrades and continues with curl. Guide in [`docs/fase-16-navegador-headless.md`](docs/fase-16-navegador-headless.md) (Spanish). The phase-by-phase detail lives in [`docs/historial.md`](docs/historial.md) and the plan in [`docs/roadmap.md`](docs/roadmap.md) (currently in Spanish).
+- **Specialists by phase.** Recon, web/API/AD exploitation, lab post-exploitation, lateral movement, and reporting, each with fresh context per objective.
+- **The graph is the shared memory.** Assets, services, identities, findings, credentials, and attack paths accumulate and cross between phases.
+- **Tiered models with a hard cap.** DeepSeek Flash (`eco`), DeepSeek V4 Pro (`pro`), and free local Ollama; automatic downgrade near the spend cap.
+- **Own MCP server.** Drive Optimus from Claude Code or Codex with your own keys, without leaving your CLI.
+
+## Offensive architecture
+
+A **two-network design**: the management plane never touches the target, and the sandbox can only reach what the contract authorizes. Everything turns around a loop of evidence integrity.
+
+<p align="center">
+  <img src="assets/landing/en/arquitectura.svg" alt="Offensive architecture: contract, gate, agents, sandbox, and target across five stages over an evidence loop with a knowledge graph and a SHA-256 log" width="100%">
+</p>
+
+- **The gate rules.** No agent, prompt, or target content can widen the scope: only a new contract signed by the operator can.
+- **Egress allowlist.** The sandbox only reaches contract targets; the rest of the network is blocked by default, and it is verified when the run launches before spending any model.
+- **Fresh context per objective.** Each agent works its phase without dragging noise from the others.
+- **Global stop.** The operator halts the whole operation at any time and the gate stops authorizing instantly.
+
+Full detail in [`docs/arquitectura.md`](docs/arquitectura.md) (currently in Spanish).
+
+## Built phase by phase — with tests in every one
+
+Optimus Prime is not a one-time drop. It was built phase by phase, and **each phase brings its own tests**: the suite grew steadily to the 620 of today, with an end-to-end diagnostic always in the green.
+
+<p align="center">
+  <img src="assets/landing/en/velocidad.svg" alt="Automated tests accumulated by version, growing from 63 in v0.2 to 620 in v0.38" width="100%">
+</p>
 
 | Metric | Measured result |
 |---|---|
 | Automated tests | **620/620 OK** |
+| End-to-end diagnostic (`optimus diagnostico`) | **10/10**, also on the real VPS |
 | Web benchmark (Juice Shop, run 17) | Index **94.2**, 100 % coverage and evidence, US$0.0218 |
 | ARTEX baseline (same target) | Index 91.2, ~US$1.43 |
 | Real AD lab (AD-Lab phase, Samba) | **15/15 findings (100 %)** on the operator's VPS |
-| End-to-end diagnostic (`optimus diagnostico`) | **10/10**, also on the real VPS |
 | Post-exploitation (Phase 13) | 16 impact chains, synthetic benchmark 16/16 |
+
+The phase-by-phase history lives in [`docs/historial.md`](docs/historial.md) and the plan in [`docs/roadmap.md`](docs/roadmap.md).
+
+## Capabilities
+
+- ✅ **Contract and hard gate**: scope in JSON, enforced in code; without a valid contract it does not operate. Global stop and single-use approvals revalidated against the contract, including **"approve the next test" from a finding**.
+- ✅ **Isolated Kali sandbox**: egress only to the contract, applied and verified automatically when a real run launches (web or CLI) before spending model; if it fails, the run aborts at zero cost. No published ports, real tools behind an allowlist (nmap, curl, bounded sqlmap, ffuf, testssl…).
+- ✅ **Web and API**: OWASP/API specialists, deterministic detectors, headless Chromium in the sandbox (JS/SPA crawl and confirmed DOM XSS), authenticated lab chain (XSS, NoSQL, SSRF, open redirect, IDOR, JWT…), attack/fix/defense shape per finding.
+- ✅ **Internal network and AD**: contract-bounded inventory, SMB/LDAP/Kerberos/delegation/GPO detectors, BloodHound/LDIF/nmap import, AD graph and paths to Domain Admins. Reproducible real Samba AD lab (AD-Lab phase).
+- ✅ **Lab post-exploitation (Phase 13)**: 16 AD/web impact chains with safe proof and cleanup, only when the contract allows `post_explotacion`.
+- ✅ **Mobile, desktop, and host**: static analysis of APK/AAB/IPA and PE/ELF/Mach-O without executing; Android dynamic analysis over `adb` inside the sandbox; authorized machine audit.
+- ✅ **First-class evidence**: HTTP request/response traffic persisted with secrets redacted and linked to findings; severity with a **CVSS** vector; **SARIF** and reproducible **PoC** export; self-contained downloadable report (HTML/Markdown); run comparison and remediation re-test.
+- ✅ **Professional web panel** on `127.0.0.1` only: per-company total isolation, guided new-engagement wizard, saved templates and powerful examples, **twelve animated graph layouts**, live run counter, tokens and cost in the Summary, SSE, Ctrl+K, five themes, six languages.
+- ✅ **Evidence integrity** with a SHA-256 chain and secret redaction; **own MCP server** to operate from Claude Code or Codex.
+- ✅ **One-command launcher**: `optimus-abrir` on the server and keepalive tunnels on the PC.
+
+## Optimus Prime vs. a traditional scanner
+
+|  | Traditional scanner | **Optimus Prime** |
+|---|---|---|
+| Result | A list of *maybes* | **Confirmed** findings with evidence |
+| Authorization | Trusts you aimed right | **Hard contract**, fails closed, every action validated |
+| Scope | Depends on config | Egress allowlist, verified before spending |
+| Work | Rules in a straight line | **Team of specialists** over a shared graph |
+| Impact | Stops at "vulnerable" | **Chains** lab post-exploitation with proof and cleanup |
+| Evidence | Loose capture | **Append-only** log with a SHA-256 chain, verifiable offline |
+| Deployment | Closed box or someone else's cloud | **Your machine, your key, your lab** · Apache-2.0 |
+
+## Use cases
+
+Each kind of engagement ships an **example template** ready to edit in the new-engagement wizard (simulation only until you replace the sample data with your valid contract).
+
+| Use case | What the team does | Template |
+|---|---|---|
+| **Authorized intensive web** | JS/headless crawl, OWASP detectors, bounded sqlmap on real parameters | Intensive website |
+| **REST/GraphQL API** | Endpoint enumeration, IDOR/BOLA, JWT, object- and function-level authorization | Intensive API |
+| **Internal network / AD** | SMB/LDAP/Kerberos, delegations, GPO, paths to Domain Admins | Internal network/AD |
+| **WiFi / LAN with local agent** | Authorized inventory of the local network, import without leaving the contract | WiFi/LAN |
+| **PC / machine** | Audit of an authorized host, binaries, and configuration | Intensive PC |
+| **Android mobile app** | Static APK/AAB + dynamic over `adb` in the sandbox, traffic to the authorized backend | Android mobile app |
 
 ## Examples
 
-Real panel screenshots with synthetic demo data (an "Empresa Demo"
-company, the `ejemplo.invalid` target, no tokens or client data).
-Full gallery in [`docs/galeria.en.md`](docs/galeria.en.md).
+Real panel screenshots with synthetic demo data (an "Empresa Demo" company, the `ejemplo.invalid` target, no tokens or client data). Full gallery in [`docs/galeria.en.md`](docs/galeria.en.md).
 
 | Login | Dashboard |
 |---|---|
@@ -81,92 +162,11 @@ Full gallery in [`docs/galeria.en.md`](docs/galeria.en.md).
 | **Findings** | **Internal network / AD** |
 | ![Findings with filters](assets/galeria/hallazgos.svg) | ![Internal network and Active Directory](assets/galeria/red-ad.svg) |
 
-## Capabilities
-
-- ✅ **Contract and hard gate**: scope in JSON, enforced in code; without a valid contract it does not operate. Global stop and single-use approvals revalidated against the contract.
-- ✅ **Isolated Kali sandbox**: egress only to the contract, applied and verified automatically when a real run launches (web or CLI) before spending model; if it fails, the run aborts at zero cost. No published ports, real tools behind an allowlist (nmap, curl, bounded sqlmap, ffuf, testssl…).
-- ✅ **Web and API**: OWASP/API specialists, deterministic detectors, headless Chromium in the sandbox (JS/SPA crawl and confirmed DOM XSS), authenticated lab chain (XSS, NoSQL, SSRF, open redirect, IDOR, JWT…), attack/fix/defense shape per finding.
-- ✅ **Internal network and AD**: contract-bounded inventory, SMB/LDAP/Kerberos/delegation/GPO detectors, BloodHound/LDIF/nmap import, AD graph and paths to Domain Admins. Reproducible real Samba AD lab (AD-Lab phase).
-- ✅ **Lab post-exploitation (Phase 13)**: 16 AD/web impact chains with safe proof and cleanup, only when the contract allows `post_explotacion`.
-- ✅ **Mobile, desktop, and host**: static analysis of APK/AAB/IPA and PE/ELF/Mach-O without executing; authorized machine audit.
-- ✅ **Professional web panel** on `127.0.0.1` only: per-company total isolation, guided new-engagement wizard, saved templates, eight graph layouts, live SSE, Ctrl+K, five themes, six languages.
-- ✅ **Tiered models with a hard spend cap**: DeepSeek Flash (`eco`), DeepSeek V4 Pro (`pro`), and free local Ollama; automatic downgrade near the cap.
-- ✅ **Evidence integrity** with a SHA-256 chain and secret redaction; **own MCP server** to operate from Claude Code or Codex.
-- ✅ **One-command launcher**: `optimus-abrir` on the server and keepalive tunnels on the PC.
-
-## Architecture
-
-A **two-network design**: the management plane never touches the target, and the sandbox can only reach what the contract authorizes.
-
-```mermaid
-flowchart LR
-    OP["Operator<br/>(CLI / MCP from Claude Code or Codex)"]
-
-    subgraph MANAGEMENT["Management network (always on)"]
-        ORCH["Orchestrator<br/>operation plan and state"]
-        GATE["Security gate<br/>validates against the contract"]
-        AGENTS["Specialist agents<br/>recon · exploitation · post-exploitation<br/>lateral movement · reporting"]
-        MODELS["Tiered models<br/>high / medium / low"]
-        GRAPH[("Knowledge graph<br/>assets · identities · findings")]
-        EVIDENCE[("Evidence integrity<br/>SHA-256 chain")]
-    end
-
-    subgraph SANDBOX["Sandbox network (isolated)"]
-        BOX["Tool sandbox<br/>persistent interactive sessions"]
-        C2["Lab C2<br/>(own environment only)"]
-        TARGET["Contract targets<br/>authorized client / lab"]
-    end
-
-    OP --> ORCH
-    ORCH --> GATE
-    GATE -- "allow / deny" --> ORCH
-    ORCH --> AGENTS
-    AGENTS --> MODELS
-    AGENTS -- "allowed actions only" --> BOX
-    BOX --> TARGET
-    C2 -. "lab only" .-> TARGET
-    AGENTS --> GRAPH
-    AGENTS --> EVIDENCE
-    GATE -- "denials recorded" --> EVIDENCE
-```
-
-Design rules:
-
-- **The gate rules.** No agent, prompt, or target content can widen the scope: only a new contract signed by the operator can.
-- **Egress allowlist.** The sandbox only reaches contract targets; the rest of the network is blocked by default.
-- **Fresh context per objective.** Each agent works its phase without dragging noise from the others.
-- **Global stop.** The operator halts the whole operation at any time and the gate stops authorizing instantly.
-
-Full detail in [`docs/arquitectura.md`](docs/arquitectura.md) (currently in Spanish).
-## ARTEX and Optimus Prime: two weapons, one engagement
-
-|  | ARTEX (Enmanuel's fork) | Optimus Prime |
-|---|---|---|
-| Terrain | Web applications | Internal network, Active Directory, post-exploitation |
-| Chain | Web recon → web exploitation → findings | Recon → exploitation → post-exploitation → lateral movement |
-| Authorization | Mandatory scope contract | Mandatory scope contract |
-| Evidence | Package with SHA-256 chain | Log with SHA-256 chain |
-| Languages | Latin American Spanish | Spanish · English · panel in 6 languages |
-
-In a typical engagement: ARTEX tests the client's web surface and Optimus Prime tests how far an attacker who already got inside the internal network can go. Same contract, same evidence discipline, two different terrains.
-
-## Professional engagement flow
-
-1. **Commercial contract and written authorization** from the client, before touching anything.
-2. **Scope contract in JSON**: exact targets, window, allowed and forbidden actions, rate, and a reference to the authorization.
-3. **Agreed execution window**, with contact and emergency stop defined.
-4. **Full-power execution** inside the scope, with no artificial capability brakes.
-5. **Evidence with integrity** for every action and finding, verifiable offline.
-6. **Client report** in plain language: severity, impact, evidence, and hardening.
-7. **Cleanup and formal closure** of the engagement.
-
-Detail in [`docs/flujo-cliente.md`](docs/flujo-cliente.md) (Spanish).
-
 ## Installation and use
 
 **First time, or installing for someone else?** Follow the [clean-install guide for third parties](docs/guia-instalacion.md) (Spanish): requirements, your own API key, sandbox, localhost panel, first engagement, and troubleshooting, step by step. Everyone uses their own key and their own machine; nothing touches anyone else's balance or server.
 
-Requirements: Python 3.11 or later, no external dependencies.
+Requirements: **Python 3.11 or later, no external dependencies** (standard library only).
 
 ```bash
 git clone https://github.com/HackingByJT/optimus-prime.git
@@ -192,6 +192,20 @@ python3 -m optimus post-explotacion benchmark examples/contrato-laboratorio.json
 # Run the tests
 python3 -m unittest discover -s tests
 ```
+
+Spanish (Latin American) by default; the CLI (`--lang en`) and the panel also speak English, Simplified Chinese, Portuguese, French, and German. See [`docs/i18n.md`](docs/i18n.md).
+
+## ARTEX and Optimus Prime: two weapons, one engagement
+
+|  | ARTEX (Enmanuel's fork) | Optimus Prime |
+|---|---|---|
+| Terrain | Web applications | Internal network, Active Directory, post-exploitation |
+| Chain | Web recon → web exploitation → findings | Recon → exploitation → post-exploitation → lateral movement |
+| Authorization | Mandatory scope contract | Mandatory scope contract |
+| Evidence | Package with SHA-256 chain | Log with SHA-256 chain |
+| Languages | Latin American Spanish | Spanish · English · panel in 6 languages |
+
+In a typical engagement: ARTEX tests the client's web surface and Optimus Prime tests how far an attacker who already got inside the internal network can go. Same contract, same evidence discipline, two different terrains. Detail in [`docs/flujo-cliente.md`](docs/flujo-cliente.md) (Spanish).
 
 ## Documentation
 

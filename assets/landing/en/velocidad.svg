@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="470" viewBox="0 0 1280 470" role="img" aria-label="Built phase by phase — tests in every one">
+  <defs>
+    <linearGradient id="vf" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#071226"/><stop offset="1" stop-color="#0b1c3e"/></linearGradient>
+    <linearGradient id="va" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f7bff" stop-opacity="0.38"/><stop offset="1" stop-color="#2f7bff" stop-opacity="0"/></linearGradient>
+  </defs>
+  <rect width="1280" height="470" rx="18" fill="url(#vf)"/>
+  <rect x="0.5" y="0.5" width="1279" height="469" rx="18" fill="none" stroke="rgba(159,182,216,0.18)"/>
+<text x="96" y="52" text-anchor="start" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="17" font-weight="400" letter-spacing="3" fill="#ffd23f">SHIPPING VELOCITY · 2026</text>
+<text x="96" y="92" text-anchor="start" font-family='-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif' font-size="34" font-weight="800" fill="#e8f0ff">Built phase by phase — tests in every one</text>
+<text x="96" y="122" text-anchor="start" font-family='-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif' font-size="17" font-weight="400" fill="#9fb6d8">70+ versions · diagnostic 10/10 · suite always green</text>
+<text x="1196" y="80" text-anchor="end" font-family='-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif' font-size="40" font-weight="800" fill="#43d17a">620 tests</text>
+<line x1="96" y1="404.0" x2="1196" y2="404.0" stroke="rgba(159,182,216,0.14)"/>
+<text x="82" y="409.0" text-anchor="end" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">0</text>
+<line x1="96" y1="341.5" x2="1196" y2="341.5" stroke="rgba(159,182,216,0.14)"/>
+<text x="82" y="346.4769230769231" text-anchor="end" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">160</text>
+<line x1="96" y1="279.0" x2="1196" y2="279.0" stroke="rgba(159,182,216,0.14)"/>
+<text x="82" y="283.95384615384614" text-anchor="end" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">320</text>
+<line x1="96" y1="216.4" x2="1196" y2="216.4" stroke="rgba(159,182,216,0.14)"/>
+<text x="82" y="221.43076923076922" text-anchor="end" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">480</text>
+<line x1="96" y1="153.9" x2="1196" y2="153.9" stroke="rgba(159,182,216,0.14)"/>
+<text x="82" y="158.9076923076923" text-anchor="end" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">640</text>
+  <path d="M96.0,404 L96.0,379.4 L218.2,337.6 L340.4,320.0 L462.7,278.2 L584.9,256.7 L707.1,239.5 L829.3,210.6 L951.6,190.6 L1073.8,178.9 L1196.0,161.7 L1196.0,404 Z" fill="url(#va)"/>
+  <polyline points="96.0,379.4 218.2,337.6 340.4,320.0 462.7,278.2 584.9,256.7 707.1,239.5 829.3,210.6 951.6,190.6 1073.8,178.9 1196.0,161.7" fill="none" stroke="#2f7bff" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="96.0" cy="379.4" r="5" fill="#071226" stroke="#2f7bff" stroke-width="3"/>
+<circle cx="218.2" cy="337.6" r="5" fill="#071226" stroke="#2f7bff" stroke-width="3"/>
+<circle cx="340.4" cy="320.0" r="5" fill="#071226" stroke="#2f7bff" stroke-width="3"/>
+<circle cx="462.7" cy="278.2" r="5" fill="#071226" stroke="#2f7bff" stroke-width="3"/>
+<circle cx="584.9" cy="256.7" r="5" fill="#071226" stroke="#2f7bff" stroke-width="3"/>
+<circle cx="707.1" cy="239.5" r="5" fill="#071226" stroke="#2f7bff" stroke-width="3"/>
+<circle cx="829.3" cy="210.6" r="5" fill="#071226" stroke="#2f7bff" stroke-width="3"/>
+<circle cx="951.6" cy="190.6" r="5" fill="#071226" stroke="#2f7bff" stroke-width="3"/>
+<circle cx="1073.8" cy="178.9" r="5" fill="#071226" stroke="#2f7bff" stroke-width="3"/>
+<circle cx="1196.0" cy="161.7" r="5" fill="#071226" stroke="#2f7bff" stroke-width="3"/>
+<circle cx="1196.0" cy="161.7" r="9" fill="#ffd23f"/>
+<text x="96.0" y="438" text-anchor="middle" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">v0.2</text>
+<text x="218.22222222222223" y="438" text-anchor="middle" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">v0.7</text>
+<text x="340.44444444444446" y="438" text-anchor="middle" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">v0.10</text>
+<text x="462.66666666666663" y="438" text-anchor="middle" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">v0.13</text>
+<text x="584.8888888888889" y="438" text-anchor="middle" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">v0.17</text>
+<text x="707.1111111111111" y="438" text-anchor="middle" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">v0.18</text>
+<text x="829.3333333333333" y="438" text-anchor="middle" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">v0.24</text>
+<text x="951.5555555555555" y="438" text-anchor="middle" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">v0.28</text>
+<text x="1073.7777777777778" y="438" text-anchor="middle" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">v0.33</text>
+<text x="1196.0" y="438" text-anchor="middle" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">v0.38</text>
+<text x="1196.0" y="139.72307692307692" text-anchor="end" font-family='-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif' font-size="22" font-weight="700" fill="#ffd23f">620</text>
+</svg>

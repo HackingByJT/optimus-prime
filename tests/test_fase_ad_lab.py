@@ -304,7 +304,7 @@ class TestADLab(unittest.TestCase):
         self.assertEqual(__version__, "0.38.0")
         self.assertIn("Fase AD-Lab", leer("README.md"))
         self.assertIn("AD-Lab", leer("README.en.md"))
-        self.assertIn("ocho", leer("README.md").lower())
+        self.assertIn("doce", leer("README.md").lower())
 
 
 

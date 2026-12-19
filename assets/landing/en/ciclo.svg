@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="440" viewBox="0 0 1280 440" role="img" aria-label="Proposes the action · the gate decides · leaves evidence">
+  <defs>
+    <linearGradient id="c3f" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#071226"/><stop offset="1" stop-color="#0b1c3e"/></linearGradient>
+    <marker id="fl3" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 Z" fill="#9fb6d8"/></marker>
+  </defs>
+  <rect width="1280" height="440" rx="18" fill="url(#c3f)"/>
+  <rect x="0.5" y="0.5" width="1279" height="439" rx="18" fill="none" stroke="rgba(159,182,216,0.18)"/>
+<text x="40" y="56" text-anchor="start" font-family='-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif' font-size="32" font-weight="800" fill="#e8f0ff">Proposes the action · the gate decides · leaves evidence</text>
+<text x="40" y="92" text-anchor="start" font-family='-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif' font-size="19" font-weight="400" fill="#9fb6d8">Every confirmed finding ships with reproducible evidence, not a scanner's "maybe".</text>
+<rect x="40.0" y="150" width="220" height="150" rx="16" fill="#0f1f3f" stroke="rgba(159,182,216,0.25)" stroke-width="1.5"/>
+<text x="62.0" y="190" text-anchor="start" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="16" font-weight="800" letter-spacing="1" fill="#2f7bff">01  PROPOSE</text>
+<line x1="62.0" y1="204" x2="238.0" y2="204" stroke="rgba(159,182,216,0.18)"/>
+<text x="62.0" y="234" text-anchor="start" font-family='-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif' font-size="19" font-weight="700" fill="#e8f0ff">The agent proposes</text>
+<text x="62.0" y="260" text-anchor="start" font-family='-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif' font-size="18" font-weight="600" fill="#e8f0ff">a concrete action</text>
+<text x="62.0" y="286" text-anchor="start" font-family='-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif' font-size="15" font-weight="400" fill="#9fb6d8">against a target</text>
+<line x1="264.0" y1="225.0" x2="277.0" y2="225.0" stroke="#9fb6d8" stroke-width="2.5" marker-end="url(#fl3)"/>
+<rect x="285.0" y="150" width="220" height="150" rx="16" fill="#0f1f3f" stroke="rgba(159,182,216,0.25)" stroke-width="1.5"/>
+<text x="307.0" y="190" text-anchor="start" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="16" font-weight="800" letter-spacing="1" fill="#ff4d4d">02  GATE</text>
+<line x1="307.0" y1="204" x2="483.0" y2="204" stroke="rgba(159,182,216,0.18)"/>
+<text x="307.0" y="234" text-anchor="start" font-family='-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif' font-size="19" font-weight="700" fill="#e8f0ff">Allowed by</text>
+<text x="307.0" y="260" text-anchor="start" font-family='-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif' font-size="18" font-weight="600" fill="#e8f0ff">the contract?</text>
+<text x="307.0" y="286" text-anchor="start" font-family='-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif' font-size="15" font-weight="400" fill="#9fb6d8">scope · window · rate</text>
+<line x1="509.0" y1="225.0" x2="522.0" y2="225.0" stroke="#9fb6d8" stroke-width="2.5" marker-end="url(#fl3)"/>
+<rect x="530.0" y="150" width="220" height="150" rx="16" fill="#0f1f3f" stroke="rgba(159,182,216,0.25)" stroke-width="1.5"/>
+<text x="552.0" y="190" text-anchor="start" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="16" font-weight="800" letter-spacing="1" fill="#2aa36a">03  EXECUTE</text>
+<line x1="552.0" y1="204" x2="728.0" y2="204" stroke="rgba(159,182,216,0.18)"/>
+<text x="552.0" y="234" text-anchor="start" font-family='-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif' font-size="19" font-weight="700" fill="#e8f0ff">Real tool</text>
+<text x="552.0" y="260" text-anchor="start" font-family='-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif' font-size="18" font-weight="600" fill="#e8f0ff">in isolated sandbox</text>
+<text x="552.0" y="286" text-anchor="start" font-family='-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif' font-size="15" font-weight="400" fill="#9fb6d8">egress only to contract</text>
+<line x1="754.0" y1="225.0" x2="767.0" y2="225.0" stroke="#9fb6d8" stroke-width="2.5" marker-end="url(#fl3)"/>
+<rect x="775.0" y="150" width="220" height="150" rx="16" fill="#0f1f3f" stroke="rgba(159,182,216,0.25)" stroke-width="1.5"/>
+<text x="797.0" y="190" text-anchor="start" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="16" font-weight="800" letter-spacing="1" fill="#ffd23f">04  EVIDENCE</text>
+<line x1="797.0" y1="204" x2="973.0" y2="204" stroke="rgba(159,182,216,0.18)"/>
+<text x="797.0" y="234" text-anchor="start" font-family='-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif' font-size="19" font-weight="700" fill="#e8f0ff">Append-only log</text>
+<text x="797.0" y="260" text-anchor="start" font-family='-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif' font-size="18" font-weight="600" fill="#e8f0ff">SHA-256 chain</text>
+<text x="797.0" y="286" text-anchor="start" font-family='-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif' font-size="15" font-weight="400" fill="#9fb6d8">secrets redacted</text>
+<line x1="999.0" y1="225.0" x2="1012.0" y2="225.0" stroke="#9fb6d8" stroke-width="2.5" marker-end="url(#fl3)"/>
+<rect x="1020.0" y="150" width="220" height="150" rx="16" fill="#0f1f3f" stroke="rgba(159,182,216,0.25)" stroke-width="1.5"/>
+<text x="1042.0" y="190" text-anchor="start" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="16" font-weight="800" letter-spacing="1" fill="#9a7bff">05  VERIFY</text>
+<line x1="1042.0" y1="204" x2="1218.0" y2="204" stroke="rgba(159,182,216,0.18)"/>
+<text x="1042.0" y="234" text-anchor="start" font-family='-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif' font-size="19" font-weight="700" fill="#e8f0ff">Oracle / re-test</text>
+<text x="1042.0" y="260" text-anchor="start" font-family='-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif' font-size="18" font-weight="600" fill="#e8f0ff">confirms the finding</text>
+<text x="1042.0" y="286" text-anchor="start" font-family='-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif' font-size="15" font-weight="400" fill="#9fb6d8">or reopens it</text>
+<text x="395.0" y="340" text-anchor="middle" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="15" font-weight="600" fill="#ff4d4d">out of scope → denied and recorded</text>
+<path d="M395.0,300 L395.0,318" stroke="#ff4d4d" stroke-width="2" stroke-dasharray="4 4"/>
+<path d="M1130.0,300 L1130.0,354 L150.0,354 L150.0,306" fill="none" stroke="#9fb6d8" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#fl3)"/>
+<text x="640.0" y="378" text-anchor="middle" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="15" font-weight="600" fill="#9fb6d8">the loop continues — approve the next test from a finding</text>
+</svg>
