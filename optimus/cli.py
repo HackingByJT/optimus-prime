@@ -376,6 +376,52 @@ def _cmd_poc(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_comparar(args: argparse.Namespace) -> int:
+    from .comparar import comparar_corridas, corridas_de
+    estado, _ = _abrir_orquestador(args)
+    with estado:
+        try:
+            estado.obtener_encargo(args.encargo_id)
+        except KeyError:
+            print(t(args.lang, "engagement_not_found", id=args.encargo_id),
+                  file=sys.stderr)
+            return 1
+        corridas = corridas_de(estado, args.encargo_id)
+        if len(corridas) < 2:
+            print(t(args.lang, "compare_need_two"), file=sys.stderr)
+            return 1
+        corrida_a = args.corrida_a
+        corrida_b = args.corrida_b
+        if corrida_a is None or corrida_b is None:
+            # Por defecto, las dos corridas más recientes (A anterior, B
+            # la última).
+            corrida_a = corridas[-2]["id"]
+            corrida_b = corridas[-1]["id"]
+        try:
+            diff = comparar_corridas(
+                estado, args.encargo_id, corrida_a, corrida_b)
+        except KeyError:
+            print(t(args.lang, "compare_run_not_found"), file=sys.stderr)
+            return 1
+    r = diff["resumen"]
+    print(t(args.lang, "compare_header",
+            a=diff["a"]["id"], b=diff["b"]["id"]))
+    print(t(args.lang, "compare_counts",
+            nuevos=r["nuevos"], corregidos=r["corregidos"],
+            abiertos=r["aun_abiertos"]))
+    for clave, grupo in (("compare_new", diff["nuevos"]),
+                         ("compare_fixed", diff["corregidos"]),
+                         ("compare_still_open", diff["aun_abiertos"])):
+        if grupo:
+            print(t(args.lang, clave))
+            for h in grupo:
+                destino = h.get("host") or "—"
+                if h.get("puerto"):
+                    destino += f":{h['puerto']}"
+                print(f"  [{h['severidad']}] {h['titulo']} ({destino})")
+    return 0
+
+
 def _cmd_grafo_ver(args: argparse.Namespace) -> int:
     estado, _ = _abrir_orquestador(args)
     with estado:
@@ -1126,6 +1172,18 @@ def main(argv: list[str] | None = None) -> int:
         help=t(lang, "sarif_output_help"))
     _opciones_estado(p_sarif)
     p_sarif.set_defaults(func=_cmd_sarif)
+
+    p_comparar = sub.add_parser(
+        "comparar", aliases=["compare"], parents=[language_parent],
+        help=t(lang, "compare_help"))
+    p_comparar.add_argument("encargo_id", type=int,
+                            help=t(lang, "engagement_id_help"))
+    p_comparar.add_argument("--a", dest="corrida_a", type=int, default=None,
+                            help=t(lang, "compare_a_help"))
+    p_comparar.add_argument("--b", dest="corrida_b", type=int, default=None,
+                            help=t(lang, "compare_b_help"))
+    _opciones_estado(p_comparar)
+    p_comparar.set_defaults(func=_cmd_comparar)
 
     p_poc = sub.add_parser(
         "poc", parents=[language_parent], help=t(lang, "poc_help"))

@@ -1315,6 +1315,8 @@ class Corrida:
             "informe": str(informe),
             "json": str(destino_json),
         }
+        # W22: instantánea de hallazgos para comparar corridas después.
+        from .comparar import snapshot_hallazgos
         self.orquestador.registrar_evento(
             encargo_id, "corrida_fin",
             f"Corrida {'parcial' if parcial else 'completa'}: "
@@ -1322,5 +1324,7 @@ class Corrida:
             f"US${uso['gastado_usd']:.4f}, informe en {informe}",
             {"simulacion": simulacion, "parcial": parcial,
              "hallazgos": len(hallazgos),
-             "costo_usd": uso["gastado_usd"]})
+             "costo_usd": uso["gastado_usd"],
+             "snapshot_hallazgos": snapshot_hallazgos(
+                 self.estado, encargo_id)})
         return resumen

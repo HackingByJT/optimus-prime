@@ -476,6 +476,15 @@ _TEXTOS = {
         "verif_diferencial": "respuesta diferencial",
         "verif_tiempo": "basado en tiempo",
         "verif_fuera_de_banda": "fuera de banda (callback)",
+        "comparar_corridas": "Comparar corridas",
+        "comparar_necesita_dos": "Se necesitan al menos dos corridas para comparar.",
+        "comparar_base": "Corrida base (A)",
+        "comparar_nueva": "Corrida nueva (B)",
+        "comparar_btn": "Comparar",
+        "comparar_nuevos": "Nuevos",
+        "comparar_corregidos": "Corregidos",
+        "comparar_abiertos": "Aún abiertos",
+        "comparar_aproximada": "Comparación aproximada: una corrida es anterior a esta función y no guardó instantánea.",
         "informe_html_descargar": "Informe HTML",
         "sarif_descargar": "Descargar SARIF",
         "poc_descargar": "Descargar PoC",
@@ -862,6 +871,15 @@ _TEXTOS = {
         "verif_diferencial": "differential response",
         "verif_tiempo": "time-based",
         "verif_fuera_de_banda": "out-of-band (callback)",
+        "comparar_corridas": "Compare runs",
+        "comparar_necesita_dos": "At least two runs are needed to compare.",
+        "comparar_base": "Base run (A)",
+        "comparar_nueva": "New run (B)",
+        "comparar_btn": "Compare",
+        "comparar_nuevos": "New",
+        "comparar_corregidos": "Fixed",
+        "comparar_abiertos": "Still open",
+        "comparar_aproximada": "Approximate comparison: one run predates this feature and stored no snapshot.",
         "informe_html_descargar": "HTML report",
         "sarif_descargar": "Download SARIF",
         "poc_descargar": "Download PoC",
@@ -1940,6 +1958,16 @@ background:var(--panel2);border:1px solid var(--borde);border-radius:var(--r-m)}
 .informe-meta dt{font-size:.6875rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--suave)}
 .informe-meta dd{margin:.15rem 0 0;font-size:var(--t-sm);overflow-wrap:anywhere}
 .informe-dos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.cmp-resumen{display:flex;flex-wrap:wrap;gap:.6rem;margin:.9rem 0}
+.cmp-chip{font-size:.78rem;font-weight:650;padding:.28em .7em;border-radius:999px;
+border:1px solid var(--borde)}
+.cmp-nuevos{color:var(--critica);border-color:color-mix(in srgb,var(--critica) 40%,var(--borde));
+background:color-mix(in srgb,var(--critica) 10%,transparent)}
+.cmp-corregidos{color:var(--verde);border-color:color-mix(in srgb,var(--verde) 40%,var(--borde));
+background:color-mix(in srgb,var(--verde) 10%,transparent)}
+.cmp-abiertos{color:var(--suave)}
+.cmp-lista{list-style:none;margin:.3rem 0;padding:0;display:flex;flex-direction:column;gap:.35rem}
+.cmp-lista li{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
 .informe-ataque,.informe-correccion,.informe-defensa{padding:.9rem 1rem;border:1px solid var(--borde);border-radius:var(--r-m);border-left:3px solid var(--c)}
 .informe-ataque{--c:var(--critica)}.informe-correccion{--c:var(--verde)}.informe-defensa{--c:var(--energia)}
 .informe-aprobar form{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap}
@@ -9253,8 +9281,90 @@ def _intercambios_html(lang: str, intercambios: list[dict]) -> str:
 <script type="application/json" data-intercambios-textos>{textos_js}</script>"""
 
 
+def _comparar_corridas_html(app: AplicacionWeb, lang: str, encargo_id: int,
+                            consulta: dict | None) -> str:
+    """Tarjeta «Comparar corridas» (W22): selectores A/B y diff."""
+
+    from .comparar import comparar_corridas, corridas_de
+    t = _TEXTOS[lang]
+    corridas = corridas_de(app.estado, encargo_id)
+    if len(corridas) < 2:
+        return (f'<section class="tarjeta"><h3>{_esc(t["comparar_corridas"])}'
+                f'</h3><p class="suave">{_esc(t["comparar_necesita_dos"])}'
+                f'</p></section>')
+    consulta = consulta or {}
+
+    def _entero(nombre: str, defecto: int) -> int:
+        try:
+            return int((consulta.get(nombre) or [""])[0])
+        except (ValueError, TypeError):
+            return defecto
+    id_a = _entero("cmp_a", corridas[-2]["id"])
+    id_b = _entero("cmp_b", corridas[-1]["id"])
+    ids = {c["id"] for c in corridas}
+    if id_a not in ids:
+        id_a = corridas[-2]["id"]
+    if id_b not in ids:
+        id_b = corridas[-1]["id"]
+
+    def _opciones(sel: int) -> str:
+        fuera = []
+        for c in corridas:
+            etq = (f'#{c["indice"]} · {_esc(c["creado"][:16])} · '
+                   f'{c["hallazgos"]} ' + _esc(t["hallazgos"]).lower())
+            marca = " selected" if c["id"] == sel else ""
+            fuera.append(f'<option value="{c["id"]}"{marca}>{etq}</option>')
+        return "".join(fuera)
+
+    diff = comparar_corridas(app.estado, encargo_id, id_a, id_b)
+    r = diff["resumen"]
+
+    def _lista(grupo: list, clase: str) -> str:
+        if not grupo:
+            return f'<li class="suave">{_esc(t["sin_datos"])}</li>'
+        filas = []
+        for h in grupo:
+            destino = _esc(h.get("host") or "—")
+            if h.get("puerto"):
+                destino += f':{h["puerto"]}'
+            filas.append(
+                f'<li>{_insignia_sev(h["severidad"])} '
+                f'<span>{_esc(h["titulo"])}</span> '
+                f'<span class="suave">{destino}</span></li>')
+        return "".join(filas)
+
+    aprox = ""
+    if diff["a"]["aproximada"] or diff["b"]["aproximada"]:
+        aprox = (f'<p class="suave">{_esc(t["comparar_aproximada"])}</p>')
+    return f"""<section class="tarjeta"><h3>{_esc(t['comparar_corridas'])}</h3>
+<form method="get" action="/encargo/{encargo_id}" class="fila-form"
+ style="align-items:flex-end">
+<div><label>{_esc(t['comparar_base'])}</label>
+<select name="cmp_a">{_opciones(id_a)}</select></div>
+<div><label>{_esc(t['comparar_nueva'])}</label>
+<select name="cmp_b">{_opciones(id_b)}</select></div>
+<div style="flex:0"><button type="submit">{_esc(t['comparar_btn'])}</button></div>
+</form>
+{aprox}
+<div class="cmp-resumen">
+<span class="cmp-chip cmp-nuevos">{_esc(t['comparar_nuevos'])}: {r['nuevos']}</span>
+<span class="cmp-chip cmp-corregidos">{_esc(t['comparar_corregidos'])}: {r['corregidos']}</span>
+<span class="cmp-chip cmp-abiertos">{_esc(t['comparar_abiertos'])}: {r['aun_abiertos']}</span>
+</div>
+<div class="informe-dos">
+<div><h4>{_esc(t['comparar_nuevos'])}</h4>
+<ul class="cmp-lista">{_lista(diff['nuevos'], 'nuevos')}</ul></div>
+<div><h4>{_esc(t['comparar_corregidos'])}</h4>
+<ul class="cmp-lista">{_lista(diff['corregidos'], 'corregidos')}</ul></div>
+</div>
+<h4>{_esc(t['comparar_abiertos'])}</h4>
+<ul class="cmp-lista">{_lista(diff['aun_abiertos'], 'abiertos')}</ul>
+</section>"""
+
+
 def _detalle(app: AplicacionWeb, lang: str, encargo_id: int,
-             mensaje: str = "", error: str = "") -> bytes:
+             mensaje: str = "", error: str = "",
+             consulta: dict | None = None) -> bytes:
     t = _TEXTOS[lang]
     datos = app.resumen_encargo(encargo_id)
     encargo = app.encargo_de_empresa(encargo_id)
@@ -9278,6 +9388,7 @@ def _detalle(app: AplicacionWeb, lang: str, encargo_id: int,
     resumen_sev = _chips_severidad(conteo) or _esc(t["sin_datos"])
     hallazgos_html = "".join(
         _detalle_hallazgo(app, lang, d) for d in hallazgos)
+    comparar_html = _comparar_corridas_html(app, lang, encargo_id, consulta)
     tareas_html = "".join(
         f"<tr><td>{x.id}</td><td><code>{_esc(x.fase)}/{_esc(x.especialista)}</code></td>"
         f"<td>{_esc(x.titulo)}</td><td>{_insignia_estado(x.estado)}</td></tr>"
@@ -9446,7 +9557,8 @@ def _detalle(app: AplicacionWeb, lang: str, encargo_id: int,
 <section class="tarjeta"><h3>{_esc(t['hallazgos'])} ({total_hallazgos})</h3>
 {hallazgos_html or _vacio(t["sin_datos"], lang)}
 {f'<p><a href="/hallazgos?encargo={encargo_id}">{_esc(t["ver_todo"])} ({total_hallazgos})</a></p>' if total_hallazgos > len(hallazgos) else ''}
-</section></div>
+</section>
+{comparar_html}</div>
 <div data-panel="trafico" role="tabpanel" hidden>
 <section class="tarjeta"><h3>{_esc(t['tr_intercambios'])}</h3>
 <p class="suave">{_esc(t['trafico_ayuda'])}</p>
@@ -10393,7 +10505,7 @@ class _Manejador(BaseHTTPRequestHandler):
             elif ruta.startswith("/encargo/"):
                 encargo_id = int(ruta.split("/")[2])
                 cuerpo = _detalle(self.app, lang, encargo_id,
-                                  mensaje, error)
+                                  mensaje, error, consulta)
             else:
                 self._responder(HTTPStatus.NOT_FOUND, b"404",
                                 "text/plain; charset=utf-8")
