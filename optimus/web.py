@@ -94,6 +94,35 @@ _COLORES_NODO = {
 
 _TEXTOS = {
     "es": {
+        "webhook_titulo": "Webhook de avisos",
+        "webhook_guardar_btn": "Guardar webhook",
+        "webhook_ayuda": "Opcional. URL a la que Optimus enviará cada aviso por HTTP POST (JSON), dentro del egress permitido. Los secretos van redactados; no se envían claves ni tokens.",
+        "programaciones": "Programaciones",
+        "alertas": "Alertas",
+        "cadencia_diaria": "Diaria",
+        "cadencia_semanal": "Semanal",
+        "cadencia_horas": "Cada N horas",
+        "schedule_active_ui": "Activa",
+        "schedule_paused_ui": "En pausa",
+        "pausar": "Pausar",
+        "confirmar_eliminar": "¿Eliminar?",
+        "eliminar": "Eliminar",
+        "proxima": "Próxima",
+        "ultima": "Última",
+        "cadencia": "Cadencia",
+        "prog_vacia": "No hay programaciones. Crea una para automatizar corridas recurrentes.",
+        "prog_nueva": "Nueva programación",
+        "prog_horas": "Horas",
+        "prog_crear_btn": "Programar",
+        "prog_ayuda": "El pentest continuo repite la corrida de un encargo. Lánzalas con «optimus programar correr» desde un cron del sistema; cada corrida respeta el contrato y el tope de gasto.",
+        "prog_creada": "Programación creada.",
+        "prog_eliminada": "Programación eliminada.",
+        "no_leidas": "No leídas",
+        "marcar_leida": "Marcar leída",
+        "marcar_todas": "Marcar todas leídas",
+        "alerts_empty_ui": "No hay avisos. Aparecerán aquí al terminar una corrida con hallazgos nuevos o al cruzar un umbral de gasto.",
+        "alerts_ayuda": "Avisos de pentest continuo: hallazgos nuevos respecto a la corrida anterior y gasto al 80 % y 95 % del tope del encargo.",
+        "webhook_guardado": "Webhook guardado.",
         "titulo": "Optimus Prime — panel local",
         "lema": "Agente autónomo de red team profesional",
         "solo_autorizado": "Solo uso autorizado",
@@ -500,6 +529,35 @@ _TEXTOS = {
         "plazo": "Plazo",
     },
     "en": {
+        "webhook_titulo": "Alerts webhook",
+        "webhook_guardar_btn": "Save webhook",
+        "webhook_ayuda": "Optional. URL Optimus will POST each alert to as JSON, within the allowed egress. Secrets are redacted; no keys or tokens are sent.",
+        "programaciones": "Schedules",
+        "alertas": "Alerts",
+        "cadencia_diaria": "Daily",
+        "cadencia_semanal": "Weekly",
+        "cadencia_horas": "Every N hours",
+        "schedule_active_ui": "Active",
+        "schedule_paused_ui": "Paused",
+        "pausar": "Pause",
+        "confirmar_eliminar": "Delete?",
+        "eliminar": "Delete",
+        "proxima": "Next",
+        "ultima": "Last",
+        "cadencia": "Cadence",
+        "prog_vacia": "No schedules yet. Create one to automate recurring runs.",
+        "prog_nueva": "New schedule",
+        "prog_horas": "Hours",
+        "prog_crear_btn": "Schedule",
+        "prog_ayuda": "Continuous pentest repeats an engagement's run. Launch them with “optimus programar correr” from a system cron; each run respects the contract and the budget cap.",
+        "prog_creada": "Schedule created.",
+        "prog_eliminada": "Schedule deleted.",
+        "no_leidas": "Unread",
+        "marcar_leida": "Mark read",
+        "marcar_todas": "Mark all read",
+        "alerts_empty_ui": "No alerts. They appear here when a run finishes with new findings or crosses a spend threshold.",
+        "alerts_ayuda": "Continuous-pentest alerts: new findings vs the previous run, and spend at 80% and 95% of the engagement budget.",
+        "webhook_guardado": "Webhook saved.",
         "titulo": "Optimus Prime — local panel",
         "lema": "Autonomous professional red-team agent",
         "solo_autorizado": "Authorized use only",
@@ -999,12 +1057,18 @@ _ICONOS = {
     "basura": '<path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l.8 12a2 2 0 0 0 2 1.9h5.4a2 2 0 0 0 2-1.9l.8-12M10 11v6M14 11v6"/>',
     "editar": '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
     "flecha_izq": '<path d="M19 12H5M11 6l-6 6 6 6"/>',
+    # W25: pentest continuo y alertas
+    "programaciones": '<circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/>',
+    "reloj": '<circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/>',
+    "alertas": '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
 }
 
 _NAV_SECCIONES = (
     ("seccion_operacion", (("/", "resumen"), ("/encargos", "encargos"),
+                           ("/programaciones", "programaciones"),
                            ("/aprobaciones", "aprobaciones"),
                            ("/hallazgos", "hallazgos"),
+                           ("/alertas", "alertas"),
                            ("/activos", "activos"))),
     ("seccion_analisis", (("/benchmark", "benchmark"),
                           ("/modelos", "modelos"),
@@ -2196,6 +2260,17 @@ def _esc(valor: object) -> str:
     return html.escape("" if valor is None else str(valor), quote=True)
 
 
+def _fecha_corta(iso: str | None) -> str:
+    """Fecha ISO → 'dd/mm HH:MM' local legible; '' si no hay."""
+    if not iso:
+        return ""
+    try:
+        marca = datetime.fromisoformat(str(iso).replace("Z", "+00:00"))
+    except ValueError:
+        return str(iso)
+    return marca.strftime("%d/%m %H:%M")
+
+
 # Ventanas para considerar que un encargo "está trabajando" (grafo animado).
 _VENTANA_ACTIVIDAD_S = 120.0
 _VENTANA_TAREA_S = 900.0
@@ -2326,6 +2401,63 @@ class AplicacionWeb:
         if encargo.empresa_id != self.empresa_activa().id:
             raise KeyError(f"encargo no existe: {encargo_id}")
         return encargo
+
+    # -- W25: pentest continuo y alertas (aislado por empresa) ----------
+    def programaciones(self):
+        return self.estado.listar_programaciones(self.empresa_activa().id)
+
+    def crear_programacion(self, encargo_id, cadencia, horas, simular):
+        from .programacion import proxima_ejecucion
+        enc = self.encargo_de_empresa(int(encargo_id))
+        horas = int(horas or 24)
+        proxima = proxima_ejecucion(cadencia, horas)
+        return self.estado.crear_programacion(
+            self.empresa_activa().id, enc.id, cadencia, horas, proxima,
+            simulacion=bool(simular))
+
+    def _programacion_de_empresa(self, prog_id):
+        prog = self.estado.obtener_programacion(int(prog_id))
+        if prog.empresa_id != self.empresa_activa().id:
+            raise KeyError(prog_id)
+        return prog
+
+    def eliminar_programacion(self, prog_id):
+        prog = self._programacion_de_empresa(prog_id)
+        self.estado.eliminar_programacion(prog.id)
+
+    def alternar_programacion(self, prog_id):
+        prog = self._programacion_de_empresa(prog_id)
+        return self.estado.actualizar_programacion(
+            prog.id, activa=not prog.activa)
+
+    def alertas(self, solo_no_leidas=False):
+        return self.estado.listar_alertas(
+            self.empresa_activa().id, solo_no_leidas=solo_no_leidas)
+
+    def alertas_no_leidas(self) -> int:
+        return self.estado.contar_alertas_no_leidas(self.empresa_activa().id)
+
+    def marcar_alerta(self, alerta_id):
+        ids = {a.id for a in self.estado.listar_alertas(
+            self.empresa_activa().id)}
+        if int(alerta_id) not in ids:
+            raise KeyError(alerta_id)
+        self.estado.marcar_alerta_leida(int(alerta_id))
+
+    def marcar_alertas_leidas(self):
+        self.estado.marcar_alertas_leidas(self.empresa_activa().id)
+
+    def webhook(self) -> str:
+        return self.estado.obtener_ajuste(
+            self.empresa_activa().id, "webhook_url", "") or ""
+
+    def guardar_webhook(self, url):
+        url = (url or "").strip()
+        if url and not (url.startswith("http://")
+                        or url.startswith("https://")):
+            raise ValueError("el webhook debe empezar por http:// o https://")
+        self.estado.fijar_ajuste(
+            self.empresa_activa().id, "webhook_url", url)
 
     def reset_seguro(self, *, empresa_id: int | None,
                      confirmacion: str) -> dict:
@@ -3591,6 +3723,9 @@ def _pagina(app: AplicacionWeb, lang: str, titulo: str, cuerpo: str,
     total_hallazgos = app.estado.conteos_hallazgos(empresa_id=app.empresa_activa_id)["total"]
     conteos = {"/encargos": len(encargos), "/hallazgos": total_hallazgos,
                "/aprobaciones": app.aprobaciones_pendientes()}
+    _no_leidas = app.alertas_no_leidas()
+    if _no_leidas:
+        conteos["/alertas"] = _no_leidas
     nav = []
     for seccion, items in _NAV_SECCIONES:
         nav.append(f'<div class="seccion">{_esc(t[seccion])}</div>')
@@ -6298,6 +6433,127 @@ def _aprobar_prueba_html(app: AplicacionWeb, lang: str, h) -> str:
         f'{_icono("rayo")} {_esc(t["aprobar_prueba"])}</button>'
         f'<span class="suave">{_esc(t["aprobar_prueba_ayuda"])}</span>'
         f'</form></section>')
+
+
+def _programaciones(app: AplicacionWeb, lang: str, mensaje: str = "",
+                    error: str = "") -> bytes:
+    t = _TEXTOS[lang]
+    progs = app.programaciones()
+    nombres = {e.id: e.nombre for e in app.encargos_activos()}
+    activas = sum(1 for p in progs if p.activa)
+    cadencias = {"diaria": t["cadencia_diaria"],
+                 "semanal": t["cadencia_semanal"],
+                 "horas": t["cadencia_horas"]}
+    opciones_encargo = "".join(
+        f'<option value="{eid}">#{eid} {_esc(nombre)}</option>'
+        for eid, nombre in nombres.items())
+    opciones_cadencia = "".join(
+        f'<option value="{c}">{_esc(txt)}</option>'
+        for c, txt in cadencias.items())
+    if progs:
+        filas = ""
+        for p in progs:
+            estado_txt = t["schedule_active_ui"] if p.activa \
+                else t["schedule_paused_ui"]
+            clase_est = "est-ok" if p.activa else "est-neutro"
+            accion_alt = t["pausar"] if p.activa else t["reanudar"]
+            sim = (f' <span class="insignia est-neutro">'
+                   f'{_esc(t["simulacion"])}</span>') if p.simulacion else ""
+            filas += f"""<tr>
+<td class="mono">#{p.id}</td>
+<td>#{p.encargo_id} {_esc(nombres.get(p.encargo_id, "—"))}{sim}</td>
+<td>{_esc(cadencias.get(p.cadencia, p.cadencia))}</td>
+<td class="mono">{_esc(_fecha_corta(p.proxima))}</td>
+<td class="mono suave">{_esc(_fecha_corta(p.ultima) or "—")}</td>
+<td><span class="insignia {clase_est}">{_esc(estado_txt)}</span></td>
+<td class="fila-acciones">
+<form method="post" action="/programaciones/{p.id}/alternar" style="display:inline">
+<input type="hidden" name="csrf" value="{app.csrf()}">
+<button type="submit" class="secundario">{_esc(accion_alt)}</button></form>
+<form method="post" action="/programaciones/{p.id}/eliminar" style="display:inline"
+ onsubmit="return confirm('{_esc(t["confirmar_eliminar"])}')">
+<input type="hidden" name="csrf" value="{app.csrf()}">
+<button type="submit" class="peligro">{_esc(t["eliminar"])}</button></form>
+</td></tr>"""
+        tabla = f"""<section class="tarjeta"><h3>{_esc(t["programaciones"])}
+ ({len(progs)})</h3>
+<div class="tabla-envoltura"><table>
+<tr><th>#</th><th>{_esc(t["encargo"])}</th><th>{_esc(t["cadencia"])}</th>
+<th>{_esc(t["proxima"])}</th><th>{_esc(t["ultima"])}</th>
+<th>{_esc(t["estado"])}</th><th></th></tr>
+{filas}</table></div></section>"""
+    else:
+        tabla = (f'<section class="tarjeta"><p class="suave">'
+                 f'{_esc(t["prog_vacia"])}</p></section>')
+    formulario = f"""<section class="tarjeta"><h3>{_esc(t["prog_nueva"])}</h3>
+<form method="post" action="/programaciones/crear"><div class="fila-form">
+<input type="hidden" name="csrf" value="{app.csrf()}">
+<div><label>{_esc(t["encargo"])}</label>
+<select name="encargo_id" required>{opciones_encargo}</select></div>
+<div><label>{_esc(t["cadencia"])}</label>
+<select name="cadencia">{opciones_cadencia}</select></div>
+<div><label>{_esc(t["prog_horas"])}</label>
+<input name="horas" type="number" min="1" max="8760" value="24"></div>
+<div style="flex:0;align-self:flex-end"><label>
+<input type="checkbox" name="simular" value="1"> {_esc(t["simulacion"])}</label></div>
+<div style="flex:0;align-self:flex-end"><button type="submit">
+{_esc(t["prog_crear_btn"])}</button></div>
+</div></form></section>"""
+    cuerpo = f"""
+{_mensajes(mensaje, error)}
+<div class="aviso" role="note">{_icono('reloj')}<span>{_esc(t["prog_ayuda"])}</span></div>
+<div class="kpis">{_kpi(t["programaciones"], str(len(progs)), '', 'reloj', '')}
+{_kpi(t["schedule_active_ui"], str(activas), '', 'reloj', 'verde')}</div>
+{formulario}
+{tabla}"""
+    return _pagina(app, lang, t["programaciones"], cuerpo,
+                   activa="/programaciones")
+
+
+def _alertas(app: AplicacionWeb, lang: str, mensaje: str = "",
+             error: str = "") -> bytes:
+    t = _TEXTOS[lang]
+    avisos = app.alertas()
+    nombres = {e.id: e.nombre for e in app.encargos_activos()}
+    no_leidas = sum(1 for a in avisos if not a.leida)
+    if avisos:
+        tarjetas = ""
+        for a in avisos:
+            clase = "" if a.leida else " alerta-nueva"
+            enc = (f'<a href="/encargo/{a.encargo_id}">#{a.encargo_id} '
+                   f'{_esc(nombres.get(a.encargo_id, ""))}</a>'
+                   if a.encargo_id else "")
+            boton = "" if a.leida else (
+                f'<form method="post" action="/alertas/{a.id}/leida"'
+                f' style="display:inline">'
+                f'<input type="hidden" name="csrf" value="{app.csrf()}">'
+                f'<button type="submit" class="secundario">'
+                f'{_esc(t["marcar_leida"])}</button></form>')
+            tarjetas += f"""<div class="alerta-item{clase}">
+<div class="alerta-cab">{_insignia_sev(a.severidad)}
+<strong>{_esc(a.titulo)}</strong>
+<span class="suave mono" style="margin-left:auto">{_esc(_fecha_corta(a.creado))}</span></div>
+<p class="suave">{_esc(a.detalle)}</p>
+<div class="alerta-pie">{enc}{boton}</div></div>"""
+        lista = f'<section class="tarjeta">{tarjetas}</section>'
+    else:
+        lista = (f'<section class="tarjeta"><p class="suave">'
+                 f'{_esc(t["alerts_empty_ui"])}</p></section>')
+    acciones = ""
+    if no_leidas:
+        acciones = f"""<form method="post" action="/alertas/leidas">
+<input type="hidden" name="csrf" value="{app.csrf()}">
+<button type="submit" class="secundario">
+{_esc(t["marcar_todas"])}</button></form>"""
+    cuerpo = f"""
+{_mensajes(mensaje, error)}
+<div class="aviso" role="note">{_icono('alerta')}<span>{_esc(t["alerts_ayuda"])}</span></div>
+<div class="kpis">{_kpi(t["alertas"], str(len(avisos)), '', 'alertas', '')}
+{_kpi(t["no_leidas"], str(no_leidas), '', 'alerta',
+      'rojo' if no_leidas else 'verde')}</div>
+<div class="fila-acciones">{acciones}</div>
+{lista}"""
+    return _pagina(app, lang, t["alertas"], cuerpo, activa="/alertas")
 
 
 def _hallazgos(app: AplicacionWeb, lang: str, consulta: dict) -> bytes:
@@ -9202,6 +9458,16 @@ def _ajustes(app: AplicacionWeb, lang: str, mensaje: str = "",
 <section class="tarjeta"><h3>{_esc(t['temas'])}</h3>
 <p class="suave">{_esc(t['tema_ayuda'])}</p>
 <div class="temas-rejilla">{temas_html}</div></section>
+<section class="tarjeta"><h3>{_esc(t['webhook_titulo'])}</h3>
+<p class="suave">{_esc(t['webhook_ayuda'])}</p>
+<form method="post" action="/ajustes/webhook"><div class="fila-form">
+<input type="hidden" name="csrf" value="{app.csrf()}">
+<div><label>URL</label>
+<input name="webhook" type="url" inputmode="url" maxlength="500"
+ placeholder="https://ejemplo.test/webhook" value="{_esc(app.webhook())}"></div>
+<div style="flex:0;align-self:flex-end"><button type="submit">
+{_esc(t['webhook_guardar_btn'])}</button></div>
+</div></form></section>
 <div class="rejilla">
 <section class="tarjeta"><h3>{_esc(t['ajustes_titulo'])}</h3>
 <div class="tabla-envoltura"><table class="tabla-kv">
@@ -10427,6 +10693,10 @@ class _Manejador(BaseHTTPRequestHandler):
                                        mensaje, error)
             elif ruta == "/hallazgos":
                 cuerpo = _hallazgos(self.app, lang, consulta)
+            elif ruta == "/programaciones":
+                cuerpo = _programaciones(self.app, lang, mensaje, error)
+            elif ruta == "/alertas":
+                cuerpo = _alertas(self.app, lang, mensaje, error)
             elif ruta == "/activos":
                 cuerpo = _activos(self.app, lang, consulta)
             elif ruta == "/benchmark":
@@ -10707,6 +10977,62 @@ class _Manejador(BaseHTTPRequestHandler):
                     float(presupuesto) if presupuesto else None,
                     formulario.get("descripcion", ""), formulario)
                 self._redirigir(f"/encargo/{encargo_id}")
+                return
+            if ruta.startswith("/programaciones"):
+                try:
+                    if ruta == "/programaciones/crear":
+                        self.app.crear_programacion(
+                            formulario.get("encargo_id", ""),
+                            formulario.get("cadencia", "diaria"),
+                            formulario.get("horas", "24"),
+                            formulario.get("simular") == "1")
+                        self._redirigir("/programaciones?" + urlencode(
+                            {"mensaje": _TEXTOS[lang]["prog_creada"]}))
+                        return
+                    partes_pr = ruta.split("/")
+                    if len(partes_pr) == 4 and partes_pr[3] == "eliminar":
+                        self.app.eliminar_programacion(partes_pr[2])
+                        self._redirigir("/programaciones?" + urlencode(
+                            {"mensaje": _TEXTOS[lang]["prog_eliminada"]}))
+                        return
+                    if len(partes_pr) == 4 and partes_pr[3] == "alternar":
+                        self.app.alternar_programacion(partes_pr[2])
+                        self._redirigir("/programaciones")
+                        return
+                    raise KeyError(ruta)
+                except KeyError:
+                    self._responder(HTTPStatus.NOT_FOUND, b"404",
+                                    "text/plain; charset=utf-8")
+                    return
+                except (ValueError, OSError) as exc:
+                    self._redirigir("/programaciones?" + urlencode(
+                        {"error": _redactar(str(exc), 300)}))
+                    return
+            if ruta.startswith("/alertas"):
+                try:
+                    if ruta == "/alertas/leidas":
+                        self.app.marcar_alertas_leidas()
+                        self._redirigir("/alertas")
+                        return
+                    partes_al = ruta.split("/")
+                    if len(partes_al) == 4 and partes_al[3] == "leida":
+                        self.app.marcar_alerta(partes_al[2])
+                        self._redirigir("/alertas")
+                        return
+                    raise KeyError(ruta)
+                except KeyError:
+                    self._responder(HTTPStatus.NOT_FOUND, b"404",
+                                    "text/plain; charset=utf-8")
+                    return
+            if ruta == "/ajustes/webhook":
+                try:
+                    self.app.guardar_webhook(formulario.get("webhook", ""))
+                except ValueError as exc:
+                    self._redirigir("/ajustes?" + urlencode(
+                        {"error": _redactar(str(exc), 300)}))
+                    return
+                self._redirigir("/ajustes?" + urlencode(
+                    {"mensaje": _TEXTOS[lang]["webhook_guardado"]}))
                 return
             if ruta == "/plantillas":
                 try:

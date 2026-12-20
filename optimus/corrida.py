@@ -1327,4 +1327,10 @@ class Corrida:
              "costo_usd": uso["gastado_usd"],
              "snapshot_hallazgos": snapshot_hallazgos(
                  self.estado, encargo_id)})
+        # W25: avisos de pentest continuo (hallazgos nuevos, gasto 80/95%).
+        try:
+            from . import alertas as _alertas
+            _alertas.generar_alertas_corrida(self.estado, encargo_id)
+        except Exception:  # noqa: BLE001 — un aviso nunca frena la corrida
+            pass
         return resumen

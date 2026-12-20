@@ -609,6 +609,108 @@ def _cmd_plantillas_listar(args: argparse.Namespace) -> int:
     return 0
 
 
+def _empresa_id_opt(estado: Estado, args: argparse.Namespace):
+    val = getattr(args, "empresa", None)
+    if not val:
+        return None
+    try:
+        return int(val)
+    except ValueError:
+        return estado.empresa_por_nombre(val).id
+
+
+def _cmd_programar_crear(args: argparse.Namespace) -> int:
+    from .programacion import proxima_ejecucion
+    estado, _ = _abrir_orquestador(args)
+    with estado:
+        try:
+            enc = estado.obtener_encargo(args.encargo_id)
+        except KeyError:
+            print(t(args.lang, "engagement_not_found", id=args.encargo_id),
+                  file=sys.stderr)
+            return 1
+        empresa_id = enc.empresa_id or 1
+        proxima = proxima_ejecucion(args.cadencia, args.horas)
+        try:
+            prog = estado.crear_programacion(
+                empresa_id, args.encargo_id, args.cadencia, args.horas,
+                proxima, simulacion=args.simular)
+        except ValueError as exc:
+            print(t(args.lang, "schedule_error", error=exc), file=sys.stderr)
+            return 1
+    print(t(args.lang, "schedule_created", id=prog.id,
+            encargo=prog.encargo_id, cadencia=prog.cadencia,
+            proxima=prog.proxima))
+    return 0
+
+
+def _cmd_programar_listar(args: argparse.Namespace) -> int:
+    estado, _ = _abrir_orquestador(args)
+    with estado:
+        empresa_id = _empresa_id_opt(estado, args)
+        progs = estado.listar_programaciones(empresa_id)
+    if not progs:
+        print(t(args.lang, "schedule_empty"))
+        return 0
+    for p in progs:
+        estado_txt = t(args.lang,
+                       "schedule_active" if p.activa else "schedule_paused")
+        print(t(args.lang, "schedule_line", id=p.id, encargo=p.encargo_id,
+                cadencia=p.cadencia, proxima=p.proxima or "—",
+                estado=estado_txt))
+    return 0
+
+
+def _cmd_programar_correr(args: argparse.Namespace) -> int:
+    from .programacion import correr_vencidas
+    estado, orquestador = _abrir_orquestador(args)
+    with estado:
+        empresa_id = _empresa_id_opt(estado, args)
+
+        def lanzar(prog) -> None:
+            ejecutor = EjecutorSandbox(orquestador, contenedor=args.contenedor)
+            Corrida(orquestador, ejecutor).ejecutar(
+                prog.encargo_id,
+                simulacion=bool(prog.simulacion) or not args.ejecutar)
+
+        resultados = correr_vencidas(estado, lanzar, empresa_id, alertar=True)
+    if not resultados:
+        print(t(args.lang, "schedule_none_due"))
+        return 0
+    for r in resultados:
+        estado_txt = t(args.lang,
+                       "schedule_run_ok" if r["ok"] else "schedule_run_fail")
+        print(t(args.lang, "schedule_ran", id=r["programacion_id"],
+                encargo=r["encargo_id"], estado=estado_txt,
+                alertas=r["alertas"], proxima=r["proxima"]))
+    return 0
+
+
+def _cmd_programar_eliminar(args: argparse.Namespace) -> int:
+    estado, _ = _abrir_orquestador(args)
+    with estado:
+        estado.eliminar_programacion(args.programacion_id)
+    print(t(args.lang, "schedule_deleted", id=args.programacion_id))
+    return 0
+
+
+def _cmd_alertas_listar(args: argparse.Namespace) -> int:
+    estado, _ = _abrir_orquestador(args)
+    with estado:
+        empresa_id = _empresa_id_opt(estado, args)
+        avisos = estado.listar_alertas(
+            empresa_id, solo_no_leidas=args.no_leidas)
+    if not avisos:
+        print(t(args.lang, "alerts_empty"))
+        return 0
+    for a in avisos:
+        marca = "•" if not a.leida else " "
+        print(f"{marca} [{a.severidad}] #{a.id} {a.titulo}")
+        if a.detalle:
+            print(f"    {a.detalle}")
+    return 0
+
+
 def _cmd_web(args: argparse.Namespace) -> int:
     estado, orquestador = _abrir_orquestador(args)
     with estado:
@@ -1335,6 +1437,77 @@ def main(argv: list[str] | None = None) -> int:
         type=int, default=3, help=t(lang, "run_concurrency_help"))
     _opciones_estado(p_corrida_ejecutar)
     p_corrida_ejecutar.set_defaults(func=_cmd_corrida_ejecutar)
+
+    # W25: pentest continuo (programaciones) y alertas.
+    p_programar = sub.add_parser(
+        "programar", aliases=["schedule"], parents=[language_parent],
+        help=t(lang, "schedule_help"))
+    sub_programar = p_programar.add_subparsers(
+        dest="subcomando", required=True)
+
+    p_prog_crear = sub_programar.add_parser(
+        "crear", aliases=["create"], parents=[language_parent],
+        help=t(lang, "schedule_create_help"))
+    p_prog_crear.add_argument("encargo_id", type=int,
+                              help=t(lang, "engagement_id_help"))
+    p_prog_crear.add_argument(
+        "--cadencia", "--cadence", dest="cadencia", default="diaria",
+        choices=["diaria", "semanal", "horas"],
+        help=t(lang, "schedule_cadence_help"))
+    p_prog_crear.add_argument(
+        "--horas", "--hours", dest="horas", type=int, default=24,
+        help=t(lang, "schedule_hours_help"))
+    p_prog_crear.add_argument(
+        "--simular", "--simulate", dest="simular", action="store_true",
+        help=t(lang, "schedule_simulate_help"))
+    _opciones_estado(p_prog_crear)
+    p_prog_crear.set_defaults(func=_cmd_programar_crear)
+
+    p_prog_listar = sub_programar.add_parser(
+        "listar", aliases=["list"], parents=[language_parent],
+        help=t(lang, "schedule_list_help"))
+    p_prog_listar.add_argument("--empresa", "--company", dest="empresa",
+                               default=None, help=t(lang, "company_opt_help"))
+    _opciones_estado(p_prog_listar)
+    p_prog_listar.set_defaults(func=_cmd_programar_listar)
+
+    p_prog_correr = sub_programar.add_parser(
+        "correr", aliases=["run"], parents=[language_parent],
+        help=t(lang, "schedule_run_help"))
+    p_prog_correr.add_argument("--empresa", "--company", dest="empresa",
+                               default=None, help=t(lang, "company_opt_help"))
+    p_prog_correr.add_argument(
+        "--ejecutar", "--execute", dest="ejecutar", action="store_true",
+        help=t(lang, "schedule_execute_help"))
+    p_prog_correr.add_argument(
+        "--contenedor", "--container", dest="contenedor",
+        default=CONTENEDOR_DEFECTO, help=t(lang, "run_container_help"))
+    _opciones_estado(p_prog_correr)
+    p_prog_correr.set_defaults(func=_cmd_programar_correr)
+
+    p_prog_eliminar = sub_programar.add_parser(
+        "eliminar", aliases=["delete"], parents=[language_parent],
+        help=t(lang, "schedule_delete_help"))
+    p_prog_eliminar.add_argument("programacion_id", type=int,
+                                 help=t(lang, "schedule_id_help"))
+    _opciones_estado(p_prog_eliminar)
+    p_prog_eliminar.set_defaults(func=_cmd_programar_eliminar)
+
+    p_alertas = sub.add_parser(
+        "alertas", aliases=["alerts"], parents=[language_parent],
+        help=t(lang, "alerts_help"))
+    sub_alertas = p_alertas.add_subparsers(dest="subcomando", required=True)
+    p_alertas_listar = sub_alertas.add_parser(
+        "listar", aliases=["list"], parents=[language_parent],
+        help=t(lang, "alerts_list_help"))
+    p_alertas_listar.add_argument(
+        "--empresa", "--company", dest="empresa", default=None,
+        help=t(lang, "company_opt_help"))
+    p_alertas_listar.add_argument(
+        "--no-leidas", "--unread", dest="no_leidas", action="store_true",
+        help=t(lang, "alerts_unread_help"))
+    _opciones_estado(p_alertas_listar)
+    p_alertas_listar.set_defaults(func=_cmd_alertas_listar)
 
     p_plantillas = sub.add_parser(
         "plantillas", aliases=["templates"], parents=[language_parent],

@@ -182,6 +182,46 @@ CREATE TABLE IF NOT EXISTS intercambios_http (
     hash_evidencia TEXT,
     creado TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS ajustes_empresa (
+    empresa_id INTEGER NOT NULL REFERENCES empresas(id),
+    clave TEXT NOT NULL,
+    valor_json TEXT NOT NULL DEFAULT 'null',
+    actualizado TEXT NOT NULL,
+    UNIQUE(empresa_id, clave)
+);
+CREATE TABLE IF NOT EXISTS programaciones (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    empresa_id INTEGER NOT NULL REFERENCES empresas(id),
+    encargo_id INTEGER NOT NULL REFERENCES encargos(id),
+    cadencia TEXT NOT NULL,
+    intervalo_horas INTEGER NOT NULL DEFAULT 24,
+    activa INTEGER NOT NULL DEFAULT 1,
+    simulacion INTEGER NOT NULL DEFAULT 0,
+    proxima TEXT NOT NULL,
+    ultima TEXT,
+    creado TEXT NOT NULL,
+    actualizado TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS alertas (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    empresa_id INTEGER NOT NULL REFERENCES empresas(id),
+    encargo_id INTEGER REFERENCES encargos(id),
+    tipo TEXT NOT NULL,
+    severidad TEXT NOT NULL DEFAULT 'informativa',
+    titulo TEXT NOT NULL,
+    detalle TEXT NOT NULL DEFAULT '',
+    datos_json TEXT NOT NULL DEFAULT '{}',
+    clave TEXT,
+    leida INTEGER NOT NULL DEFAULT 0,
+    entregada TEXT,
+    creado TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_programaciones_empresa
+    ON programaciones(empresa_id, id);
+CREATE INDEX IF NOT EXISTS idx_alertas_empresa
+    ON alertas(empresa_id, leida, id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_alertas_clave
+    ON alertas(empresa_id, clave) WHERE clave IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_hallazgos_encargo_sev
     ON hallazgos(encargo_id, severidad, id);
 CREATE INDEX IF NOT EXISTS idx_intercambios_encargo
@@ -381,10 +421,58 @@ class IntercambioHTTP:
     creado: str
 
 
+@dataclass
+class Programacion:
+    """Programación de corrida recurrente de un encargo (W25).
+
+    La corrida programada respeta el mismo contrato y tope de gasto del
+    encargo; la frontera sigue siendo la puerta. ``cadencia`` es
+    ``diaria``/``semanal``/``horas`` y ``intervalo_horas`` fija el paso.
+    """
+
+    id: int
+    empresa_id: int
+    encargo_id: int
+    cadencia: str
+    intervalo_horas: int
+    activa: bool
+    simulacion: bool
+    proxima: str
+    ultima: str | None
+    creado: str
+    actualizado: str
+
+
+@dataclass
+class Alerta:
+    """Aviso para el operador (W25): hallazgo nuevo o umbral de gasto.
+
+    Se guarda en una bandeja por empresa y, opcionalmente, se entrega a
+    un webhook configurado. ``clave`` evita duplicados del mismo aviso.
+    """
+
+    id: int
+    empresa_id: int
+    encargo_id: int | None
+    tipo: str
+    severidad: str
+    titulo: str
+    detalle: str
+    datos: dict
+    clave: str | None
+    leida: bool
+    entregada: str | None
+    creado: str
+
+
 # W11: retención acotada para no inflar la base. Topes por encargo y por
 # cuerpo (bytes). Se pueden ajustar sin tocar el esquema.
 MAX_INTERCAMBIOS_POR_ENCARGO = 500
 MAX_BYTES_CUERPO_INTERCAMBIO = 8192
+
+# W25: cadencias admitidas y topes de gasto que disparan aviso.
+CADENCIAS = ("diaria", "semanal", "horas")
+UMBRALES_GASTO = (0.80, 0.95)
 
 
 class Estado:
@@ -1304,6 +1392,192 @@ class Estado:
                  "tokens_cache": f["cache"],
                  "tokens_salida": f["salida"],
                  "gastado_usd": round(f["costo"], 6)} for f in filas]
+
+    # -- ajustes por empresa (W25) ----------------------------------------
+
+    def fijar_ajuste(self, empresa_id: int, clave: str, valor) -> None:
+        self._db.execute(
+            "INSERT INTO ajustes_empresa (empresa_id, clave, valor_json,"
+            " actualizado) VALUES (?, ?, ?, ?)"
+            " ON CONFLICT(empresa_id, clave) DO UPDATE SET"
+            " valor_json = excluded.valor_json,"
+            " actualizado = excluded.actualizado",
+            (empresa_id, clave, json.dumps(valor, ensure_ascii=False),
+             _ahora()))
+        self._db.commit()
+
+    def obtener_ajuste(self, empresa_id: int, clave: str, defecto=None):
+        fila = self._db.execute(
+            "SELECT valor_json FROM ajustes_empresa"
+            " WHERE empresa_id = ? AND clave = ?",
+            (empresa_id, clave)).fetchone()
+        if fila is None:
+            return defecto
+        try:
+            return json.loads(fila["valor_json"])
+        except (ValueError, TypeError):
+            return defecto
+
+    # -- programaciones de corrida (W25) ----------------------------------
+
+    def _fila_programacion(self, fila) -> "Programacion":
+        return Programacion(
+            id=fila["id"], empresa_id=fila["empresa_id"],
+            encargo_id=fila["encargo_id"], cadencia=fila["cadencia"],
+            intervalo_horas=fila["intervalo_horas"],
+            activa=bool(fila["activa"]), simulacion=bool(fila["simulacion"]),
+            proxima=fila["proxima"], ultima=fila["ultima"],
+            creado=fila["creado"], actualizado=fila["actualizado"])
+
+    def crear_programacion(self, empresa_id: int, encargo_id: int,
+                           cadencia: str, intervalo_horas: int,
+                           proxima: str,
+                           simulacion: bool = False) -> "Programacion":
+        if cadencia not in CADENCIAS:
+            raise ValueError(f"cadencia no válida: {cadencia}")
+        if intervalo_horas <= 0 or intervalo_horas > 24 * 365:
+            raise ValueError("intervalo_horas fuera de rango")
+        enc = self.obtener_encargo(encargo_id)
+        if (enc.empresa_id or 1) != empresa_id:
+            raise ValueError("el encargo no pertenece a la empresa")
+        cur = self._db.execute(
+            "INSERT INTO programaciones (empresa_id, encargo_id, cadencia,"
+            " intervalo_horas, activa, simulacion, proxima, creado,"
+            " actualizado) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)",
+            (empresa_id, encargo_id, cadencia, intervalo_horas,
+             1 if simulacion else 0, proxima, _ahora(), _ahora()))
+        self._db.commit()
+        fila = self._db.execute(
+            "SELECT * FROM programaciones WHERE id = ?",
+            (cur.lastrowid,)).fetchone()
+        return self._fila_programacion(fila)
+
+    def listar_programaciones(
+            self, empresa_id: int | None = None,
+            solo_activas: bool = False) -> list["Programacion"]:
+        consulta = "SELECT * FROM programaciones"
+        cond, val = [], []
+        if empresa_id is not None:
+            cond.append("empresa_id = ?")
+            val.append(empresa_id)
+        if solo_activas:
+            cond.append("activa = 1")
+        if cond:
+            consulta += " WHERE " + " AND ".join(cond)
+        consulta += " ORDER BY id"
+        return [self._fila_programacion(f)
+                for f in self._db.execute(consulta, val).fetchall()]
+
+    def obtener_programacion(self, prog_id: int) -> "Programacion":
+        fila = self._db.execute(
+            "SELECT * FROM programaciones WHERE id = ?", (prog_id,)).fetchone()
+        if fila is None:
+            raise KeyError(f"programación no existe: {prog_id}")
+        return self._fila_programacion(fila)
+
+    def actualizar_programacion(self, prog_id: int, *,
+                                activa: bool | None = None,
+                                proxima: str | None = None,
+                                ultima: str | None = None) -> "Programacion":
+        campos, val = [], []
+        if activa is not None:
+            campos.append("activa = ?")
+            val.append(1 if activa else 0)
+        if proxima is not None:
+            campos.append("proxima = ?")
+            val.append(proxima)
+        if ultima is not None:
+            campos.append("ultima = ?")
+            val.append(ultima)
+        if campos:
+            campos.append("actualizado = ?")
+            val.append(_ahora())
+            val.append(prog_id)
+            self._db.execute(
+                f"UPDATE programaciones SET {', '.join(campos)} WHERE id = ?",
+                val)
+            self._db.commit()
+        return self.obtener_programacion(prog_id)
+
+    def eliminar_programacion(self, prog_id: int) -> None:
+        self._db.execute(
+            "DELETE FROM programaciones WHERE id = ?", (prog_id,))
+        self._db.commit()
+
+    # -- alertas (W25) -----------------------------------------------------
+
+    def _fila_alerta(self, fila) -> "Alerta":
+        return Alerta(
+            id=fila["id"], empresa_id=fila["empresa_id"],
+            encargo_id=fila["encargo_id"], tipo=fila["tipo"],
+            severidad=fila["severidad"], titulo=fila["titulo"],
+            detalle=fila["detalle"], datos=json.loads(fila["datos_json"]),
+            clave=fila["clave"], leida=bool(fila["leida"]),
+            entregada=fila["entregada"], creado=fila["creado"])
+
+    def crear_alerta(self, empresa_id: int, tipo: str, titulo: str,
+                     detalle: str = "", severidad: str = "informativa",
+                     encargo_id: int | None = None,
+                     datos: dict | None = None,
+                     clave: str | None = None) -> "Alerta | None":
+        """Crea un aviso. Con ``clave`` evita duplicados (devuelve None)."""
+        try:
+            cur = self._db.execute(
+                "INSERT INTO alertas (empresa_id, encargo_id, tipo,"
+                " severidad, titulo, detalle, datos_json, clave, creado)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (empresa_id, encargo_id, tipo, severidad,
+                 redactar(titulo), redactar(detalle),
+                 redactar(json.dumps(datos or {}, ensure_ascii=False)),
+                 clave, _ahora()))
+            self._db.commit()
+        except sqlite3.IntegrityError:
+            return None
+        fila = self._db.execute(
+            "SELECT * FROM alertas WHERE id = ?", (cur.lastrowid,)).fetchone()
+        return self._fila_alerta(fila)
+
+    def listar_alertas(self, empresa_id: int | None = None,
+                       solo_no_leidas: bool = False,
+                       limite: int = 500) -> list["Alerta"]:
+        consulta = "SELECT * FROM alertas"
+        cond, val = [], []
+        if empresa_id is not None:
+            cond.append("empresa_id = ?")
+            val.append(empresa_id)
+        if solo_no_leidas:
+            cond.append("leida = 0")
+        if cond:
+            consulta += " WHERE " + " AND ".join(cond)
+        consulta += " ORDER BY id DESC LIMIT ?"
+        val.append(int(limite))
+        return [self._fila_alerta(f)
+                for f in self._db.execute(consulta, val).fetchall()]
+
+    def contar_alertas_no_leidas(self, empresa_id: int) -> int:
+        fila = self._db.execute(
+            "SELECT COUNT(*) AS n FROM alertas"
+            " WHERE empresa_id = ? AND leida = 0", (empresa_id,)).fetchone()
+        return fila["n"]
+
+    def marcar_alerta_leida(self, alerta_id: int,
+                            leida: bool = True) -> None:
+        self._db.execute(
+            "UPDATE alertas SET leida = ? WHERE id = ?",
+            (1 if leida else 0, alerta_id))
+        self._db.commit()
+
+    def marcar_alertas_leidas(self, empresa_id: int) -> None:
+        self._db.execute(
+            "UPDATE alertas SET leida = 1 WHERE empresa_id = ?",
+            (empresa_id,))
+        self._db.commit()
+
+    def marcar_alerta_entregada(self, alerta_id: int, detalle: str) -> None:
+        self._db.execute(
+            "UPDATE alertas SET entregada = ? WHERE id = ?",
+            (detalle, alerta_id))
+        self._db.commit()
 
     # -- grafo de activos (Fase 8, SQLite sin Neo4j) -----------------------
 
