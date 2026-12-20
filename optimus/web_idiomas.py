@@ -100,6 +100,11 @@ EXTRA = {
 }
 
 ZH_CN = {
+    "cumplimiento": "合规",
+    "cumpl_ayuda": "将未关闭的缺口参考性地映射到 SOC 2、ISO/IEC 27001、PCI DSS 和 HIPAA 控制项。不替代审计师的判断。",
+    "cumpl_sin_brechas": "此委托没有可映射到控制项的未关闭缺口。",
+    "cumpl_sin_controles": "没有涉及的控制项。",
+    "cumpl_control": "控制项",
     "webhook_titulo": "告警 Webhook",
     "webhook_guardar_btn": "保存 Webhook",
     "webhook_ayuda": "可选。Optimus 将在允许的出站范围内，以 HTTP POST（JSON）把每条告警发送到该 URL。机密已脱敏；不会发送密钥或令牌。",
@@ -592,6 +597,11 @@ ZH_CN = {
 }
 
 PT_BR = {
+    "cumplimiento": "Conformidade",
+    "cumpl_ayuda": "Correspondência orientativa das lacunas abertas com controles de SOC 2, ISO/IEC 27001, PCI DSS e HIPAA. Não substitui o critério de um auditor.",
+    "cumpl_sin_brechas": "Sem lacunas abertas para mapear a controles neste engajamento.",
+    "cumpl_sin_controles": "Sem controles implicados.",
+    "cumpl_control": "Controle",
     "webhook_titulo": "Webhook de avisos",
     "webhook_guardar_btn": "Salvar webhook",
     "webhook_ayuda": "Opcional. URL para a qual o Optimus enviará cada aviso por HTTP POST (JSON), dentro do egress permitido. Segredos são redigidos; nenhuma chave ou token é enviado.",
@@ -1084,6 +1094,11 @@ PT_BR = {
 }
 
 FR = {
+    "cumplimiento": "Conformité",
+    "cumpl_ayuda": "Correspondance indicative des écarts ouverts avec des contrôles SOC 2, ISO/IEC 27001, PCI DSS et HIPAA. Ne remplace pas le jugement d'un auditeur.",
+    "cumpl_sin_brechas": "Aucun écart ouvert à associer à des contrôles dans cette mission.",
+    "cumpl_sin_controles": "Aucun contrôle concerné.",
+    "cumpl_control": "Contrôle",
     "webhook_titulo": "Webhook d'alertes",
     "webhook_guardar_btn": "Enregistrer le webhook",
     "webhook_ayuda": "Facultatif. URL à laquelle Optimus enverra chaque alerte par HTTP POST (JSON), dans l'egress autorisé. Les secrets sont caviardés ; aucune clé ni jeton n'est envoyé.",
@@ -1576,6 +1591,11 @@ FR = {
 }
 
 DE = {
+    "cumplimiento": "Compliance",
+    "cumpl_ayuda": "Orientierende Zuordnung offener Lücken zu Kontrollen aus SOC 2, ISO/IEC 27001, PCI DSS und HIPAA. Ersetzt nicht das Urteil eines Prüfers.",
+    "cumpl_sin_brechas": "Keine offenen Lücken, die in diesem Auftrag Kontrollen zugeordnet werden können.",
+    "cumpl_sin_controles": "Keine Kontrollen betroffen.",
+    "cumpl_control": "Kontrolle",
     "webhook_titulo": "Warnungs-Webhook",
     "webhook_guardar_btn": "Webhook speichern",
     "webhook_ayuda": "Optional. URL, an die Optimus jede Warnung per HTTP POST (JSON) sendet, innerhalb des erlaubten Egress. Geheimnisse werden geschwärzt; keine Schlüssel oder Tokens werden gesendet.",

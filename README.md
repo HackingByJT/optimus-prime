@@ -13,8 +13,8 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-Apache--2.0-2f7bff" alt="Licencia Apache-2.0"></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-0b2f6e" alt="Python 3.11 o superior">
-  <img src="https://img.shields.io/badge/versión-0.39.0-4d0710" alt="Versión 0.39.0">
-  <img src="https://img.shields.io/badge/pruebas-646%20OK-43d17a" alt="Pruebas: 646 OK">
+  <img src="https://img.shields.io/badge/versión-0.40.0-4d0710" alt="Versión 0.40.0">
+  <img src="https://img.shields.io/badge/pruebas-660%20OK-43d17a" alt="Pruebas: 660 OK">
   <img src="https://img.shields.io/badge/diagnóstico-10%2F10-43d17a" alt="Diagnóstico 10 de 10">
   <img src="https://img.shields.io/badge/idiomas-6-ffd23f" alt="Seis idiomas">
   <img src="https://img.shields.io/badge/stdlib-sin%20dependencias-9fb2c8" alt="Solo biblioteca estándar, sin dependencias">
@@ -95,15 +95,15 @@ Detalle completo en [`docs/arquitectura.md`](docs/arquitectura.md).
 
 ## Construido por fases — con pruebas en cada una
 
-Optimus Prime no es un volcado de una sola vez. Se construyó fase por fase, y **cada fase trae sus propias pruebas**: la suite creció de forma sostenida hasta las 646 actuales, con diagnóstico de extremo a extremo siempre en verde.
+Optimus Prime no es un volcado de una sola vez. Se construyó fase por fase, y **cada fase trae sus propias pruebas**: la suite creció de forma sostenida hasta las 660 actuales, con diagnóstico de extremo a extremo siempre en verde.
 
 <p align="center">
-  <img src="assets/landing/velocidad.svg" alt="Pruebas automatizadas acumuladas por versión, creciendo de 63 en la v0.2 a 646 en la v0.39" width="100%">
+  <img src="assets/landing/velocidad.svg" alt="Pruebas automatizadas acumuladas por versión, creciendo de 63 en la v0.2 a 660 en la v0.40" width="100%">
 </p>
 
 | Métrica | Resultado medido |
 |---|---|
-| Pruebas automatizadas | **646/646 OK** |
+| Pruebas automatizadas | **660/660 OK** |
 | Diagnóstico E2E (`optimus diagnostico`) | **10/10**, también en el VPS real |
 | Benchmark web (Juice Shop, corrida 17) | Índice **94.2**, cobertura y evidencia 100 %, US$0.0218 |
 | Línea base ARTEX (mismo blanco) | Índice 91.2, ~US$1.43 |
@@ -120,7 +120,7 @@ El historial fase por fase está en [`docs/historial.md`](docs/historial.md) y e
 - ✅ **Red interna y AD**: inventario acotado al contrato, detectores SMB/LDAP/Kerberos/delegaciones/GPO, importación BloodHound/LDIF/nmap, grafo AD y rutas a Domain Admins. Laboratorio Samba AD real reproducible (Fase AD-Lab).
 - ✅ **Post-explotación de laboratorio (Fase 13)**: 16 cadenas de impacto AD/web con prueba segura y limpieza, solo con `post_explotacion` permitido en el contrato.
 - ✅ **Móvil, escritorio y host**: análisis estático APK/AAB/IPA y PE/ELF/Mach-O sin ejecutar; análisis dinámico Android por `adb` dentro del sandbox; auditoría de máquina autorizada.
-- ✅ **Evidencia de primera clase**: tráfico HTTP petición/respuesta persistido con secretos redactados, enlazado a hallazgos; severidad con vector **CVSS**; exportación **SARIF** y **PoC** reproducible; informe descargable autónomo (HTML/Markdown); comparación entre corridas y re-test de corrección.
+- ✅ **Evidencia de primera clase**: tráfico HTTP petición/respuesta persistido con secretos redactados, enlazado a hallazgos; severidad con vector **CVSS**; exportación **SARIF** y **PoC** reproducible; informe descargable autónomo (HTML/Markdown); comparación entre corridas y re-test de corrección; **mapeo de cumplimiento** (SOC 2 / ISO 27001 / PCI DSS / HIPAA) por hallazgo.
 - ✅ **Pentest continuo y alertas**: programaciones recurrentes (diaria/semanal/cada N horas) que relanzan un encargo por la misma puerta y tope de gasto; bandeja de avisos por empresa de **hallazgos nuevos** frente a la corrida anterior y de **gasto al 80 % y 95 %**, con webhook opcional (secretos redactados).
 - ✅ **Panel web profesional** solo en `127.0.0.1`: empresas con aislamiento total, asistente guiado de nuevo encargo, plantillas guardadas y ejemplos potentes, **doce diseños de grafo animados**, contador de corrida en vivo, tokens y costo en el Resumen, SSE, Ctrl+K, cinco temas y seis idiomas.
 - ✅ **Evidencia íntegra** con cadena SHA-256 y redacción de secretos; **MCP propio** para operar desde Claude Code o Codex.

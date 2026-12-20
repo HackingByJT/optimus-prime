@@ -422,6 +422,30 @@ def _cmd_comparar(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_cumplimiento(args: argparse.Namespace) -> int:
+    from .cumplimiento import resumen_cumplimiento
+    estado, _ = _abrir_orquestador(args)
+    with estado:
+        try:
+            estado.obtener_encargo(args.encargo_id)
+        except KeyError:
+            print(t(args.lang, "engagement_not_found", id=args.encargo_id),
+                  file=sys.stderr)
+            return 1
+        resumen = resumen_cumplimiento(estado, args.encargo_id)
+    print(t(args.lang, "compliance_header",
+            total=resumen["total_hallazgos"]))
+    for clave, marco in resumen["marcos"].items():
+        if args.marco and args.marco != clave:
+            continue
+        print(f"\n== {marco['nombre']} "
+              f"({marco['total_controles']}) ==")
+        for c in marco["controles"]:
+            print(f"  [{c['severidad_max']}] {c['id']} — {c['etiqueta']}"
+                  f" · {len(c['hallazgos'])}")
+    return 0
+
+
 def _cmd_grafo_ver(args: argparse.Namespace) -> int:
     estado, _ = _abrir_orquestador(args)
     with estado:
@@ -1286,6 +1310,18 @@ def main(argv: list[str] | None = None) -> int:
                             help=t(lang, "compare_b_help"))
     _opciones_estado(p_comparar)
     p_comparar.set_defaults(func=_cmd_comparar)
+
+    p_cumpl = sub.add_parser(
+        "cumplimiento", aliases=["compliance"], parents=[language_parent],
+        help=t(lang, "compliance_help"))
+    p_cumpl.add_argument("encargo_id", type=int,
+                         help=t(lang, "engagement_id_help"))
+    p_cumpl.add_argument(
+        "--marco", "--framework", dest="marco", default=None,
+        choices=["soc2", "iso27001", "pci", "hipaa"],
+        help=t(lang, "compliance_framework_help"))
+    _opciones_estado(p_cumpl)
+    p_cumpl.set_defaults(func=_cmd_cumplimiento)
 
     p_poc = sub.add_parser(
         "poc", parents=[language_parent], help=t(lang, "poc_help"))

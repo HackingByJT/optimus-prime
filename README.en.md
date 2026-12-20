@@ -13,8 +13,8 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-2f7bff" alt="Apache-2.0 license"></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-0b2f6e" alt="Python 3.11 or later">
-  <img src="https://img.shields.io/badge/version-0.39.0-4d0710" alt="Version 0.39.0">
-  <img src="https://img.shields.io/badge/tests-646%20OK-43d17a" alt="Tests: 646 OK">
+  <img src="https://img.shields.io/badge/version-0.40.0-4d0710" alt="Version 0.40.0">
+  <img src="https://img.shields.io/badge/tests-660%20OK-43d17a" alt="Tests: 660 OK">
   <img src="https://img.shields.io/badge/diagnostic-10%2F10-43d17a" alt="Diagnostic 10 of 10">
   <img src="https://img.shields.io/badge/languages-6-ffd23f" alt="Six languages">
   <img src="https://img.shields.io/badge/stdlib-no%20dependencies-9fb2c8" alt="Standard library only, no dependencies">
@@ -95,15 +95,15 @@ Full detail in [`docs/arquitectura.md`](docs/arquitectura.md) (currently in Span
 
 ## Built phase by phase — with tests in every one
 
-Optimus Prime is not a one-time drop. It was built phase by phase, and **each phase brings its own tests**: the suite grew steadily to the 646 of today, with an end-to-end diagnostic always in the green.
+Optimus Prime is not a one-time drop. It was built phase by phase, and **each phase brings its own tests**: the suite grew steadily to the 660 of today, with an end-to-end diagnostic always in the green.
 
 <p align="center">
-  <img src="assets/landing/en/velocidad.svg" alt="Automated tests accumulated by version, growing from 63 in v0.2 to 646 in v0.39" width="100%">
+  <img src="assets/landing/en/velocidad.svg" alt="Automated tests accumulated by version, growing from 63 in v0.2 to 660 in v0.40" width="100%">
 </p>
 
 | Metric | Measured result |
 |---|---|
-| Automated tests | **646/646 OK** |
+| Automated tests | **660/660 OK** |
 | End-to-end diagnostic (`optimus diagnostico`) | **10/10**, also on the real VPS |
 | Web benchmark (Juice Shop, run 17) | Index **94.2**, 100 % coverage and evidence, US$0.0218 |
 | ARTEX baseline (same target) | Index 91.2, ~US$1.43 |
@@ -120,7 +120,7 @@ The phase-by-phase history lives in [`docs/historial.md`](docs/historial.md) and
 - ✅ **Internal network and AD**: contract-bounded inventory, SMB/LDAP/Kerberos/delegation/GPO detectors, BloodHound/LDIF/nmap import, AD graph and paths to Domain Admins. Reproducible real Samba AD lab (AD-Lab phase).
 - ✅ **Lab post-exploitation (Phase 13)**: 16 AD/web impact chains with safe proof and cleanup, only when the contract allows `post_explotacion`.
 - ✅ **Mobile, desktop, and host**: static analysis of APK/AAB/IPA and PE/ELF/Mach-O without executing; Android dynamic analysis over `adb` inside the sandbox; authorized machine audit.
-- ✅ **First-class evidence**: HTTP request/response traffic persisted with secrets redacted and linked to findings; severity with a **CVSS** vector; **SARIF** and reproducible **PoC** export; self-contained downloadable report (HTML/Markdown); run comparison and remediation re-test.
+- ✅ **First-class evidence**: HTTP request/response traffic persisted with secrets redacted and linked to findings; severity with a **CVSS** vector; **SARIF** and reproducible **PoC** export; self-contained downloadable report (HTML/Markdown); run comparison and remediation re-test; **compliance mapping** (SOC 2 / ISO 27001 / PCI DSS / HIPAA) per finding.
 - ✅ **Continuous pentest and alerts**: recurring schedules (daily/weekly/every N hours) that re-launch an engagement through the same gate and budget cap; a per-company alert inbox for **new findings** vs the previous run and **spend at 80% and 95%**, with an optional webhook (secrets redacted).
 - ✅ **Professional web panel** on `127.0.0.1` only: per-company total isolation, guided new-engagement wizard, saved templates and powerful examples, **twelve animated graph layouts**, live run counter, tokens and cost in the Summary, SSE, Ctrl+K, five themes, six languages.
 - ✅ **Evidence integrity** with a SHA-256 chain and secret redaction; **own MCP server** to operate from Claude Code or Codex.

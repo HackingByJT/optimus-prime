@@ -94,6 +94,11 @@ _COLORES_NODO = {
 
 _TEXTOS = {
     "es": {
+        "cumplimiento": "Cumplimiento",
+        "cumpl_ayuda": "Correspondencia orientativa de las brechas abiertas con controles de SOC 2, ISO/IEC 27001, PCI DSS y HIPAA. No sustituye el criterio de un auditor.",
+        "cumpl_sin_brechas": "Sin brechas abiertas que mapear a controles en este encargo.",
+        "cumpl_sin_controles": "Sin controles implicados.",
+        "cumpl_control": "Control",
         "webhook_titulo": "Webhook de avisos",
         "webhook_guardar_btn": "Guardar webhook",
         "webhook_ayuda": "Opcional. URL a la que Optimus enviará cada aviso por HTTP POST (JSON), dentro del egress permitido. Los secretos van redactados; no se envían claves ni tokens.",
@@ -529,6 +534,11 @@ _TEXTOS = {
         "plazo": "Plazo",
     },
     "en": {
+        "cumplimiento": "Compliance",
+        "cumpl_ayuda": "Indicative mapping of open gaps to SOC 2, ISO/IEC 27001, PCI DSS and HIPAA controls. It does not replace an auditor's judgment.",
+        "cumpl_sin_brechas": "No open gaps to map to controls in this engagement.",
+        "cumpl_sin_controles": "No controls implicated.",
+        "cumpl_control": "Control",
         "webhook_titulo": "Alerts webhook",
         "webhook_guardar_btn": "Save webhook",
         "webhook_ayuda": "Optional. URL Optimus will POST each alert to as JSON, within the allowed egress. Secrets are redacted; no keys or tokens are sent.",
@@ -1061,6 +1071,7 @@ _ICONOS = {
     "programaciones": '<circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/>',
     "reloj": '<circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/>',
     "alertas": '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
+    "cumplimiento": '<path d="M12 3 5 6v5c0 4.2 2.9 8 7 9 4.1-1 7-4.8 7-9V6l-7-3z"/><path d="m9 12 2 2 4-4"/>',
 }
 
 _NAV_SECCIONES = (
@@ -1072,6 +1083,7 @@ _NAV_SECCIONES = (
                            ("/activos", "activos"))),
     ("seccion_analisis", (("/benchmark", "benchmark"),
                           ("/modelos", "modelos"),
+                          ("/cumplimiento", "cumplimiento"),
                           ("/evidencia", "evidencia"))),
     ("seccion_sistema", (("/wifi", "wifi"), ("/host", "host"),
                          ("/red-ad", "red_ad"),
@@ -6556,6 +6568,69 @@ def _alertas(app: AplicacionWeb, lang: str, mensaje: str = "",
     return _pagina(app, lang, t["alertas"], cuerpo, activa="/alertas")
 
 
+def _cumplimiento(app: AplicacionWeb, lang: str, consulta: dict) -> bytes:
+    from .cumplimiento import resumen_cumplimiento
+    t = _TEXTOS[lang]
+    encargos = app.encargos_activos()
+    seleccionado = (consulta.get("encargo") or [""])[0]
+    if not seleccionado and encargos:
+        seleccionado = str(encargos[-1].id)
+    resumen = None
+    if seleccionado:
+        try:
+            app.encargo_de_empresa(int(seleccionado))
+            resumen = resumen_cumplimiento(app.estado, int(seleccionado))
+        except (ValueError, KeyError):
+            resumen = None
+    opciones = "".join(
+        f'<option value="{e.id}"'
+        f'{" selected" if str(e.id) == seleccionado else ""}>'
+        f'#{e.id} {_esc(e.nombre)}</option>' for e in encargos)
+    selector = f"""<section class="tarjeta"><h3>{_esc(t['encargo'])}</h3>
+<form method="get" action="/cumplimiento"><div class="fila-form">
+<div><label>{_esc(t['encargo'])}</label><select name="encargo"
+ onchange="this.form.submit()">{opciones}</select></div>
+<div style="flex:0"><button type="submit">{_esc(t['filtrar'])}</button></div>
+</div></form></section>"""
+    bloques = ""
+    if resumen is None:
+        bloques = (f'<section class="tarjeta"><p class="suave">'
+                   f'{_esc(t["sin_encargos"])}</p></section>')
+    elif not resumen["total_hallazgos"]:
+        bloques = (f'<section class="tarjeta"><p class="suave">'
+                   f'{_esc(t["cumpl_sin_brechas"])}</p></section>')
+    else:
+        for _clave, marco in resumen["marcos"].items():
+            filas = ""
+            for c in marco["controles"]:
+                enlaces = ", ".join(
+                    f'<a href="/encargo/{seleccionado}#h-{h["id"]}">'
+                    f'#{h["id"]}</a>' for h in c["hallazgos"][:12])
+                filas += (f'<tr><td class="mono">{_esc(c["id"])}</td>'
+                          f'<td>{_esc(c["etiqueta"])}</td>'
+                          f'<td>{_insignia_sev(c["severidad_max"])}</td>'
+                          f'<td>{len(c["hallazgos"])}</td>'
+                          f'<td class="suave">{enlaces}</td></tr>')
+            if not filas:
+                cuerpo_marco = (f'<p class="suave">'
+                                f'{_esc(t["cumpl_sin_controles"])}</p>')
+            else:
+                cuerpo_marco = f"""<div class="tabla-envoltura"><table>
+<tr><th>{_esc(t['cumpl_control'])}</th><th>{_esc(t['descripcion'])}</th>
+<th>{_esc(t['severidad'])}</th><th>{_esc(t['hallazgos'])}</th>
+<th></th></tr>{filas}</table></div>"""
+            bloques += f"""<section class="tarjeta">
+<h3>{_esc(marco['nombre'])}
+<span class="insignia est-neutro">{marco['total_controles']}</span></h3>
+{cuerpo_marco}</section>"""
+    cuerpo = f"""
+<div class="aviso" role="note">{_icono('cumplimiento')}<span>{_esc(t['cumpl_ayuda'])}</span></div>
+{selector}
+{bloques}"""
+    return _pagina(app, lang, t["cumplimiento"], cuerpo,
+                   activa="/cumplimiento")
+
+
 def _hallazgos(app: AplicacionWeb, lang: str, consulta: dict) -> bytes:
     t = _TEXTOS[lang]
     severidad = (consulta.get("severidad") or [""])[0]
@@ -10703,6 +10778,8 @@ class _Manejador(BaseHTTPRequestHandler):
                 cuerpo = _benchmark(self.app, lang)
             elif ruta == "/modelos":
                 cuerpo = _modelos(self.app, lang, mensaje, error)
+            elif ruta == "/cumplimiento":
+                cuerpo = _cumplimiento(self.app, lang, consulta)
             elif ruta == "/evidencia":
                 cuerpo = _evidencia(self.app, lang)
             elif ruta == "/wifi":

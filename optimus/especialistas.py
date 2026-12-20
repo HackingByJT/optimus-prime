@@ -408,6 +408,13 @@ class Reporte:
                         + (f" — {hallazgo.detalle_verificacion}"
                            if hallazgo.detalle_verificacion else "") + ")")
                 lineas.append(f"- **Estado:** {hallazgo.estado}")
+                from .cumplimiento import MARCOS as _MARCOS, controles_de
+                _mapa = controles_de(hallazgo.cwe)
+                _ctrl = "; ".join(
+                    f"{nombre}: " + ", ".join(cid for cid, _ in _mapa[clave])
+                    for clave, nombre in _MARCOS if _mapa[clave])
+                if _ctrl:
+                    lineas.append(f"- **Cumplimiento:** {_ctrl}")
                 if hallazgo.descripcion:
                     lineas += ["", hallazgo.descripcion]
                 if hallazgo.evidencia:
@@ -538,6 +545,29 @@ class Reporte:
             lineas.append(
                 "- Sin archivo de evidencia asociado a este encargo."
             )
+        # W26: resumen de cumplimiento (orientativo) por marco.
+        from .cumplimiento import resumen_cumplimiento
+        resumen_cum = resumen_cumplimiento(self.estado, encargo_id)
+        lineas += ["", "## Cumplimiento (orientativo)", "",
+                   "Correspondencia orientativa de las brechas abiertas con "
+                   "controles de marcos de uso común. No sustituye el "
+                   "criterio de un auditor.", ""]
+        if resumen_cum["total_hallazgos"]:
+            for _clave, marco in resumen_cum["marcos"].items():
+                lineas += ["", f"### {marco['nombre']}", ""]
+                if marco["controles"]:
+                    lineas += ["| Control | Severidad | Hallazgos |",
+                               "| --- | --- | --- |"]
+                    for c in marco["controles"]:
+                        lineas.append(
+                            f"| {c['id']} — {c['etiqueta']} "
+                            f"| {c['severidad_max']} "
+                            f"| {len(c['hallazgos'])} |")
+                else:
+                    lineas.append("Sin controles implicados.")
+        else:
+            lineas.append(
+                "Sin brechas abiertas que mapear a controles.")
         lineas.append("")
         return "\n".join(lineas)
 
