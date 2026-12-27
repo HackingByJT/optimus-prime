@@ -8,7 +8,7 @@
 <text x="96" y="52" text-anchor="start" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="17" font-weight="400" letter-spacing="3" fill="#ffd23f">SHIPPING VELOCITY · 2026</text>
 <text x="96" y="92" text-anchor="start" font-family='-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif' font-size="34" font-weight="800" fill="#e8f0ff">Built phase by phase — tests in every one</text>
 <text x="96" y="122" text-anchor="start" font-family='-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif' font-size="17" font-weight="400" fill="#9fb6d8">70+ versions · diagnostic 10/10 · suite always green</text>
-<text x="1196" y="80" text-anchor="end" font-family='-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif' font-size="40" font-weight="800" fill="#43d17a">678 tests</text>
+<text x="1196" y="80" text-anchor="end" font-family='-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif' font-size="40" font-weight="800" fill="#43d17a">685 tests</text>
 <line x1="96" y1="404.0" x2="1196" y2="404.0" stroke="rgba(159,182,216,0.14)"/>
 <text x="82" y="409.0" text-anchor="end" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">0</text>
 <line x1="96" y1="341.5" x2="1196" y2="341.5" stroke="rgba(159,182,216,0.14)"/>
@@ -19,36 +19,38 @@
 <text x="82" y="221.43076923076922" text-anchor="end" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">480</text>
 <line x1="96" y1="153.9" x2="1196" y2="153.9" stroke="rgba(159,182,216,0.14)"/>
 <text x="82" y="158.9076923076923" text-anchor="end" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">640</text>
-  <path d="M96.0,404 L96.0,379.4 L180.6,337.6 L265.2,320.0 L349.8,278.2 L434.5,256.7 L519.1,239.5 L603.7,210.6 L688.3,190.6 L772.9,178.9 L857.5,161.7 L942.2,151.6 L1026.8,146.1 L1111.4,142.6 L1196.0,139.1 L1196.0,404 Z" fill="url(#va)"/>
-  <polyline points="96.0,379.4 180.6,337.6 265.2,320.0 349.8,278.2 434.5,256.7 519.1,239.5 603.7,210.6 688.3,190.6 772.9,178.9 857.5,161.7 942.2,151.6 1026.8,146.1 1111.4,142.6 1196.0,139.1" fill="none" stroke="#2f7bff" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M96.0,404 L96.0,379.4 L174.6,337.6 L253.1,320.0 L331.7,278.2 L410.3,256.7 L488.9,239.5 L567.4,210.6 L646.0,190.6 L724.6,178.9 L803.1,161.7 L881.7,151.6 L960.3,146.1 L1038.9,142.6 L1117.4,139.1 L1196.0,136.3 L1196.0,404 Z" fill="url(#va)"/>
+  <polyline points="96.0,379.4 174.6,337.6 253.1,320.0 331.7,278.2 410.3,256.7 488.9,239.5 567.4,210.6 646.0,190.6 724.6,178.9 803.1,161.7 881.7,151.6 960.3,146.1 1038.9,142.6 1117.4,139.1 1196.0,136.3" fill="none" stroke="#2f7bff" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="96.0" cy="379.4" r="5" fill="#071226" stroke="#2f7bff" stroke-width="3"/>
-<circle cx="180.6" cy="337.6" r="5" fill="#071226" stroke="#2f7bff" stroke-width="3"/>
-<circle cx="265.2" cy="320.0" r="5" fill="#071226" stroke="#2f7bff" stroke-width="3"/>
-<circle cx="349.8" cy="278.2" r="5" fill="#071226" stroke="#2f7bff" stroke-width="3"/>
-<circle cx="434.5" cy="256.7" r="5" fill="#071226" stroke="#2f7bff" stroke-width="3"/>
-<circle cx="519.1" cy="239.5" r="5" fill="#071226" stroke="#2f7bff" stroke-width="3"/>
-<circle cx="603.7" cy="210.6" r="5" fill="#071226" stroke="#2f7bff" stroke-width="3"/>
-<circle cx="688.3" cy="190.6" r="5" fill="#071226" stroke="#2f7bff" stroke-width="3"/>
-<circle cx="772.9" cy="178.9" r="5" fill="#071226" stroke="#2f7bff" stroke-width="3"/>
-<circle cx="857.5" cy="161.7" r="5" fill="#071226" stroke="#2f7bff" stroke-width="3"/>
-<circle cx="942.2" cy="151.6" r="5" fill="#071226" stroke="#2f7bff" stroke-width="3"/>
-<circle cx="1026.8" cy="146.1" r="5" fill="#071226" stroke="#2f7bff" stroke-width="3"/>
-<circle cx="1111.4" cy="142.6" r="5" fill="#071226" stroke="#2f7bff" stroke-width="3"/>
-<circle cx="1196.0" cy="139.1" r="5" fill="#071226" stroke="#2f7bff" stroke-width="3"/>
-<circle cx="1196.0" cy="139.1" r="9" fill="#ffd23f"/>
+<circle cx="174.6" cy="337.6" r="5" fill="#071226" stroke="#2f7bff" stroke-width="3"/>
+<circle cx="253.1" cy="320.0" r="5" fill="#071226" stroke="#2f7bff" stroke-width="3"/>
+<circle cx="331.7" cy="278.2" r="5" fill="#071226" stroke="#2f7bff" stroke-width="3"/>
+<circle cx="410.3" cy="256.7" r="5" fill="#071226" stroke="#2f7bff" stroke-width="3"/>
+<circle cx="488.9" cy="239.5" r="5" fill="#071226" stroke="#2f7bff" stroke-width="3"/>
+<circle cx="567.4" cy="210.6" r="5" fill="#071226" stroke="#2f7bff" stroke-width="3"/>
+<circle cx="646.0" cy="190.6" r="5" fill="#071226" stroke="#2f7bff" stroke-width="3"/>
+<circle cx="724.6" cy="178.9" r="5" fill="#071226" stroke="#2f7bff" stroke-width="3"/>
+<circle cx="803.1" cy="161.7" r="5" fill="#071226" stroke="#2f7bff" stroke-width="3"/>
+<circle cx="881.7" cy="151.6" r="5" fill="#071226" stroke="#2f7bff" stroke-width="3"/>
+<circle cx="960.3" cy="146.1" r="5" fill="#071226" stroke="#2f7bff" stroke-width="3"/>
+<circle cx="1038.9" cy="142.6" r="5" fill="#071226" stroke="#2f7bff" stroke-width="3"/>
+<circle cx="1117.4" cy="139.1" r="5" fill="#071226" stroke="#2f7bff" stroke-width="3"/>
+<circle cx="1196.0" cy="136.3" r="5" fill="#071226" stroke="#2f7bff" stroke-width="3"/>
+<circle cx="1196.0" cy="136.3" r="9" fill="#ffd23f"/>
 <text x="96.0" y="438" text-anchor="middle" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">v0.2</text>
-<text x="180.6153846153846" y="438" text-anchor="middle" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">v0.7</text>
-<text x="265.2307692307692" y="438" text-anchor="middle" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">v0.10</text>
-<text x="349.84615384615387" y="438" text-anchor="middle" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">v0.13</text>
-<text x="434.46153846153845" y="438" text-anchor="middle" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">v0.17</text>
-<text x="519.0769230769231" y="438" text-anchor="middle" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">v0.18</text>
-<text x="603.6923076923077" y="438" text-anchor="middle" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">v0.24</text>
-<text x="688.3076923076923" y="438" text-anchor="middle" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">v0.28</text>
-<text x="772.9230769230769" y="438" text-anchor="middle" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">v0.33</text>
-<text x="857.5384615384615" y="438" text-anchor="middle" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">v0.38</text>
-<text x="942.1538461538462" y="438" text-anchor="middle" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">v0.39</text>
-<text x="1026.7692307692307" y="438" text-anchor="middle" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">v0.40</text>
-<text x="1111.3846153846155" y="438" text-anchor="middle" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">v0.41</text>
-<text x="1196.0" y="438" text-anchor="middle" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">v0.42</text>
-<text x="1196.0" y="117.05846153846153" text-anchor="end" font-family='-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif' font-size="22" font-weight="700" fill="#ffd23f">678</text>
+<text x="174.57142857142856" y="438" text-anchor="middle" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">v0.7</text>
+<text x="253.14285714285714" y="438" text-anchor="middle" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">v0.10</text>
+<text x="331.71428571428567" y="438" text-anchor="middle" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">v0.13</text>
+<text x="410.2857142857143" y="438" text-anchor="middle" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">v0.17</text>
+<text x="488.8571428571429" y="438" text-anchor="middle" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">v0.18</text>
+<text x="567.4285714285713" y="438" text-anchor="middle" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">v0.24</text>
+<text x="646.0" y="438" text-anchor="middle" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">v0.28</text>
+<text x="724.5714285714286" y="438" text-anchor="middle" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">v0.33</text>
+<text x="803.1428571428572" y="438" text-anchor="middle" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">v0.38</text>
+<text x="881.7142857142858" y="438" text-anchor="middle" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">v0.39</text>
+<text x="960.2857142857142" y="438" text-anchor="middle" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">v0.40</text>
+<text x="1038.8571428571427" y="438" text-anchor="middle" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">v0.41</text>
+<text x="1117.4285714285716" y="438" text-anchor="middle" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">v0.42</text>
+<text x="1196.0" y="438" text-anchor="middle" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size="18" font-weight="400" fill="#9fb6d8">v0.43</text>
+<text x="1196.0" y="114.32307692307694" text-anchor="end" font-family='-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif' font-size="22" font-weight="700" fill="#ffd23f">685</text>
 </svg>

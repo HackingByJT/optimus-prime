@@ -146,6 +146,15 @@ _TEXTOS = {
         "token_invalido": "Token no válido.",
         "login_bloqueado": "Demasiados intentos. Espera {seg} s antes de volver a intentar.",
         "salir": "Cerrar sesión",
+        "sandbox_titulo": "Sandbox de ejecución",
+        "sandbox_ayuda": "El modo real ejecuta las herramientas en un sandbox Docker. Prepáralo una vez desde aquí; el egress al objetivo del contrato se aplica solo en cada corrida real.",
+        "sandbox_preparar_btn": "Preparar sandbox",
+        "sandbox_listo": "listo",
+        "sandbox_no_preparado": "no preparado",
+        "sandbox_preparando": "preparando…",
+        "sandbox_sin_docker": "Docker no disponible aquí",
+        "sandbox_error": "error",
+        "sandbox_falta": "Prepara el sandbox antes de una corrida real: pulsa «Preparar sandbox» y espera a que diga «listo».",
         "resumen": "Resumen",
         "encargos": "Encargos",
         "hallazgos": "Hallazgos",
@@ -593,6 +602,15 @@ _TEXTOS = {
         "token_invalido": "Invalid token.",
         "login_bloqueado": "Too many attempts. Wait {seg} s before trying again.",
         "salir": "Sign out",
+        "sandbox_titulo": "Execution sandbox",
+        "sandbox_ayuda": "Real mode runs the tools in a Docker sandbox. Prepare it once from here; egress to the contract target is applied automatically on each real run.",
+        "sandbox_preparar_btn": "Prepare sandbox",
+        "sandbox_listo": "ready",
+        "sandbox_no_preparado": "not prepared",
+        "sandbox_preparando": "preparing…",
+        "sandbox_sin_docker": "Docker not available here",
+        "sandbox_error": "error",
+        "sandbox_falta": "Prepare the sandbox before a real run: click “Prepare sandbox” and wait until it says “ready”.",
         "resumen": "Overview",
         "encargos": "Engagements",
         "hallazgos": "Findings",
@@ -2355,7 +2373,8 @@ class AplicacionWeb:
                  ruta_resultado: str | Path = "optimus-resultado.json",
                  directorio_salida: str | Path = ".",
                  contenedor: str = CONTENEDOR_DEFECTO,
-                 fabrica_corrida: Callable | None = None) -> None:
+                 fabrica_corrida: Callable | None = None,
+                 sandbox_runner: Callable | None = None) -> None:
         self.estado = estado
         self.orquestador = orquestador
         self.token = token or secrets.token_urlsafe(32)
@@ -2398,6 +2417,15 @@ class AplicacionWeb:
         self.sesion_vida_s = 8 * 3600
         self._login_intentos: dict[str, list[float]] = {}
         self._login_lock = threading.Lock()
+        # W30: preparación del sandbox desde el panel (una sola vez). El
+        # runner por defecto llama a `docker compose`; las pruebas inyectan
+        # uno falso. El preflight de corrida real solo se aplica con el
+        # ejecutor real (fábrica no inyectada), nunca en las pruebas.
+        self._sandbox_runner = sandbox_runner
+        self._fabrica_inyectada = fabrica_corrida is not None
+        self._sandbox_estado = {"fase": "desconocido", "detalle": "",
+                                "ts": 0.0}
+        self._sandbox_lock = threading.Lock()
 
     # -- autenticación ----------------------------------------------------
 
@@ -2432,6 +2460,64 @@ class AplicacionWeb:
         """Cookie de sesión con vida acotada (expira en el navegador)."""
         return (f"optimus_token={self.token}; Path=/; HttpOnly; "
                 f"SameSite=Strict; Max-Age={int(self.sesion_vida_s)}")
+
+    # -- sandbox (W30): preparación desde el panel -------------------------
+
+    def _docker(self, argv: list[str], timeout: float) -> tuple[int, str]:
+        """Ejecuta un comando Docker fijo (sin interpolar entrada)."""
+        if self._sandbox_runner is not None:
+            return self._sandbox_runner(argv, timeout)
+        import subprocess
+        try:
+            hecho = subprocess.run(argv, capture_output=True, text=True,
+                                   timeout=timeout)
+        except FileNotFoundError:
+            return 127, "docker no está instalado"
+        except subprocess.TimeoutExpired:
+            return 124, "tiempo agotado"
+        return hecho.returncode, (hecho.stdout or "") + (hecho.stderr or "")
+
+    def sandbox_disponible(self) -> dict:
+        """Estado del sandbox: docker presente y contenedor en marcha."""
+        with self._sandbox_lock:
+            if self._sandbox_estado["fase"] == "preparando":
+                return dict(self._sandbox_estado, docker=True, listo=False)
+        rc, salida = self._docker(
+            ["docker", "ps", "--format", "{{.Names}}"], 8.0)
+        if rc == 127:
+            return {"fase": "sin_docker", "detalle": salida,
+                    "docker": False, "listo": False}
+        if rc != 0:
+            return {"fase": "error", "detalle": salida.strip()[:300],
+                    "docker": True, "listo": False}
+        listo = any(linea.strip() == CONTENEDOR_DEFECTO
+                    for linea in salida.splitlines())
+        with self._sandbox_lock:
+            fase_prev = self._sandbox_estado["fase"]
+        fase = "listo" if listo else (
+            "error" if fase_prev == "error" else "no_preparado")
+        return {"fase": fase, "detalle": self._sandbox_estado["detalle"],
+                "docker": True, "listo": listo}
+
+    def preparar_sandbox(self) -> dict:
+        """Construye y enciende el sandbox en segundo plano (idempotente)."""
+        with self._sandbox_lock:
+            if self._sandbox_estado["fase"] == "preparando":
+                return dict(self._sandbox_estado)
+            self._sandbox_estado = {"fase": "preparando",
+                                    "detalle": "", "ts": time.time()}
+
+        def _trabajo() -> None:
+            rc, salida = self._docker(
+                ["docker", "compose", "-f", "docker-compose.sandbox.yml",
+                 "up", "-d", "--build"], 1800.0)
+            with self._sandbox_lock:
+                self._sandbox_estado = {
+                    "fase": "listo" if rc == 0 else "error",
+                    "detalle": salida.strip()[-500:], "ts": time.time()}
+
+        threading.Thread(target=_trabajo, daemon=True).start()
+        return {"fase": "preparando", "detalle": "", "ts": time.time()}
 
     def csrf(self) -> str:
         return hashlib.sha256(
@@ -3333,6 +3419,13 @@ class AplicacionWeb:
             # Mismo guardarraíl que Corrida, pero síncrono: el panel
             # muestra qué sustituir sin crear una corrida fallida.
             raise ValueError(mensaje_placeholders(placeholders))
+        if not simulacion and not self._fabrica_inyectada:
+            # W30: con el ejecutor real, una corrida real necesita el
+            # sandbox en marcha. Avisa en vez de fallar acción por acción.
+            sb = self.sandbox_disponible()
+            if not sb["listo"]:
+                textos = _TEXTOS.get(_IDIOMA_ACTUAL.get(), _TEXTOS["es"])
+                raise ValueError(textos["sandbox_falta"])
         with self._lock_corridas:
             actual = self._corridas.get(encargo_id)
             if actual and actual["estado"] == "en_curso":
@@ -3892,6 +3985,7 @@ def _pagina(app: AplicacionWeb, lang: str, titulo: str, cuerpo: str,
 <script>{_JS_W6}</script>
 <script>{_JS_CONTADOR}</script>
 <script>{_JS_TRAFICO}</script>
+<script>{_JS_SANDBOX}</script>
 {scripts}
 </body></html>"""
     return documento.encode("utf-8")
@@ -10031,6 +10125,19 @@ def _detalle(app: AplicacionWeb, lang: str, encargo_id: int,
 <input type="hidden" name="csrf" value="{app.csrf()}">
 <button class="peligro" type="submit">{_esc(t['detener'])}</button></form>
 </div></section>
+<section class="tarjeta" id="tarjeta-sandbox" data-sandbox
+ data-txt-listo="{_esc(t['sandbox_listo'])}"
+ data-txt-no="{_esc(t['sandbox_no_preparado'])}"
+ data-txt-prep="{_esc(t['sandbox_preparando'])}"
+ data-txt-nodocker="{_esc(t['sandbox_sin_docker'])}"
+ data-txt-error="{_esc(t['sandbox_error'])}">
+<h3>{_esc(t['sandbox_titulo'])}
+<span class="insignia est-neutro" data-sandbox-chip>…</span></h3>
+<p class="suave">{_esc(t['sandbox_ayuda'])}</p>
+<form method="post" action="/sandbox/preparar">
+<input type="hidden" name="csrf" value="{app.csrf()}">
+<button type="submit" class="secundario" data-sandbox-btn>
+{_icono('rayo')} {_esc(t['sandbox_preparar_btn'])}</button></form></section>
 <section class="tarjeta"><h3>{_esc(t['corrida'])}</h3>
 <form method="post" action="/encargo/{encargo.id}/corrida">
 <input type="hidden" name="csrf" value="{app.csrf()}">
@@ -10116,6 +10223,36 @@ def _detalle(app: AplicacionWeb, lang: str, encargo_id: int,
 
 # Feed de actividad en vivo: consulta /api/actividad (misma sesión,
 # solo lectura) y pinta con textContent, nunca innerHTML.
+_JS_SANDBOX = r"""
+(function () {
+  var card = document.querySelector('[data-sandbox]');
+  if (!card || !window.fetch) return;
+  var chip = card.querySelector('[data-sandbox-chip]');
+  var btn = card.querySelector('[data-sandbox-btn]');
+  var etiquetas = {listo: card.getAttribute('data-txt-listo') || 'listo',
+    no_preparado: card.getAttribute('data-txt-no') || 'no preparado',
+    preparando: card.getAttribute('data-txt-prep') || 'preparando…',
+    sin_docker: card.getAttribute('data-txt-nodocker') || 'sin Docker',
+    error: card.getAttribute('data-txt-error') || 'error'};
+  function pinta(est) {
+    var fase = est.fase || 'error';
+    chip.textContent = etiquetas[fase] || fase;
+    chip.className = 'insignia ' + (est.listo ? 'sev-baja'
+      : fase === 'preparando' ? 'est-neutro' : 'sev-alta');
+    if (btn) btn.disabled = (fase === 'preparando' || est.listo);
+  }
+  function sondea() {
+    fetch('/api/sandbox', {headers: {'Accept': 'application/json'}})
+      .then(function (r) { return r.json(); })
+      .then(function (est) {
+        pinta(est);
+        if (est.fase === 'preparando') setTimeout(sondea, 3000);
+      }).catch(function () {});
+  }
+  sondea();
+})();
+"""
+
 _JS_CONTADOR = r"""
 (function () {
   var cc = document.getElementById('corrida-contador');
@@ -10962,6 +11099,14 @@ class _Manejador(BaseHTTPRequestHandler):
                                default=str).encode("utf-8"),
                     "application/json; charset=utf-8", cabeceras)
                 return
+            elif ruta == "/api/sandbox":
+                # W30: estado del sandbox para el panel (solo lectura).
+                datos = self.app.sandbox_disponible()
+                self._responder(
+                    HTTPStatus.OK,
+                    json.dumps(datos, ensure_ascii=False).encode("utf-8"),
+                    "application/json; charset=utf-8", cabeceras)
+                return
             elif ruta == "/api/actividad":
                 # Feed en vivo: solo lectura, misma autenticación.
                 desde = int((consulta.get("desde") or ["0"])[0] or 0)
@@ -11107,6 +11252,14 @@ class _Manejador(BaseHTTPRequestHandler):
             self._redirigir("/login", {
                 "Set-Cookie": "optimus_token=; Path=/; HttpOnly; "
                               "SameSite=Strict; Max-Age=0"})
+            return
+        if ruta == "/sandbox/preparar":
+            # W30: construye/enciende el sandbox desde el panel.
+            self.app.preparar_sandbox()
+            destino = urlparse(self.headers.get("Referer") or "/").path or "/"
+            if not destino.startswith("/") or destino.startswith("//"):
+                destino = "/"
+            self._redirigir(destino)
             return
         self._empresa_desde_cookie()
         try:

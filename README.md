@@ -13,8 +13,8 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-Apache--2.0-2f7bff" alt="Licencia Apache-2.0"></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-0b2f6e" alt="Python 3.11 o superior">
-  <img src="https://img.shields.io/badge/versión-0.42.0-4d0710" alt="Versión 0.42.0">
-  <img src="https://img.shields.io/badge/pruebas-678%20OK-43d17a" alt="Pruebas: 678 OK">
+  <img src="https://img.shields.io/badge/versión-0.43.0-4d0710" alt="Versión 0.43.0">
+  <img src="https://img.shields.io/badge/pruebas-685%20OK-43d17a" alt="Pruebas: 685 OK">
   <img src="https://img.shields.io/badge/diagnóstico-10%2F10-43d17a" alt="Diagnóstico 10 de 10">
   <img src="https://img.shields.io/badge/idiomas-6-ffd23f" alt="Seis idiomas">
   <img src="https://img.shields.io/badge/stdlib-sin%20dependencias-9fb2c8" alt="Solo biblioteca estándar, sin dependencias">
@@ -95,15 +95,15 @@ Detalle completo en [`docs/arquitectura.md`](docs/arquitectura.md).
 
 ## Construido por fases — con pruebas en cada una
 
-Optimus Prime no es un volcado de una sola vez. Se construyó fase por fase, y **cada fase trae sus propias pruebas**: la suite creció de forma sostenida hasta las 678 actuales, con diagnóstico de extremo a extremo siempre en verde.
+Optimus Prime no es un volcado de una sola vez. Se construyó fase por fase, y **cada fase trae sus propias pruebas**: la suite creció de forma sostenida hasta las 685 actuales, con diagnóstico de extremo a extremo siempre en verde.
 
 <p align="center">
-  <img src="assets/landing/velocidad.svg" alt="Pruebas automatizadas acumuladas por versión, creciendo de 63 en la v0.2 a 678 en la v0.42" width="100%">
+  <img src="assets/landing/velocidad.svg" alt="Pruebas automatizadas acumuladas por versión, creciendo de 63 en la v0.2 a 685 en la v0.43" width="100%">
 </p>
 
 | Métrica | Resultado medido |
 |---|---|
-| Pruebas automatizadas | **678/678 OK** |
+| Pruebas automatizadas | **685/685 OK** |
 | Diagnóstico E2E (`optimus diagnostico`) | **10/10**, también en el VPS real |
 | Benchmark web (Juice Shop, corrida 17) | Índice **94.2**, cobertura y evidencia 100 %, US$0.0218 |
 | Línea base ARTEX (mismo blanco) | Índice 91.2, ~US$1.43 |
@@ -124,7 +124,7 @@ El historial fase por fase está en [`docs/historial.md`](docs/historial.md) y e
 - ✅ **Pentest continuo y alertas**: programaciones recurrentes (diaria/semanal/cada N horas) que relanzan un encargo por la misma puerta y tope de gasto; bandeja de avisos por empresa de **hallazgos nuevos** frente a la corrida anterior y de **gasto al 80 % y 95 %**, con webhook opcional (secretos redactados).
 - ✅ **Inteligencia CVE/KEV**: correlación local (sin red) de los servicios y versiones detectados con un catálogo de **CVEs públicas** y el **catálogo KEV de CISA**, para priorizar por vulnerabilidades explotadas conocidas y confirmar la versión exacta; en panel, informe y CLI.
 - ✅ **Panel web profesional** solo en `127.0.0.1`: empresas con aislamiento total, asistente guiado de nuevo encargo, plantillas guardadas y ejemplos potentes, **doce diseños de grafo animados**, contador de corrida en vivo, tokens y costo en el Resumen, SSE, Ctrl+K, cinco temas y seis idiomas.
-- ✅ **Acceso endurecido y empaquetado**: límite de intentos de inicio de sesión por origen (bloqueo temporal con `Retry-After`), cookie de sesión con expiración y cierre de sesión; instalación como herramienta con **pipx** e **imagen Docker** oficial (solo stdlib, usuario no root, panel siempre en 127.0.0.1).
+- ✅ **Acceso endurecido y empaquetado**: límite de intentos de inicio de sesión por origen (bloqueo temporal con `Retry-After`), cookie de sesión con expiración y cierre de sesión; instalación como herramienta con **pipx** e **imagen Docker** oficial (solo stdlib, usuario no root, panel siempre en 127.0.0.1); **preparación del sandbox desde el panel** (botón «Preparar sandbox») para correr en modo real sin usar la terminal.
 - ✅ **Evidencia íntegra** con cadena SHA-256 y redacción de secretos; **MCP propio** para operar desde Claude Code o Codex.
 - ✅ **Lanzador de un comando**: `optimus-abrir` en el servidor y túneles con keepalive en la PC.
 
