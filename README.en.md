@@ -13,7 +13,7 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-2f7bff" alt="Apache-2.0 license"></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-0b2f6e" alt="Python 3.11 or later">
-  <img src="https://img.shields.io/badge/version-0.44.3-4d0710" alt="Version 0.44.3">
+  <img src="https://img.shields.io/badge/version-0.44.4-4d0710" alt="Version 0.44.4">
   <img src="https://img.shields.io/badge/tests-706%20OK-43d17a" alt="Tests: 706 OK">
   <img src="https://img.shields.io/badge/diagnostic-10%2F10-43d17a" alt="Diagnostic 10 of 10">
   <img src="https://img.shields.io/badge/languages-6-ffd23f" alt="Six languages">

@@ -35,8 +35,10 @@ TIMEOUT_DEFECTO = 60.0
 # espera por JavaScript y lanza sondas DOM: legítimamente tarda más que
 # una sonda curl. Sin un timeout propio, el modo intenso (20 páginas,
 # 40 sondas, espera de 5 s) supera TIMEOUT_DEFECTO y se corta, y la
-# salida deja de ser JSON ("navegador no disponible").
-TIMEOUT_NAVEGADOR = 300.0
+# salida deja de ser JSON ("navegador no disponible"). Cada página lanza
+# un Chromium nuevo (hasta 20 s c/u); medido ~4,5 min en una SPA real de
+# 20 páginas, así que el tope deja holgura sobre el peor caso (~400 s).
+TIMEOUT_NAVEGADOR = 600.0
 
 # Metacaracteres de shell y sustituciones: nunca en un argv válido.
 _METACARACTERES = re.compile(r"[;&|`$<>\n\r\x00]|\$\(|&&|\|\|")
