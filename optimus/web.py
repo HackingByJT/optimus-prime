@@ -47,6 +47,9 @@ from .benchmark import (MANIFIESTO_DEFECTO, HallazgoBench, Resultado,
 from .contrato import (PLATAFORMAS_MOVIL, TIPOS_OBJETIVO, ContratoInvalido,
                        validar_contrato)
 from .corrida import Corrida
+from .agente_local import importar as importar_agente_local
+from .agente_local import registrar as registrar_agente_local
+from .wifi import EspecialistaWiFi
 from .placeholders import (mensaje_placeholders,
                            placeholders_sin_confirmar)
 from .defensa import clase_defensa, paquete_defensa
@@ -2332,6 +2335,35 @@ def _redactar(texto: object, limite: int = 600) -> str:
     return salida[:limite]
 
 
+def _parsear_multipart(crudo: bytes, tipo: str) -> dict[str, str]:
+    """Parsea ``multipart/form-data`` a un dict campo→texto (W29).
+
+    Pensado para subir texto (JSON del agente / CSV de airodump) desde
+    el panel sin depender de la CLI. Cada parte se decodifica como UTF-8
+    y, si un campo llega varias veces, se queda con la primera. No usa
+    ``cgi`` (retirado en Python 3.13); el límite de tamaño ya lo aplica
+    ``_formulario`` sobre el cuerpo completo antes de llamar aquí.
+    """
+    coincidencia = re.search(r'boundary="?([^";]+)"?', tipo)
+    if not coincidencia:
+        return {}
+    limite = b"--" + coincidencia.group(1).encode("utf-8", "replace")
+    campos: dict[str, str] = {}
+    for bloque in crudo.split(limite):
+        bloque = bloque.strip(b"\r\n")
+        if not bloque or bloque == b"--":
+            continue
+        cabecera, separador, cuerpo = bloque.partition(b"\r\n\r\n")
+        if not separador:
+            continue
+        texto_cab = cabecera.decode("utf-8", "replace")
+        nombre = re.search(r'name="([^"]*)"', texto_cab)
+        if not nombre or nombre.group(1) in campos:
+            continue
+        campos[nombre.group(1)] = cuerpo.decode("utf-8", "replace")
+    return campos
+
+
 def _evento_publico(evento, encargo_nombre: str = "") -> dict:
     datos = {}
     for clave, valor in (evento.datos or {}).items():
@@ -2469,6 +2501,62 @@ class AplicacionWeb:
         if encargo.empresa_id != self.empresa_activa().id:
             raise KeyError(f"encargo no existe: {encargo_id}")
         return encargo
+
+    def importar_captura_wifi(self, encargo_id: int, *,
+                              json_texto: str = "",
+                              csv_texto: str = "") -> dict:
+        """W29: importa al encargo una captura del agente local (JSON) y/o
+        un CSV de airodump, reutilizando la lógica existente sin duplicarla.
+
+        Revalida el contrato (ventana/acciones/objetivos): lo que cae fuera
+        de alcance nace denegado y queda contado como ``denegados`` y en la
+        cadena de evidencia. Respeta el aislamiento por empresa
+        (``encargo_de_empresa`` lanza ``KeyError`` fuera de la empresa).
+        """
+        encargo = self.encargo_de_empresa(int(encargo_id))
+        contrato = self.orquestador.contrato_de(encargo.id)
+        resumen = {"encargo_id": encargo.id, "registrados": 0,
+                   "denegados": 0, "fuentes": []}
+        if json_texto.strip():
+            datos = json.loads(json_texto)
+            original = len([h for h in (datos.get("hallazgos") or [])
+                            if isinstance(h, dict)]) \
+                if isinstance(datos, dict) else 0
+            # importar() valida esquema/contrato y filtra fuera de alcance.
+            datos = importar_agente_local(datos, contrato)
+            registro = registrar_agente_local(
+                self.estado, encargo.id, datos)
+            resumen["registrados"] += registro["hallazgos_registrados"]
+            resumen["denegados"] += max(
+                0, original - len(datos.get("hallazgos", [])))
+            resumen["fuentes"].append("agente")
+        if csv_texto.strip():
+            objetivos = [o for o in contrato.objetivos if o.tipo == "wifi"]
+            # analizar() solo audita las redes del contrato: las ajenas
+            # quedan fuera de alcance (denegadas), no se registran.
+            resultado = EspecialistaWiFi().analizar(csv_texto, objetivos)
+            registro = registrar_agente_local(
+                self.estado, encargo.id,
+                {"hallazgos": resultado["hallazgos"]})
+            resumen["registrados"] += registro["hallazgos_registrados"]
+            resumen["denegados"] += resultado["aps_ajenos_no_auditados"]
+            resumen["fuentes"].append("airodump")
+        fuentes = ", ".join(resumen["fuentes"]) or "—"
+        if resumen["denegados"]:
+            self.orquestador.registrar_evento(
+                encargo.id, "denegacion",
+                f"Importación WiFi ({fuentes}): {resumen['denegados']} "
+                "elemento(s) fuera de alcance, denegados por el contrato.",
+                {"fuentes": resumen["fuentes"],
+                 "denegados": resumen["denegados"]})
+        if resumen["registrados"]:
+            self.orquestador.registrar_evento(
+                encargo.id, "hallazgo",
+                f"Importación WiFi ({fuentes}): "
+                f"{resumen['registrados']} hallazgo(s) registrado(s).",
+                {"fuentes": resumen["fuentes"],
+                 "registrados": resumen["registrados"]})
+        return resumen
 
     # -- W25: pentest continuo y alertas (aislado por empresa) ----------
     def programaciones(self):
@@ -9453,7 +9541,42 @@ def _evidencia(app: AplicacionWeb, lang: str) -> bytes:
                    scripts=f"<script>{_JS_FEED}</script>")
 
 
-def _wifi(app: AplicacionWeb, lang: str) -> bytes:
+def _wifi_importar_formulario(app: AplicacionWeb, lang: str) -> str:
+    """W29: formulario de subida (JSON del agente / CSV de airodump) al
+    encargo elegido, aislado por empresa y con CSRF. Sin encargos de la
+    empresa, muestra una nota en lugar del formulario."""
+    t = _TEXTOS[lang]
+    encargos = app.estado.listar_encargos(app.empresa_activa_id)
+    if not encargos:
+        return (f'<section class="tarjeta"><h3>'
+                f'{_esc(t["wifi_importar_titulo"])}</h3>'
+                f'<p class="suave">{_esc(t["wifi_importar_sin_encargos"])}'
+                f'</p></section>')
+    opciones = "".join(
+        f'<option value="{e.id}">#{e.id} {_esc(e.nombre)}</option>'
+        for e in encargos)
+    return f"""
+<section class="tarjeta"><h3>{_esc(t['wifi_importar_titulo'])}</h3>
+<p class="suave">{_esc(t['wifi_importar_ayuda'])}</p>
+<form method="post" action="/wifi/importar" enctype="multipart/form-data"
+ class="fila-form">
+<input type="hidden" name="csrf" value="{app.csrf()}">
+<div><label for="wifi-imp-encargo">{_esc(t['wifi_importar_encargo'])}</label>
+<select id="wifi-imp-encargo" name="encargo_id" required>{opciones}</select></div>
+<div><label for="wifi-imp-json">{_esc(t['wifi_importar_json'])}</label>
+<input id="wifi-imp-json" type="file" name="agente_json"
+ accept=".json,application/json"></div>
+<div><label for="wifi-imp-csv">{_esc(t['wifi_importar_csv'])}</label>
+<input id="wifi-imp-csv" type="file" name="captura_csv" accept=".csv,text/csv">
+</div>
+<div style="flex:0;align-self:flex-end">
+<button type="submit">{_esc(t['wifi_importar_boton'])}</button></div>
+</form>
+<p class="ayuda">{_esc(t['wifi_importar_formatos'])}</p></section>"""
+
+
+def _wifi(app: AplicacionWeb, lang: str, mensaje: str = "",
+          error: str = "") -> bytes:
     t = _TEXTOS[lang]
     objetivos = app.estado.objetivos_wifi(app.empresa_activa_id)
     filas = "".join(
@@ -9477,9 +9600,12 @@ def _wifi(app: AplicacionWeb, lang: str) -> bytes:
         _kpi(t["hallazgos"], str(len(hallazgos_wifi)), "WiFi", "hallazgos",
              "ambar"),
     ))
+    importar_html = _wifi_importar_formulario(app, lang)
     cuerpo = f"""
+{_mensajes(mensaje, error)}
 <div class="aviso" role="note">{_icono('alerta')}<span>{_esc(t['wifi_nota'])}</span></div>
 <div class="kpis">{kpis_html}</div>
+{importar_html}
 <section class="tarjeta"><h3>{_esc(t['wifi_titulo'])}</h3>
 <p class="suave">{_esc(t['wifi_local'])}</p>
 <pre>python3 -m optimus wifi analizar-csv captura.csv --ssid CasaLab --bssid AA:BB:CC:DD:EE:FF</pre>
@@ -10780,6 +10906,10 @@ class _Manejador(BaseHTTPRequestHandler):
         if largo > MAX_CUERPO:
             raise ValueError("cuerpo demasiado grande")
         crudo = self.rfile.read(largo) if largo else b""
+        tipo = self.headers.get("Content-Type", "")
+        if tipo.split(";", 1)[0].strip() == "multipart/form-data":
+            # W29: subida de archivos (JSON del agente / CSV airodump).
+            return _parsear_multipart(crudo, tipo)
         datos = parse_qs(crudo.decode("utf-8", "replace"),
                          keep_blank_values=True)
         return {clave: valores[0] for clave, valores in datos.items()}
@@ -10906,7 +11036,7 @@ class _Manejador(BaseHTTPRequestHandler):
             elif ruta == "/evidencia":
                 cuerpo = _evidencia(self.app, lang)
             elif ruta == "/wifi":
-                cuerpo = _wifi(self.app, lang)
+                cuerpo = _wifi(self.app, lang, mensaje, error)
             elif ruta == "/host":
                 cuerpo = _host(self.app, lang)
             elif ruta == "/red-ad":
@@ -11240,6 +11370,40 @@ class _Manejador(BaseHTTPRequestHandler):
                     self._responder(HTTPStatus.NOT_FOUND, b"404",
                                     "text/plain; charset=utf-8")
                     return
+            if ruta == "/wifi/importar":
+                encargo_txt = (formulario.get("encargo_id") or "").strip()
+                json_texto = formulario.get("agente_json", "")
+                csv_texto = formulario.get("captura_csv", "")
+                if not encargo_txt:
+                    self._redirigir("/wifi?" + urlencode(
+                        {"error": _TEXTOS[lang]["wifi_importar_sin_encargo"]}))
+                    return
+                if not json_texto.strip() and not csv_texto.strip():
+                    self._redirigir("/wifi?" + urlencode(
+                        {"error": _TEXTOS[lang]["wifi_importar_nada"]}))
+                    return
+                try:
+                    resumen = self.app.importar_captura_wifi(
+                        int(encargo_txt), json_texto=json_texto,
+                        csv_texto=csv_texto)
+                except KeyError:
+                    self._responder(HTTPStatus.NOT_FOUND, b"404",
+                                    "text/plain; charset=utf-8")
+                    return
+                except (ValueError, ContratoInvalido) as exc:
+                    # Esquema/contrato/JSON inválidos: mensaje redactado.
+                    self._redirigir("/wifi?" + urlencode(
+                        {"error": _redactar(str(exc), 300)}))
+                    return
+                partes = [_TEXTOS[lang]["wifi_importar_ok"].format(
+                    hallazgos=resumen["registrados"])]
+                if resumen["denegados"]:
+                    partes.append(
+                        _TEXTOS[lang]["wifi_importar_denegado"].format(
+                            n=resumen["denegados"]))
+                self._redirigir("/wifi?" + urlencode(
+                    {"mensaje": " ".join(partes)}))
+                return
             if ruta == "/ajustes/webhook":
                 try:
                     self.app.guardar_webhook(formulario.get("webhook", ""))
