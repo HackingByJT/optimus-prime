@@ -22,6 +22,7 @@ import os
 import re
 import secrets
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -239,10 +240,27 @@ def _limpiar_perfil(ruta: str) -> None:
         time.sleep(0.2)
 
 
+def _matar_arbol(proc) -> None:
+    """Mata TODO el grupo de procesos de Chromium.
+
+    Con ``--headless=new`` Chromium deja procesos hijos sueltos tras el
+    dump; si no se matan, se acumulan dentro del sandbox hasta agotar el
+    límite de PIDs y entonces ``docker exec`` falla con "procReady not
+    received" y aborta la corrida. Se lanza en su propio grupo
+    (``start_new_session``) para poder matarlo entero."""
+    if proc is None:
+        return
+    try:
+        os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+    except (ProcessLookupError, PermissionError, OSError):
+        pass
+
+
 def visitar(chromium: str, url: str, espera_ms: int,
             timeout_s: float = 20.0) -> tuple[str, str]:
     """Dump del DOM renderizado; devuelve (html, error_acotado)."""
     perfil = tempfile.mkdtemp(prefix="optimus-chrome-")
+    proc = None
     try:
         argv = [chromium, "--headless=new", "--dump-dom",
                 "--no-sandbox", "--disable-gpu",
@@ -254,17 +272,27 @@ def visitar(chromium: str, url: str, espera_ms: int,
                 f"--virtual-time-budget={max(espera_ms, 500)}",
                 url]
         try:
-            hecho = subprocess.run(argv, capture_output=True, text=True,
-                                   timeout=timeout_s)
+            proc = subprocess.Popen(
+                argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                text=True, start_new_session=True)
+            salida, err = proc.communicate(timeout=timeout_s)
         except subprocess.TimeoutExpired:
+            _matar_arbol(proc)
+            try:
+                proc.communicate(timeout=5)
+            except Exception:
+                pass
             return "", "timeout de Chromium"
         except OSError as exc:
             return "", f"no se pudo lanzar Chromium: {exc}"
         error = ""
-        if hecho.returncode != 0 and not hecho.stdout:
-            error = (hecho.stderr or "").strip()[-300:]
-        return hecho.stdout or "", error
+        if proc.returncode != 0 and not salida:
+            error = (err or "").strip()[-300:]
+        return salida or "", error
     finally:
+        # Chromium headless=new deja hijos sueltos aunque el proceso
+        # principal haya terminado: matar el grupo evita agotar PIDs.
+        _matar_arbol(proc)
         _limpiar_perfil(perfil)
 
 

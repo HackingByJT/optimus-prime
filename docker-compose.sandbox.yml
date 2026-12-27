@@ -15,7 +15,14 @@ services:
     # Chromium headless (Fase 16) usa /dev/shm; acotado y sin publicar.
     shm_size: 256m
     cpus: 2.0
-    pids_limit: 512
+    # Fase W30.5: el crawl headless (Chromium --headless=new) deja procesos
+    # sueltos; con PID 1 = "sleep infinity" (que no recolecta zombies) se
+    # acumulaban hasta llenar el límite y "docker exec" fallaba con
+    # "procReady not received", abortando la corrida. init:true pone a
+    # docker-init (tini) como PID 1, que recolecta zombies y reenvía
+    # señales; el tope de PIDs sube con holgura.
+    init: true
+    pids_limit: 1024
     security_opt:
       - "no-new-privileges:true"
     cap_drop:

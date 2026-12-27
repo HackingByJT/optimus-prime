@@ -13,8 +13,8 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-2f7bff" alt="Apache-2.0 license"></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-0b2f6e" alt="Python 3.11 or later">
-  <img src="https://img.shields.io/badge/version-0.44.4-4d0710" alt="Version 0.44.4">
-  <img src="https://img.shields.io/badge/tests-706%20OK-43d17a" alt="Tests: 706 OK">
+  <img src="https://img.shields.io/badge/version-0.44.5-4d0710" alt="Version 0.44.5">
+  <img src="https://img.shields.io/badge/tests-708%20OK-43d17a" alt="Tests: 708 OK">
   <img src="https://img.shields.io/badge/diagnostic-10%2F10-43d17a" alt="Diagnostic 10 of 10">
   <img src="https://img.shields.io/badge/languages-6-ffd23f" alt="Six languages">
   <img src="https://img.shields.io/badge/stdlib-no%20dependencies-9fb2c8" alt="Standard library only, no dependencies">
@@ -95,15 +95,15 @@ Full detail in [`docs/arquitectura.md`](docs/arquitectura.md) (currently in Span
 
 ## Built phase by phase — with tests in every one
 
-Optimus Prime is not a one-time drop. It was built phase by phase, and **each phase brings its own tests**: the suite grew steadily to the 706 of today, with an end-to-end diagnostic always in the green.
+Optimus Prime is not a one-time drop. It was built phase by phase, and **each phase brings its own tests**: the suite grew steadily to the 708 of today, with an end-to-end diagnostic always in the green.
 
 <p align="center">
-  <img src="assets/landing/en/velocidad.svg" alt="Automated tests accumulated by version, growing from 63 in v0.2 to 706 in v0.44" width="100%">
+  <img src="assets/landing/en/velocidad.svg" alt="Automated tests accumulated by version, growing from 63 in v0.2 to 708 in v0.44" width="100%">
 </p>
 
 | Metric | Measured result |
 |---|---|
-| Automated tests | **706/706 OK** |
+| Automated tests | **708/708 OK** |
 | End-to-end diagnostic (`optimus diagnostico`) | **10/10**, also on the real VPS |
 | Web benchmark (Juice Shop, run 17) | Index **94.2**, 100 % coverage and evidence, US$0.0218 |
 | ARTEX baseline (same target) | Index 91.2, ~US$1.43 |

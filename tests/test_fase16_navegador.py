@@ -120,6 +120,34 @@ class TestEnvoltorio(unittest.TestCase):
             # El perfil temporal queda borrado (no se acumula en tmpfs).
             self.assertEqual(despues - antes, set())
 
+    def test_sandbox_reapea_zombies_y_tiene_holgura_de_pids(self):
+        # Regresión: Chromium --headless=new deja procesos; con PID 1 =
+        # "sleep infinity" (no recolecta zombies) se agotaban los PIDs del
+        # sandbox y "docker exec" fallaba con "procReady not received". El
+        # compose debe usar init (tini reapea) y un tope de PIDs holgado.
+        compose = (RAIZ / "docker-compose.sandbox.yml").read_text(
+            encoding="utf-8")
+        self.assertIn("init: true", compose)
+        import re as _re
+        m = _re.search(r"pids_limit:\s*(\d+)", compose)
+        self.assertIsNotNone(m)
+        self.assertGreaterEqual(int(m.group(1)), 1024)
+
+    def test_visitar_mata_el_grupo_de_chromium(self):
+        # El envoltorio debe matar el árbol de procesos de Chromium tras
+        # cada página (start_new_session + killpg) para no agotar PIDs.
+        matados = []
+        original = ENVOLTORIO._matar_arbol
+        ENVOLTORIO._matar_arbol = lambda proc: matados.append(proc)
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                html, error = ENVOLTORIO.visitar(
+                    self._chromium_falso(tmp), BASE + "/", 100)
+        finally:
+            ENVOLTORIO._matar_arbol = original
+        self.assertIn("<html", html)
+        self.assertTrue(matados)  # se intentó matar el grupo
+
     def test_limpiar_perfil_no_propaga_aunque_falle_el_borrado(self):
         # Aunque el borrado falle siempre (la carrera de caché de Chromium
         # recrea archivos durante el rmtree), _limpiar_perfil nunca debe
