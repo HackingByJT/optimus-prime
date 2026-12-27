@@ -446,6 +446,31 @@ def _cmd_cumplimiento(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_cve(args: argparse.Namespace) -> int:
+    from .cve_kev import correlacionar_encargo
+    estado, _ = _abrir_orquestador(args)
+    with estado:
+        try:
+            estado.obtener_encargo(args.encargo_id)
+        except KeyError:
+            print(t(args.lang, "engagement_not_found", id=args.encargo_id),
+                  file=sys.stderr)
+            return 1
+        intel = correlacionar_encargo(estado, args.encargo_id)
+    print(t(args.lang, "cve_header",
+            total=intel["total"], kev=intel["kev"],
+            corte=intel["fecha_corte"]))
+    for c in intel["coincidencias"]:
+        if args.solo_kev and not c["kev"]:
+            continue
+        destino = c["host"] + (f":{c['puerto']}" if c["puerto"] else "")
+        marca = "KEV" if c["kev"] else "   "
+        banner = c["version"] or c["servicio"] or "—"
+        print(f"  [{marca}] {c['id']} ({c['severidad']}) "
+              f"{banner} @ {destino}")
+    return 0
+
+
 def _cmd_grafo_ver(args: argparse.Namespace) -> int:
     estado, _ = _abrir_orquestador(args)
     with estado:
@@ -1322,6 +1347,16 @@ def main(argv: list[str] | None = None) -> int:
         help=t(lang, "compliance_framework_help"))
     _opciones_estado(p_cumpl)
     p_cumpl.set_defaults(func=_cmd_cumplimiento)
+
+    p_cve = sub.add_parser(
+        "cve", aliases=["cve-kev"], parents=[language_parent],
+        help=t(lang, "cve_help"))
+    p_cve.add_argument("encargo_id", type=int,
+                       help=t(lang, "engagement_id_help"))
+    p_cve.add_argument("--solo-kev", "--kev-only", dest="solo_kev",
+                       action="store_true", help=t(lang, "cve_kev_only_help"))
+    _opciones_estado(p_cve)
+    p_cve.set_defaults(func=_cmd_cve)
 
     p_poc = sub.add_parser(
         "poc", parents=[language_parent], help=t(lang, "poc_help"))

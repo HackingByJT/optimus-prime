@@ -101,6 +101,11 @@ EXTRA = {
 
 ZH_CN = {
     "cumplimiento": "合规",
+    "cve": "CVE/KEV 情报",
+    "cve_ayuda": "将服务横幅（服务与版本）与本地的公开 CVE 目录及 CISA 的 KEV 目录进行匹配。这是确认确切版本的线索，而非已证实的发现。",
+    "cve_sin": "此委托检测到的服务中没有 CVE/KEV 匹配项。",
+    "cve_servicio": "服务 / 版本",
+    "cve_corte": "目录截至",
     "cumpl_ayuda": "将未关闭的缺口参考性地映射到 SOC 2、ISO/IEC 27001、PCI DSS 和 HIPAA 控制项。不替代审计师的判断。",
     "cumpl_sin_brechas": "此委托没有可映射到控制项的未关闭缺口。",
     "cumpl_sin_controles": "没有涉及的控制项。",
@@ -598,6 +603,11 @@ ZH_CN = {
 
 PT_BR = {
     "cumplimiento": "Conformidade",
+    "cve": "Inteligência CVE/KEV",
+    "cve_ayuda": "Correspondências por banner (serviço e versão) com um catálogo local de CVEs públicas e do catálogo KEV da CISA. É um sinal para confirmar a versão exata, não um achado comprovado.",
+    "cve_sin": "Sem correspondências de CVE/KEV nos serviços detectados deste engajamento.",
+    "cve_servicio": "Serviço / versão",
+    "cve_corte": "Catálogo até",
     "cumpl_ayuda": "Correspondência orientativa das lacunas abertas com controles de SOC 2, ISO/IEC 27001, PCI DSS e HIPAA. Não substitui o critério de um auditor.",
     "cumpl_sin_brechas": "Sem lacunas abertas para mapear a controles neste engajamento.",
     "cumpl_sin_controles": "Sem controles implicados.",
@@ -1095,6 +1105,11 @@ PT_BR = {
 
 FR = {
     "cumplimiento": "Conformité",
+    "cve": "Renseignement CVE/KEV",
+    "cve_ayuda": "Correspondances par bannière (service et version) avec un catalogue local de CVE publiques et le catalogue KEV de la CISA. C'est un indice pour confirmer la version exacte, pas une constatation prouvée.",
+    "cve_sin": "Aucune correspondance CVE/KEV dans les services détectés de cette mission.",
+    "cve_servicio": "Service / version",
+    "cve_corte": "Catalogue à la date du",
     "cumpl_ayuda": "Correspondance indicative des écarts ouverts avec des contrôles SOC 2, ISO/IEC 27001, PCI DSS et HIPAA. Ne remplace pas le jugement d'un auditeur.",
     "cumpl_sin_brechas": "Aucun écart ouvert à associer à des contrôles dans cette mission.",
     "cumpl_sin_controles": "Aucun contrôle concerné.",
@@ -1592,6 +1607,11 @@ FR = {
 
 DE = {
     "cumplimiento": "Compliance",
+    "cve": "CVE/KEV-Aufklärung",
+    "cve_ayuda": "Banner-Treffer (Dienst und Version) gegen einen lokalen Katalog öffentlicher CVEs und den KEV-Katalog der CISA. Ein Hinweis zur Bestätigung der genauen Version, kein belegter Befund.",
+    "cve_sin": "Keine CVE/KEV-Treffer in den erkannten Diensten dieses Auftrags.",
+    "cve_servicio": "Dienst / Version",
+    "cve_corte": "Katalog mit Stand",
     "cumpl_ayuda": "Orientierende Zuordnung offener Lücken zu Kontrollen aus SOC 2, ISO/IEC 27001, PCI DSS und HIPAA. Ersetzt nicht das Urteil eines Prüfers.",
     "cumpl_sin_brechas": "Keine offenen Lücken, die in diesem Auftrag Kontrollen zugeordnet werden können.",
     "cumpl_sin_controles": "Keine Kontrollen betroffen.",

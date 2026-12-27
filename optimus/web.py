@@ -95,6 +95,11 @@ _COLORES_NODO = {
 _TEXTOS = {
     "es": {
         "cumplimiento": "Cumplimiento",
+        "cve": "Inteligencia CVE/KEV",
+        "cve_ayuda": "Coincidencias por banner (servicio y versión) con un catálogo local de CVEs públicas y del catálogo KEV de CISA. Es una señal para confirmar la versión exacta, no un hallazgo probado.",
+        "cve_sin": "Sin coincidencias de CVE/KEV en los servicios detectados de este encargo.",
+        "cve_servicio": "Servicio / versión",
+        "cve_corte": "Catálogo al corte",
         "cumpl_ayuda": "Correspondencia orientativa de las brechas abiertas con controles de SOC 2, ISO/IEC 27001, PCI DSS y HIPAA. No sustituye el criterio de un auditor.",
         "cumpl_sin_brechas": "Sin brechas abiertas que mapear a controles en este encargo.",
         "cumpl_sin_controles": "Sin controles implicados.",
@@ -535,6 +540,11 @@ _TEXTOS = {
     },
     "en": {
         "cumplimiento": "Compliance",
+        "cve": "CVE/KEV intelligence",
+        "cve_ayuda": "Banner matches (service and version) against a local catalog of public CVEs and CISA's KEV catalog. A signal to confirm the exact version, not a proven finding.",
+        "cve_sin": "No CVE/KEV matches in this engagement's detected services.",
+        "cve_servicio": "Service / version",
+        "cve_corte": "Catalog as of",
         "cumpl_ayuda": "Indicative mapping of open gaps to SOC 2, ISO/IEC 27001, PCI DSS and HIPAA controls. It does not replace an auditor's judgment.",
         "cumpl_sin_brechas": "No open gaps to map to controls in this engagement.",
         "cumpl_sin_controles": "No controls implicated.",
@@ -1072,6 +1082,7 @@ _ICONOS = {
     "reloj": '<circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/>',
     "alertas": '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
     "cumplimiento": '<path d="M12 3 5 6v5c0 4.2 2.9 8 7 9 4.1-1 7-4.8 7-9V6l-7-3z"/><path d="m9 12 2 2 4-4"/>',
+    "cve": '<path d="M12 2 4 5v6c0 5 3.4 8.3 8 10 4.6-1.7 8-5 8-10V5l-8-3z"/><path d="M12 8v4M12 15.5h.01"/>',
 }
 
 _NAV_SECCIONES = (
@@ -1083,6 +1094,7 @@ _NAV_SECCIONES = (
                            ("/activos", "activos"))),
     ("seccion_analisis", (("/benchmark", "benchmark"),
                           ("/modelos", "modelos"),
+                          ("/cve", "cve"),
                           ("/cumplimiento", "cumplimiento"),
                           ("/evidencia", "evidencia"))),
     ("seccion_sistema", (("/wifi", "wifi"), ("/host", "host"),
@@ -6568,6 +6580,67 @@ def _alertas(app: AplicacionWeb, lang: str, mensaje: str = "",
     return _pagina(app, lang, t["alertas"], cuerpo, activa="/alertas")
 
 
+def _cve_kev(app: AplicacionWeb, lang: str, consulta: dict) -> bytes:
+    from .cve_kev import correlacionar_encargo
+    t = _TEXTOS[lang]
+    encargos = app.encargos_activos()
+    seleccionado = (consulta.get("encargo") or [""])[0]
+    if not seleccionado and encargos:
+        seleccionado = str(encargos[-1].id)
+    intel = None
+    if seleccionado:
+        try:
+            app.encargo_de_empresa(int(seleccionado))
+            intel = correlacionar_encargo(app.estado, int(seleccionado))
+        except (ValueError, KeyError):
+            intel = None
+    opciones = "".join(
+        f'<option value="{e.id}"'
+        f'{" selected" if str(e.id) == seleccionado else ""}>'
+        f'#{e.id} {_esc(e.nombre)}</option>' for e in encargos)
+    selector = f"""<section class="tarjeta"><h3>{_esc(t['encargo'])}</h3>
+<form method="get" action="/cve"><div class="fila-form">
+<div><label>{_esc(t['encargo'])}</label><select name="encargo"
+ onchange="this.form.submit()">{opciones}</select></div>
+<div style="flex:0"><button type="submit">{_esc(t['filtrar'])}</button></div>
+</div></form></section>"""
+    if intel is None:
+        bloque = (f'<section class="tarjeta"><p class="suave">'
+                  f'{_esc(t["sin_encargos"])}</p></section>')
+    elif not intel["total"]:
+        bloque = (f'<section class="tarjeta"><p class="suave">'
+                  f'{_esc(t["cve_sin"])}</p></section>')
+    else:
+        filas = ""
+        for c in intel["coincidencias"]:
+            destino = _esc(c["host"] + (f":{c['puerto']}"
+                                        if c["puerto"] else ""))
+            banner = _esc(c["version"] or c["servicio"] or "—")
+            kev = (f'<span class="insignia sev-critica">KEV</span>'
+                   if c["kev"] else '<span class="suave">—</span>')
+            filas += (f'<tr><td class="mono">{_esc(c["id"])}</td>'
+                      f'<td>{kev}</td>'
+                      f'<td>{_insignia_sev(c["severidad"])}</td>'
+                      f'<td class="mono">{banner}</td>'
+                      f'<td class="mono">{destino}</td>'
+                      f'<td class="suave">{_esc(c["desc"])}</td></tr>')
+        bloque = f"""<section class="tarjeta">
+<h3>{_esc(t['cve'])}
+<span class="insignia est-neutro">{intel['total']}</span>
+<span class="insignia sev-critica">KEV {intel['kev']}</span></h3>
+<div class="tabla-envoltura"><table>
+<tr><th>CVE</th><th>KEV</th><th>{_esc(t['severidad'])}</th>
+<th>{_esc(t['cve_servicio'])}</th><th>{_esc(t['destino'])}</th>
+<th>{_esc(t['descripcion'])}</th></tr>{filas}</table></div>
+<p class="suave">{_esc(t['cve_corte'])}: {_esc(intel['fecha_corte'])}</p>
+</section>"""
+    cuerpo = f"""
+<div class="aviso" role="note">{_icono('cve')}<span>{_esc(t['cve_ayuda'])}</span></div>
+{selector}
+{bloque}"""
+    return _pagina(app, lang, t["cve"], cuerpo, activa="/cve")
+
+
 def _cumplimiento(app: AplicacionWeb, lang: str, consulta: dict) -> bytes:
     from .cumplimiento import resumen_cumplimiento
     t = _TEXTOS[lang]
@@ -10778,6 +10851,8 @@ class _Manejador(BaseHTTPRequestHandler):
                 cuerpo = _benchmark(self.app, lang)
             elif ruta == "/modelos":
                 cuerpo = _modelos(self.app, lang, mensaje, error)
+            elif ruta == "/cve":
+                cuerpo = _cve_kev(self.app, lang, consulta)
             elif ruta == "/cumplimiento":
                 cuerpo = _cumplimiento(self.app, lang, consulta)
             elif ruta == "/evidencia":

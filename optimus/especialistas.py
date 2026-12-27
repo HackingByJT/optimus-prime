@@ -568,6 +568,32 @@ class Reporte:
         else:
             lineas.append(
                 "Sin brechas abiertas que mapear a controles.")
+        # W27: inteligencia CVE/KEV por banner de servicio.
+        from .cve_kev import correlacionar_encargo as _corr_cve
+        intel = _corr_cve(self.estado, encargo_id)
+        lineas += ["", "## Inteligencia CVE/KEV", "",
+                   "Coincidencias por banner (servicio y versión) con un "
+                   "catálogo local de CVEs públicas y del catálogo KEV de "
+                   "CISA. Señal para confirmar la versión exacta, no un "
+                   "hallazgo probado.", ""]
+        if intel["total"]:
+            lineas += [f"Coincidencias: {intel['total']} "
+                       f"(en KEV: {intel['kev']}). "
+                       f"Catálogo al corte {intel['fecha_corte']}.", "",
+                       "| CVE | KEV | Severidad | Servicio | "
+                       "Destino | Detalle |",
+                       "| --- | --- | --- | --- | --- | --- |"]
+            for c in intel["coincidencias"]:
+                destino = c["host"] + (f":{c['puerto']}"
+                                       if c["puerto"] else "")
+                banner = (c["version"] or c["servicio"] or "—")
+                lineas.append(
+                    f"| {c['id']} | {'sí' if c['kev'] else 'no'} "
+                    f"| {c['severidad']} | {banner} | {destino} "
+                    f"| {c['desc']} |")
+        else:
+            lineas.append(
+                "Sin coincidencias de CVE/KEV en los servicios detectados.")
         lineas.append("")
         return "\n".join(lineas)
 
