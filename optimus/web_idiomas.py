@@ -2160,6 +2160,139 @@ _PAGINA_DE = {
 
 ADICIONALES = {"zh-CN": ZH_CN, "pt-BR": PT_BR, "fr": FR, "de": DE}
 
+# W29: importar capturas del agente desde el panel WiFi (sin CLI).
+# Los seis idiomas con paridad de claves; {hallazgos} y {n} son los
+# únicos marcadores y deben aparecer igual en todos.
+IMPORTAR_WIFI = {
+    "es": {
+        "wifi_importar_titulo": "Importar captura del agente",
+        "wifi_importar_ayuda": "Sube el JSON del agente local o un CSV de "
+                               "airodump y regístralos en el encargo "
+                               "elegido, sin usar la CLI.",
+        "wifi_importar_encargo": "Encargo destino",
+        "wifi_importar_json": "JSON del agente local (.json)",
+        "wifi_importar_csv": "Captura airodump (.csv)",
+        "wifi_importar_boton": "Importar captura del agente",
+        "wifi_importar_ok": "Importación completada: {hallazgos} "
+                            "hallazgo(s) nuevo(s).",
+        "wifi_importar_nada": "Sube un JSON del agente o un CSV de "
+                              "airodump.",
+        "wifi_importar_denegado": "Fuera de alcance: {n} elemento(s) "
+                                  "denegado(s) por el contrato.",
+        "wifi_importar_sin_encargo": "Elige un encargo destino.",
+        "wifi_importar_sin_encargos": "Crea un encargo en esta empresa "
+                                      "para poder importar capturas.",
+        "wifi_importar_formatos": "Solo se procesa texto y el tamaño del "
+                                  "cuerpo está limitado; lo que cae fuera "
+                                  "del contrato nace denegado.",
+    },
+    "en": {
+        "wifi_importar_titulo": "Import agent capture",
+        "wifi_importar_ayuda": "Upload the local agent JSON or an airodump "
+                               "CSV and record them in the chosen "
+                               "engagement, without using the CLI.",
+        "wifi_importar_encargo": "Target engagement",
+        "wifi_importar_json": "Local agent JSON (.json)",
+        "wifi_importar_csv": "airodump capture (.csv)",
+        "wifi_importar_boton": "Import agent capture",
+        "wifi_importar_ok": "Import complete: {hallazgos} new finding(s).",
+        "wifi_importar_nada": "Upload an agent JSON or an airodump CSV.",
+        "wifi_importar_denegado": "Out of scope: {n} item(s) denied by the "
+                                  "contract.",
+        "wifi_importar_sin_encargo": "Choose a target engagement.",
+        "wifi_importar_sin_encargos": "Create an engagement in this company "
+                                      "to import captures.",
+        "wifi_importar_formatos": "Only text is processed and body size is "
+                                  "limited; anything outside the contract "
+                                  "is denied on arrival.",
+    },
+    "zh-CN": {
+        "wifi_importar_titulo": "导入代理采集",
+        "wifi_importar_ayuda": "上传本地代理 JSON 或 airodump CSV，并记录到"
+                               "所选委托，无需使用命令行。",
+        "wifi_importar_encargo": "目标委托",
+        "wifi_importar_json": "本地代理 JSON（.json）",
+        "wifi_importar_csv": "airodump 采集（.csv）",
+        "wifi_importar_boton": "导入代理采集",
+        "wifi_importar_ok": "导入完成：{hallazgos} 个新发现。",
+        "wifi_importar_nada": "请上传代理 JSON 或 airodump CSV。",
+        "wifi_importar_denegado": "超出范围：{n} 个项目被合同拒绝。",
+        "wifi_importar_sin_encargo": "请选择目标委托。",
+        "wifi_importar_sin_encargos": "请先在该公司创建委托，再导入采集。",
+        "wifi_importar_formatos": "仅处理文本，且请求体大小有限制；超出合同"
+                                  "范围的内容一经到达即被拒绝。",
+    },
+    "pt-BR": {
+        "wifi_importar_titulo": "Importar captura do agente",
+        "wifi_importar_ayuda": "Envie o JSON do agente local ou um CSV do "
+                               "airodump e registre-os no trabalho "
+                               "escolhido, sem usar a CLI.",
+        "wifi_importar_encargo": "Trabalho de destino",
+        "wifi_importar_json": "JSON do agente local (.json)",
+        "wifi_importar_csv": "Captura airodump (.csv)",
+        "wifi_importar_boton": "Importar captura do agente",
+        "wifi_importar_ok": "Importação concluída: {hallazgos} novo(s) "
+                            "achado(s).",
+        "wifi_importar_nada": "Envie um JSON do agente ou um CSV do "
+                              "airodump.",
+        "wifi_importar_denegado": "Fora de escopo: {n} item(ns) negado(s) "
+                                  "pelo contrato.",
+        "wifi_importar_sin_encargo": "Escolha um trabalho de destino.",
+        "wifi_importar_sin_encargos": "Crie um trabalho nesta empresa para "
+                                      "importar capturas.",
+        "wifi_importar_formatos": "Apenas texto é processado e o tamanho do "
+                                  "corpo é limitado; o que está fora do "
+                                  "contrato nasce negado.",
+    },
+    "fr": {
+        "wifi_importar_titulo": "Importer la capture de l'agent",
+        "wifi_importar_ayuda": "Téléversez le JSON de l'agent local ou un "
+                               "CSV airodump et enregistrez-les dans la "
+                               "mission choisie, sans la CLI.",
+        "wifi_importar_encargo": "Mission cible",
+        "wifi_importar_json": "JSON de l'agent local (.json)",
+        "wifi_importar_csv": "Capture airodump (.csv)",
+        "wifi_importar_boton": "Importer la capture de l'agent",
+        "wifi_importar_ok": "Import terminé : {hallazgos} nouvelle(s) "
+                            "constatation(s).",
+        "wifi_importar_nada": "Téléversez un JSON d'agent ou un CSV "
+                              "airodump.",
+        "wifi_importar_denegado": "Hors périmètre : {n} élément(s) "
+                                  "refusé(s) par le contrat.",
+        "wifi_importar_sin_encargo": "Choisissez une mission cible.",
+        "wifi_importar_sin_encargos": "Créez une mission dans cette "
+                                      "entreprise pour importer des "
+                                      "captures.",
+        "wifi_importar_formatos": "Seul le texte est traité et la taille du "
+                                  "corps est limitée ; ce qui sort du "
+                                  "contrat est refusé d'emblée.",
+    },
+    "de": {
+        "wifi_importar_titulo": "Agenten-Erfassung importieren",
+        "wifi_importar_ayuda": "Laden Sie das JSON des lokalen Agenten oder "
+                               "eine airodump-CSV hoch und erfassen Sie sie "
+                               "im gewählten Auftrag, ohne die CLI.",
+        "wifi_importar_encargo": "Zielauftrag",
+        "wifi_importar_json": "JSON des lokalen Agenten (.json)",
+        "wifi_importar_csv": "airodump-Erfassung (.csv)",
+        "wifi_importar_boton": "Agenten-Erfassung importieren",
+        "wifi_importar_ok": "Import abgeschlossen: {hallazgos} neue(r) "
+                            "Befund(e).",
+        "wifi_importar_nada": "Laden Sie ein Agenten-JSON oder eine "
+                              "airodump-CSV hoch.",
+        "wifi_importar_denegado": "Außerhalb des Umfangs: {n} Element(e) "
+                                  "vom Vertrag abgelehnt.",
+        "wifi_importar_sin_encargo": "Wählen Sie einen Zielauftrag.",
+        "wifi_importar_sin_encargos": "Legen Sie in diesem Unternehmen "
+                                      "einen Auftrag an, um Erfassungen zu "
+                                      "importieren.",
+        "wifi_importar_formatos": "Es wird nur Text verarbeitet und die "
+                                  "Körpergröße ist begrenzt; was außerhalb "
+                                  "des Vertrags liegt, wird sofort "
+                                  "abgelehnt.",
+    },
+}
+
 
 def registrar(textos: dict) -> None:
     """Añade los idiomas a ``textos`` (el ``_TEXTOS`` de web.py).
@@ -2177,6 +2310,9 @@ def registrar(textos: dict) -> None:
     # W9: textos del asistente de nuevo encargo, en los seis idiomas.
     from .web_asistente_textos import ASISTENTE
     for codigo, extra in ASISTENTE.items():
+        textos[codigo].update(extra)
+    # W29: importar capturas del agente desde el panel WiFi.
+    for codigo, extra in IMPORTAR_WIFI.items():
         textos[codigo].update(extra)
     for traduccion in textos.values():
         # benchmark usa "info"; el estado usa "informativa".
