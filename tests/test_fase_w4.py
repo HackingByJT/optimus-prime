@@ -55,6 +55,60 @@ class TestEmpresasEstado(unittest.TestCase):
             finally:
                 estado.cerrar()
 
+    def test_reset_borra_tablas_hijas_nuevas_sin_violar_fk(self):
+        # Regresión: reset_empresa/reset_global deben borrar también las
+        # tablas añadidas después (intercambios_http W11, programaciones y
+        # alertas W25); si no, la clave foránea falla al borrar
+        # hallazgos/encargos/empresas.
+        from optimus import estado as m
+
+        def sembrar(est, emp):
+            enc = est.crear_encargo(
+                "Con tráfico", contrato_prueba(), empresa_id=emp)
+            hid = est._db.execute(
+                "INSERT INTO hallazgos (encargo_id, titulo, severidad,"
+                " creado) VALUES (?,?,?,?)",
+                (enc.id, "x", "alta", m._ahora())).lastrowid
+            est._db.commit()
+            est.registrar_intercambio(
+                enc.id, herramienta="curl", url="https://x/",
+                hallazgo_id=hid)
+            est.crear_alerta(emp, "info", "aviso", encargo_id=enc.id)
+            est.crear_programacion(emp, enc.id, "diaria", 24, m._ahora())
+            return enc.id
+
+        estado = Estado(":memory:")
+        try:
+            emp = estado.empresa_activa_defecto().id
+            sembrar(estado, emp)
+            estado.reset_empresa(emp)  # no debe lanzar IntegrityError
+            for tabla in ("intercambios_http", "alertas", "programaciones",
+                          "hallazgos", "encargos"):
+                n = estado._db.execute(
+                    f"SELECT COUNT(*) FROM {tabla}").fetchone()[0]
+                self.assertEqual(n, 0, tabla)
+        finally:
+            estado.cerrar()
+
+        # reset_global además borra empresas: ajustes y alertas a nivel de
+        # empresa (sin encargo) también referencian empresas(id).
+        estado = Estado(":memory:")
+        try:
+            emp = estado.empresa_activa_defecto().id
+            sembrar(estado, emp)
+            estado.fijar_ajuste(emp, "algo", {"x": 1})
+            estado.crear_alerta(emp, "presupuesto", "80%")  # encargo NULL
+            estado.reset_global()
+            for tabla in ("ajustes_empresa", "alertas", "programaciones",
+                          "intercambios_http", "encargos"):
+                n = estado._db.execute(
+                    f"SELECT COUNT(*) FROM {tabla}").fetchone()[0]
+                self.assertEqual(n, 0, tabla)
+            empresas = estado.listar_empresas()
+            self.assertEqual([e.nombre for e in empresas], ["Laboratorio"])
+        finally:
+            estado.cerrar()
+
     def test_crud_archivar_y_duplicados(self):
         estado = Estado(":memory:")
         try:

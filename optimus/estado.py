@@ -941,6 +941,12 @@ class Estado:
         ids = self._ids_encargos_empresa(None)
         self._borrar_encargos(ids)
         self._db.execute("DELETE FROM plantillas_encargo")
+        # Tablas por empresa (ajustes y avisos a nivel de empresa, sin
+        # encargo) referencian empresas(id): hay que vaciarlas antes de
+        # borrar empresas o la FK falla.
+        self._db.execute("DELETE FROM alertas")
+        self._db.execute("DELETE FROM programaciones")
+        self._db.execute("DELETE FROM ajustes_empresa")
         self._db.execute("DELETE FROM empresas")
         ahora = _ahora()
         self._db.execute(
@@ -957,8 +963,13 @@ class Estado:
         marcas = ",".join("?" * len(ids))
         try:
             self._db.execute("BEGIN")
-            for tabla in ("grafo_aristas", "grafo_nodos", "aprobaciones",
-                          "eventos", "uso_llm", "hallazgos", "tareas",
+            # Orden por claves foráneas (hijas primero): grafo_aristas→
+            # grafo_nodos, intercambios_http→hallazgos, hallazgos→tareas;
+            # todas →encargos. intercambios_http (W11), programaciones y
+            # alertas (W25) referencian encargos y deben borrarse aquí.
+            for tabla in ("grafo_aristas", "grafo_nodos", "intercambios_http",
+                          "aprobaciones", "eventos", "uso_llm",
+                          "programaciones", "alertas", "hallazgos", "tareas",
                           "objetivos"):
                 self._db.execute(
                     f"DELETE FROM {tabla} WHERE encargo_id IN ({marcas})",
