@@ -39,7 +39,8 @@ from .distribuidor import Distribuidor, Trabajo, acciones_seguimiento
 from .egress import EgressError, aplicar_egress_sandbox
 from .placeholders import (mensaje_placeholders,
                            placeholders_sin_confirmar)
-from .ejecutor_sandbox import EjecutorSandbox, _proceso_docker
+from .ejecutor_sandbox import (EjecutorSandbox, TIMEOUT_NAVEGADOR,
+                               _proceso_docker)
 from .especialistas import (ESPECIALISTAS_API, ESPECIALISTAS_OWASP,
                             Reporte, Web, acciones_recon_base)
 from .modelos import PresupuestoAgotado
@@ -357,7 +358,8 @@ class Corrida:
                 presupuesto[0] -= 1
                 r = self.ejecutor.ejecutar(
                     encargo_id, argv_nav, accion="explotacion",
-                    tarea_id=tarea.id, simulacion=False)
+                    tarea_id=tarea.id, simulacion=False,
+                    timeout=TIMEOUT_NAVEGADOR)
                 r["especialista"] = "navegador-headless"
                 r["iteracion"] = 1
                 resultados.append(r)

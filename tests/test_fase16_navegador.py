@@ -231,6 +231,50 @@ class TestCorridaNavegador(unittest.TestCase):
         self.assertFalse(resumen["disponible"])
         self.assertEqual(resumen["estado"], "denegado")
 
+    def test_navegador_recibe_timeout_largo(self):
+        # Regresión: el crawl headless intenso tarda más que el timeout
+        # por defecto del sandbox (60 s); si no se le da uno propio, se
+        # corta y la salida deja de ser JSON ("navegador no disponible").
+        # La corrida debe pasarle TIMEOUT_NAVEGADOR, mayor que el resto.
+        from optimus.ejecutor_sandbox import (TIMEOUT_DEFECTO,
+                                              TIMEOUT_NAVEGADOR)
+        self.assertGreater(TIMEOUT_NAVEGADOR, TIMEOUT_DEFECTO)
+        datos = {"disponible": True, "estado": "ejecutado",
+                 "chromium": "chromium", "paginas": [], "formularios": [],
+                 "sondas": [], "confirmadas": 0, "errores": []}
+
+        def transporte(url, cabeceras, cuerpo, timeout):
+            sistema = cuerpo["messages"][0]["content"]
+            texto = json.dumps(
+                {"hallazgos": []} if sistema.startswith("Analiza")
+                else {"acciones": []})
+            return {"choices": [{"message": {"content": texto}}],
+                    "usage": {"prompt_tokens": 1, "completion_tokens": 1}}
+        cliente = ClienteModelo(transporte=transporte, reintentos=0,
+                                espera_s=0, entorno={"DEEPSEEK_API_KEY": "x"})
+        estado = Estado(":memory:")
+        orquestador = Orquestador(estado, cliente_modelo=cliente)
+        encargo_id = orquestador.crear_encargo(contrato_prueba())
+        orquestador.fijar_presupuesto(encargo_id, 0.50)
+        timeouts = {}
+
+        def proceso(argv, timeout):
+            if "optimus-navegador" in argv:
+                timeouts["navegador"] = timeout
+                return 0, json.dumps(datos)
+            timeouts.setdefault("otros", timeout)
+            return 0, ("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n"
+                       "\r\n<html></html>")
+
+        ejecutor = EjecutorSandbox(orquestador, proceso=proceso)
+        with tempfile.TemporaryDirectory() as tmp:
+            Corrida(orquestador, ejecutor).ejecutar(
+                encargo_id, simulacion=False, iteraciones=1,
+                ruta_informe=str(Path(tmp) / "i.md"),
+                ruta_json=str(Path(tmp) / "s.json"))
+        self.assertEqual(timeouts.get("navegador"), TIMEOUT_NAVEGADOR)
+        self.assertEqual(timeouts.get("otros"), TIMEOUT_DEFECTO)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -31,6 +31,12 @@ BINARIOS_PERMITIDOS = ("curl", "nmap", "dig", "nc", "whatweb",
 CONTENEDOR_DEFECTO = "optimus-sandbox"
 MAX_SALIDA_DEFECTO = 8000
 TIMEOUT_DEFECTO = 60.0
+# El crawl headless (optimus-navegador) renderiza varias páginas con
+# espera por JavaScript y lanza sondas DOM: legítimamente tarda más que
+# una sonda curl. Sin un timeout propio, el modo intenso (20 páginas,
+# 40 sondas, espera de 5 s) supera TIMEOUT_DEFECTO y se corta, y la
+# salida deja de ser JSON ("navegador no disponible").
+TIMEOUT_NAVEGADOR = 300.0
 
 # Metacaracteres de shell y sustituciones: nunca en un argv válido.
 _METACARACTERES = re.compile(r"[;&|`$<>\n\r\x00]|\$\(|&&|\|\|")
@@ -1347,7 +1353,8 @@ class EjecutorSandbox:
     def ejecutar(self, encargo_id: int, argv: list[str],
                  accion: str | None = None,
                  tarea_id: int | None = None,
-                 simulacion: bool = False) -> dict:
+                 simulacion: bool = False,
+                 timeout: float | None = None) -> dict:
         """Valida, pasa por la puerta y (si procede) ejecuta en sandbox.
 
         Devuelve un dict con ``estado``: ``denegado``, ``simulado`` o
@@ -1414,7 +1421,7 @@ class EjecutorSandbox:
                     "puerto": objetivo.puerto, "codigo": None,
                     "salida": ""}
         _inicio = time.perf_counter()
-        bruto = self.proceso(comando, self.timeout_s)
+        bruto = self.proceso(comando, timeout or self.timeout_s)
         _duracion_ms = int((time.perf_counter() - _inicio) * 1000)
         if isinstance(bruto, dict):
             codigo = int(bruto.get("codigo", 0))
