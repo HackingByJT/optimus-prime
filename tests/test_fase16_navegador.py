@@ -91,6 +91,55 @@ class TestEnvoltorio(unittest.TestCase):
         self.assertEqual(hallazgos[0]["cwe"], "CWE-79")
         self.assertIn("data-optimus-dom", hallazgos[0]["evidencia"])
 
+    def test_perfil_chromium_se_limpia_sin_reventar(self):
+        # Regresión: con --headless=new Chromium deja archivos de caché en
+        # el perfil; el borrado del perfil (antes TemporaryDirectory) podía
+        # lanzar OSError [Errno 39] Directory not empty y mataba el
+        # envoltorio tras el crawl (sin imprimir JSON → "no disponible").
+        # visitar debe limpiar el perfil y no propagar la excepción.
+        chromium_con_residuo = (
+            "#!/usr/bin/env python3\n"
+            "import os, sys\n"
+            "perfil = ''\n"
+            "for a in sys.argv:\n"
+            "    if a.startswith('--user-data-dir='):\n"
+            "        perfil = a.split('=', 1)[1]\n"
+            "cache = os.path.join(perfil, 'Default', 'Cache', 'Cache_Data')\n"
+            "os.makedirs(cache, exist_ok=True)\n"
+            "open(os.path.join(cache, 'data_0'), 'w').write('x')\n"
+            "print('<html><body><a href=\"/x\">x</a></body></html>')\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            ruta = Path(tmp) / "chromium"
+            ruta.write_text(chromium_con_residuo, encoding="utf-8")
+            ruta.chmod(ruta.stat().st_mode | stat.S_IEXEC)
+            antes = set(Path(tempfile.gettempdir()).glob("optimus-chrome-*"))
+            html, error = ENVOLTORIO.visitar(str(ruta), BASE + "/", 100)
+            self.assertIn("<html", html)
+            self.assertEqual(error, "")
+            despues = set(Path(tempfile.gettempdir()).glob("optimus-chrome-*"))
+            # El perfil temporal queda borrado (no se acumula en tmpfs).
+            self.assertEqual(despues - antes, set())
+
+    def test_limpiar_perfil_no_propaga_aunque_falle_el_borrado(self):
+        # Aunque el borrado falle siempre (la carrera de caché de Chromium
+        # recrea archivos durante el rmtree), _limpiar_perfil nunca debe
+        # lanzar: el crawl ya terminó y el JSON tiene que imprimirse.
+        import shutil as _shutil
+
+        class _ShutilFalso:
+            @staticmethod
+            def rmtree(*args, **kwargs):
+                raise OSError(39, "Directory not empty")
+
+        original = ENVOLTORIO.shutil
+        perfil = tempfile.mkdtemp(prefix="optimus-chrome-")
+        ENVOLTORIO.shutil = _ShutilFalso  # solo el global del wrapper
+        try:
+            ENVOLTORIO._limpiar_perfil(perfil)  # no debe lanzar
+        finally:
+            ENVOLTORIO.shutil = original
+            _shutil.rmtree(perfil, ignore_errors=True)
+
     def test_reflexion_escapada_no_confirma(self):
         marcador = "optimus-dom-abcd1234"
         html = ("<html><body>&lt;svg onload=\"document.documentElement"

@@ -219,10 +219,31 @@ def urls_sonda(paginas: list[dict], formularios: list[dict],
     return sondas[:maximo]
 
 
+def _limpiar_perfil(ruta: str) -> None:
+    """Borra el perfil temporal de Chromium sin lanzar excepción.
+
+    Con ``--headless=new`` Chromium deja procesos que siguen escribiendo
+    en ``Default/Cache`` un instante tras el dump; un ``rmtree`` normal
+    (o el ``__exit__`` de ``TemporaryDirectory``) lanzaría entonces
+    ``OSError: [Errno 39] Directory not empty`` y mataría el envoltorio
+    DESPUÉS de haber hecho el crawl, sin imprimir el JSON. Se reintenta
+    unas veces y, si queda algún archivo bloqueado, se ignora (el perfil
+    vive en tmpfs acotado del sandbox)."""
+    for _ in range(5):
+        try:
+            shutil.rmtree(ruta, ignore_errors=True)
+        except OSError:
+            pass
+        if not os.path.exists(ruta):
+            return
+        time.sleep(0.2)
+
+
 def visitar(chromium: str, url: str, espera_ms: int,
             timeout_s: float = 20.0) -> tuple[str, str]:
     """Dump del DOM renderizado; devuelve (html, error_acotado)."""
-    with tempfile.TemporaryDirectory(prefix="optimus-chrome-") as perfil:
+    perfil = tempfile.mkdtemp(prefix="optimus-chrome-")
+    try:
         argv = [chromium, "--headless=new", "--dump-dom",
                 "--no-sandbox", "--disable-gpu",
                 "--disable-dev-shm-usage", "--disable-extensions",
@@ -243,6 +264,8 @@ def visitar(chromium: str, url: str, espera_ms: int,
         if hecho.returncode != 0 and not hecho.stdout:
             error = (hecho.stderr or "").strip()[-300:]
         return hecho.stdout or "", error
+    finally:
+        _limpiar_perfil(perfil)
 
 
 def _acotar(resultado: dict) -> dict:

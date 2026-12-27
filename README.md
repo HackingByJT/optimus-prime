@@ -13,8 +13,8 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-Apache--2.0-2f7bff" alt="Licencia Apache-2.0"></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-0b2f6e" alt="Python 3.11 o superior">
-  <img src="https://img.shields.io/badge/versión-0.44.2-4d0710" alt="Versión 0.44.2">
-  <img src="https://img.shields.io/badge/pruebas-704%20OK-43d17a" alt="Pruebas: 704 OK">
+  <img src="https://img.shields.io/badge/versión-0.44.3-4d0710" alt="Versión 0.44.3">
+  <img src="https://img.shields.io/badge/pruebas-706%20OK-43d17a" alt="Pruebas: 706 OK">
   <img src="https://img.shields.io/badge/diagnóstico-10%2F10-43d17a" alt="Diagnóstico 10 de 10">
   <img src="https://img.shields.io/badge/idiomas-6-ffd23f" alt="Seis idiomas">
   <img src="https://img.shields.io/badge/stdlib-sin%20dependencias-9fb2c8" alt="Solo biblioteca estándar, sin dependencias">
@@ -95,15 +95,15 @@ Detalle completo en [`docs/arquitectura.md`](docs/arquitectura.md).
 
 ## Construido por fases — con pruebas en cada una
 
-Optimus Prime no es un volcado de una sola vez. Se construyó fase por fase, y **cada fase trae sus propias pruebas**: la suite creció de forma sostenida hasta las 704 actuales, con diagnóstico de extremo a extremo siempre en verde.
+Optimus Prime no es un volcado de una sola vez. Se construyó fase por fase, y **cada fase trae sus propias pruebas**: la suite creció de forma sostenida hasta las 706 actuales, con diagnóstico de extremo a extremo siempre en verde.
 
 <p align="center">
-  <img src="assets/landing/velocidad.svg" alt="Pruebas automatizadas acumuladas por versión, creciendo de 63 en la v0.2 a 704 en la v0.44" width="100%">
+  <img src="assets/landing/velocidad.svg" alt="Pruebas automatizadas acumuladas por versión, creciendo de 63 en la v0.2 a 706 en la v0.44" width="100%">
 </p>
 
 | Métrica | Resultado medido |
 |---|---|
-| Pruebas automatizadas | **704/704 OK** |
+| Pruebas automatizadas | **706/706 OK** |
 | Diagnóstico E2E (`optimus diagnostico`) | **10/10**, también en el VPS real |
 | Benchmark web (Juice Shop, corrida 17) | Índice **94.2**, cobertura y evidencia 100 %, US$0.0218 |
 | Línea base ARTEX (mismo blanco) | Índice 91.2, ~US$1.43 |
