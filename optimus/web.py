@@ -144,6 +144,8 @@ _TEXTOS = {
         "acceso_estado": "Núcleo en línea · solo 127.0.0.1",
         "acceso_titulo": "Panel de operación autorizado",
         "token_invalido": "Token no válido.",
+        "login_bloqueado": "Demasiados intentos. Espera {seg} s antes de volver a intentar.",
+        "salir": "Cerrar sesión",
         "resumen": "Resumen",
         "encargos": "Encargos",
         "hallazgos": "Hallazgos",
@@ -589,6 +591,8 @@ _TEXTOS = {
         "acceso_estado": "Core online · 127.0.0.1 only",
         "acceso_titulo": "Authorized operations panel",
         "token_invalido": "Invalid token.",
+        "login_bloqueado": "Too many attempts. Wait {seg} s before trying again.",
+        "salir": "Sign out",
         "resumen": "Overview",
         "encargos": "Engagements",
         "hallazgos": "Findings",
@@ -1083,6 +1087,7 @@ _ICONOS = {
     "alertas": '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
     "cumplimiento": '<path d="M12 3 5 6v5c0 4.2 2.9 8 7 9 4.1-1 7-4.8 7-9V6l-7-3z"/><path d="m9 12 2 2 4-4"/>',
     "cve": '<path d="M12 2 4 5v6c0 5 3.4 8.3 8 10 4.6-1.7 8-5 8-10V5l-8-3z"/><path d="M12 8v4M12 15.5h.01"/>',
+    "salir": '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',
 }
 
 _NAV_SECCIONES = (
@@ -1191,6 +1196,7 @@ align-items:center;justify-content:center;color:var(--texto);background:transpar
 .icono-btn svg{stroke:currentColor}
 .icono-btn:hover{background:var(--panel3);color:var(--texto)}
 .icono-btn:focus-visible{outline:2px solid var(--azul);outline-offset:2px;background:var(--panel3)}
+.form-salir{margin:0;display:flex;flex:none}
 .selector-empresa{display:flex;align-items:center;gap:.35rem;flex:none}
 .selector-empresa select{width:auto;max-width:11rem;height:2.1rem;margin:0}
 .empresa-activa{margin:0 .4rem;padding:.45rem .6rem;border:1px solid var(--borde);border-radius:8px;background:var(--panel2);font-size:.78rem}
@@ -2382,12 +2388,50 @@ class AplicacionWeb:
         # el avance se vea en vivo con el contador. Las pruebas la bajan
         # a 0 para terminar sin esperar.
         self._post_paso_s = 0.6
+        # W28: endurecimiento del acceso. Límite de intentos de inicio
+        # de sesión por origen (defensa contra fuerza bruta local) y
+        # vida de la cookie de sesión (expiración del navegador). El
+        # token de cabecera/bearer (uso API/CLI) no caduca; esto solo
+        # afecta al acceso por formulario y cookie del panel.
+        self.login_max_intentos = 5
+        self.login_bloqueo_s = 300.0
+        self.sesion_vida_s = 8 * 3600
+        self._login_intentos: dict[str, list[float]] = {}
+        self._login_lock = threading.Lock()
 
     # -- autenticación ----------------------------------------------------
 
     def token_valido(self, candidato: str | None) -> bool:
         return bool(candidato) and hmac.compare_digest(
             candidato, self.token)
+
+    def login_espera(self, origen: str) -> float:
+        """Segundos de bloqueo que le quedan a este origen (0 si libre)."""
+        ahora = time.monotonic()
+        with self._login_lock:
+            recientes = [x for x in self._login_intentos.get(origen, [])
+                         if ahora - x < self.login_bloqueo_s]
+            self._login_intentos[origen] = recientes
+            if len(recientes) >= self.login_max_intentos:
+                return max(1.0, self.login_bloqueo_s - (ahora - recientes[0]))
+            return 0.0
+
+    def registrar_login_fallido(self, origen: str) -> None:
+        ahora = time.monotonic()
+        with self._login_lock:
+            recientes = [x for x in self._login_intentos.get(origen, [])
+                         if ahora - x < self.login_bloqueo_s]
+            recientes.append(ahora)
+            self._login_intentos[origen] = recientes
+
+    def limpiar_login(self, origen: str) -> None:
+        with self._login_lock:
+            self._login_intentos.pop(origen, None)
+
+    def cookie_sesion(self) -> str:
+        """Cookie de sesión con vida acotada (expira en el navegador)."""
+        return (f"optimus_token={self.token}; Path=/; HttpOnly; "
+                f"SameSite=Strict; Max-Age={int(self.sesion_vida_s)}")
 
     def csrf(self) -> str:
         return hashlib.sha256(
@@ -3826,6 +3870,10 @@ def _pagina(app: AplicacionWeb, lang: str, titulo: str, cuerpo: str,
 <button type="button" class="icono-btn" data-tema-alternar
  aria-pressed="false" title="{_esc(t['tema'])}"
  aria-label="{_esc(t['tema'])}"><span class="luna" data-icono-tema="luna">{_icono('luna')}</span><span class="sol" data-icono-tema="sol">{_icono('sol')}</span></button>
+<form method="post" action="/salir" class="form-salir">
+<input type="hidden" name="csrf" value="{app.csrf()}">
+<button type="submit" class="icono-btn" title="{_esc(t['salir'])}"
+ aria-label="{_esc(t['salir'])}">{_icono('salir')}</button></form>
 </div>
 </header>
 <main id="contenido">{cabecera}{cuerpo}</main>
@@ -11017,12 +11065,22 @@ class _Manejador(BaseHTTPRequestHandler):
                             "text/plain; charset=utf-8")
             return
         if ruta == "/login":
+            origen = self.client_address[0] if self.client_address else "?"
+            espera = self.app.login_espera(origen)
+            if espera > 0:
+                self._responder(
+                    HTTPStatus.TOO_MANY_REQUESTS,
+                    _login(self.app, lang,
+                           _TEXTOS[lang]["login_bloqueado"].format(
+                               seg=int(espera))),
+                    cabeceras={"Retry-After": str(int(espera))})
+                return
             if self.app.token_valido(formulario.get("token")):
+                self.app.limpiar_login(origen)
                 self._redirigir("/", {
-                    "Set-Cookie":
-                        f"optimus_token={self.app.token}; Path=/; "
-                        "HttpOnly; SameSite=Strict"})
+                    "Set-Cookie": self.app.cookie_sesion()})
             else:
+                self.app.registrar_login_fallido(origen)
                 self._responder(
                     HTTPStatus.UNAUTHORIZED,
                     _login(self.app, lang,
@@ -11043,6 +11101,12 @@ class _Manejador(BaseHTTPRequestHandler):
                 volver = f"{volver}?{referencia.query}"
             self._responder(HTTPStatus.FORBIDDEN,
                             _error_csrf(lang, volver))
+            return
+        if ruta == "/salir":
+            # W28: cierra la sesión del navegador borrando la cookie.
+            self._redirigir("/login", {
+                "Set-Cookie": "optimus_token=; Path=/; HttpOnly; "
+                              "SameSite=Strict; Max-Age=0"})
             return
         self._empresa_desde_cookie()
         try:

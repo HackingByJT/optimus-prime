@@ -13,8 +13,8 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-2f7bff" alt="Apache-2.0 license"></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-0b2f6e" alt="Python 3.11 or later">
-  <img src="https://img.shields.io/badge/version-0.41.0-4d0710" alt="Version 0.41.0">
-  <img src="https://img.shields.io/badge/tests-669%20OK-43d17a" alt="Tests: 669 OK">
+  <img src="https://img.shields.io/badge/version-0.42.0-4d0710" alt="Version 0.42.0">
+  <img src="https://img.shields.io/badge/tests-678%20OK-43d17a" alt="Tests: 678 OK">
   <img src="https://img.shields.io/badge/diagnostic-10%2F10-43d17a" alt="Diagnostic 10 of 10">
   <img src="https://img.shields.io/badge/languages-6-ffd23f" alt="Six languages">
   <img src="https://img.shields.io/badge/stdlib-no%20dependencies-9fb2c8" alt="Standard library only, no dependencies">
@@ -95,15 +95,15 @@ Full detail in [`docs/arquitectura.md`](docs/arquitectura.md) (currently in Span
 
 ## Built phase by phase — with tests in every one
 
-Optimus Prime is not a one-time drop. It was built phase by phase, and **each phase brings its own tests**: the suite grew steadily to the 669 of today, with an end-to-end diagnostic always in the green.
+Optimus Prime is not a one-time drop. It was built phase by phase, and **each phase brings its own tests**: the suite grew steadily to the 678 of today, with an end-to-end diagnostic always in the green.
 
 <p align="center">
-  <img src="assets/landing/en/velocidad.svg" alt="Automated tests accumulated by version, growing from 63 in v0.2 to 669 in v0.41" width="100%">
+  <img src="assets/landing/en/velocidad.svg" alt="Automated tests accumulated by version, growing from 63 in v0.2 to 678 in v0.42" width="100%">
 </p>
 
 | Metric | Measured result |
 |---|---|
-| Automated tests | **669/669 OK** |
+| Automated tests | **678/678 OK** |
 | End-to-end diagnostic (`optimus diagnostico`) | **10/10**, also on the real VPS |
 | Web benchmark (Juice Shop, run 17) | Index **94.2**, 100 % coverage and evidence, US$0.0218 |
 | ARTEX baseline (same target) | Index 91.2, ~US$1.43 |
@@ -124,6 +124,7 @@ The phase-by-phase history lives in [`docs/historial.md`](docs/historial.md) and
 - ✅ **CVE/KEV intelligence**: local (offline) correlation of detected services and versions against a catalog of **public CVEs** and CISA's **KEV catalog**, to prioritize by known-exploited vulnerabilities and confirm the exact version; in the panel, report and CLI.
 - ✅ **Continuous pentest and alerts**: recurring schedules (daily/weekly/every N hours) that re-launch an engagement through the same gate and budget cap; a per-company alert inbox for **new findings** vs the previous run and **spend at 80% and 95%**, with an optional webhook (secrets redacted).
 - ✅ **Professional web panel** on `127.0.0.1` only: per-company total isolation, guided new-engagement wizard, saved templates and powerful examples, **twelve animated graph layouts**, live run counter, tokens and cost in the Summary, SSE, Ctrl+K, five themes, six languages.
+- ✅ **Hardened access and packaging**: per-origin login attempt limit (temporary lockout with `Retry-After`), session cookie with expiry and sign-out; install as a tool with **pipx** and an official **Docker image** (standard library only, non-root user, panel always on 127.0.0.1).
 - ✅ **Evidence integrity** with a SHA-256 chain and secret redaction; **own MCP server** to operate from Claude Code or Codex.
 - ✅ **One-command launcher**: `optimus-abrir` on the server and keepalive tunnels on the PC.
 
@@ -194,6 +195,27 @@ python3 -m optimus post-explotacion benchmark examples/contrato-laboratorio.json
 # Run the tests
 python3 -m unittest discover -s tests
 ```
+
+### Install as a tool (pipx) or run in a container (Docker)
+
+With no external dependencies, the package installs as an isolated tool with **pipx** or runs in an official **Docker image**:
+
+```bash
+# pipx: makes the `optimus` command available system-wide
+pipx install git+https://github.com/HackingByJT/optimus-prime.git
+optimus --version
+optimus diagnostico
+
+# Docker: build the image (standard library only, non-root user)
+docker build -t optimus-prime .
+docker run --rm -v optimus-datos:/datos optimus-prime diagnostico
+
+# Web panel from the host on Linux (still listens on 127.0.0.1 only):
+docker run --rm --network host -v optimus-datos:/datos optimus-prime web --puerto 8787
+# The token prints to the console; open http://127.0.0.1:8787/
+```
+
+The panel **listens on 127.0.0.1 only**, inside the container too: it is never exposed to the network. State (SQLite) and evidence live in the `/datos` volume.
 
 Spanish (Latin American) by default; the CLI (`--lang en`) and the panel also speak English, Simplified Chinese, Portuguese, French, and German. See [`docs/i18n.md`](docs/i18n.md).
 
